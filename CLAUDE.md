@@ -50,6 +50,16 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - New-message push notifications go to the other side (doctor by account email via `push_targets`). Unread counts via `chat_reads`.
 - `is_staff()` always includes the two owner accounts.
 
+## Design (healthcare look, 2026-12-01)
+- Calm medical teal brand: `--brand #0B7FA0` (600 `#09708D`, 700 `#075569`, 50 `#EAF6FA`), mint `#12A386` for success,
+  navy ink `#0F2A3A`, muted `#587083`, blue-grey page `#F3F7FA`. Tokens live in the base `:root` (CSS) and in `CSS2`
+  (the main style layer near the end of `ak_app.py`, loaded after the base CSS).
+- **Red is only for emergencies and alerts**: `.btn.emergency`, SOS/112, end-call, the recording dot, warnings, and the
+  body-map glow. Do not use red as the brand colour again (the old red cross logo looked like the Red Cross emblem).
+- Logo, AI mascot, app icon (`_make_png` bytes), `theme-color` meta and manifest `theme_color` are all teal.
+- Home screen order: greeting banner → Services grid → bookings/doctor chat → Today (next visit + medicines) →
+  Your vitals → Your health (score + tip) → AI guide. Section labels use `.hsec`; two-column cards use `.duo`.
+
 ## Backend: Supabase
 - Project `AK-healthcare`, ref `xpzrzumjjgelhknsayxg`, region ap-southeast-2. Auth via Supabase Auth (tokens in Flask session cookie).
 - The anon key in the code is public; data is protected by RLS on every table.

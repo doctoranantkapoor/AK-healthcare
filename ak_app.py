@@ -372,7 +372,7 @@ def drop_flash(resp):
   resp.delete_cookie("flash")
  return resp
 CSS = """
-:root{--bg:#FFF7F7;--surface:#FFFFFF;--ink:#231213;--muted:#6F5557;--line:#F0DADA;--accent:#D32F2F;--accent-ink:#FFFFFF;--tint:#FDECEC;--good:#17803D;--warn:#B45309;--bad:#8E1B1B;--shadow:0 1px 2px rgba(120,30,30,.06),0 8px 24px rgba(120,30,30,.07);--display:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;--body:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color-scheme:light}
+:root{--bg:#F3F7FA;--surface:#FFFFFF;--ink:#0F2A3A;--muted:#587083;--line:#E1EAF0;--accent:#0B7FA0;--accent-ink:#FFFFFF;--tint:#EAF6FA;--good:#13804A;--warn:#B45309;--bad:#B42318;--shadow:0 1px 2px rgba(15,42,58,.05),0 8px 24px rgba(15,42,58,.06);--display:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;--body:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color-scheme:light}
 *{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--body);padding-bottom:calc(92px + env(safe-area-inset-bottom,0px));-webkit-font-smoothing:antialiased}
 .wrap{max-width:720px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
@@ -395,14 +395,14 @@ a.card{transition:transform .15s ease,box-shadow .15s ease}a.card:active{transfo
 .big{font:700 28px/1.15 var(--display);letter-spacing:-.02em;font-variant-numeric:tabular-nums}.unit{font:500 13px var(--body);color:var(--muted);margin-left:6px}.mono{font-family:var(--mono)}
 .chip{align-self:flex-start;font-size:12px;font-weight:700;padding:2px 10px;border-radius:99px;background:var(--tint);color:currentColor}
 .chip.good{color:var(--good);background:#E7F6EC}.chip.warn{color:var(--warn);background:#FFF1DE}.chip.bad{color:var(--bad);background:#FDE3E3}
-.btn{appearance:none;border:0;border-radius:14px;background:var(--accent);color:var(--accent-ink);font:700 15px var(--body);padding:11px 18px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;box-shadow:0 4px 12px rgba(211,47,47,.25)}
+.btn{appearance:none;border:0;border-radius:14px;background:var(--accent);color:var(--accent-ink);font:700 15px var(--body);padding:11px 18px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;box-shadow:0 4px 12px rgba(11,127,160,.25)}
 .btn.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:none}.btn.sm{min-height:36px;padding:6px 12px;font-size:14px;border-radius:11px}
 .btn.emergency{background:var(--bad);color:#fff}
 .btn:disabled{opacity:.6;cursor:wait}
 :focus-visible{outline:3px solid #F4A3A3;outline-offset:2px}
 label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:700;color:var(--muted)}
 input,select,textarea{font:16px var(--body);color:var(--ink);background:#FFFBFB;border:1px solid var(--line);border-radius:12px;padding:11px 13px;width:100%;min-width:0}
-input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(211,47,47,.15)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(11,127,160,.15)}
 .form{gap:12px}form.inline{display:inline;margin:0}
 .item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid var(--line)}.item:first-of-type{border-top:0}.item>div{min-width:0}
 .track{height:10px;border-radius:99px;background:var(--tint);overflow:hidden}.fill{height:100%;background:linear-gradient(90deg,#E57373,var(--accent));border-radius:99px}
@@ -421,7 +421,7 @@ nav.tabs a[aria-current=page]{color:var(--accent);background:var(--tint)}nav.tab
 .auth{max-width:420px;margin:5vh auto 0}
 .live{background:var(--tint);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .link{color:var(--accent);font-weight:700;font-size:15px;text-decoration:none}
-.hero-card{background:linear-gradient(145deg,#E53935 0%,#B71C1C 100%);color:#fff;border-radius:24px;padding:22px 20px;display:flex;flex-direction:column;gap:6px;box-shadow:0 12px 28px rgba(183,28,28,.25)}
+.hero-card{background:linear-gradient(145deg,#0B7FA0 0%,#14A88B 100%);color:#fff;border-radius:24px;padding:22px 20px;display:flex;flex-direction:column;gap:6px;box-shadow:0 12px 28px rgba(11,127,160,.25)}
 .hero-card h1{font-size:28px}.hero-card p{color:rgba(255,255,255,.88)}
 .qa{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .qa a{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:10px 2px;display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--ink);font:700 12px var(--body);text-align:center;box-shadow:var(--shadow)}
@@ -437,7 +437,7 @@ details summary{cursor:pointer;padding:6px 0;list-style:none}details summary::-w
 .rowlink{text-decoration:none;color:inherit}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 """
-LOGO = '<svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EF5350"/><stop offset="1" stop-color="#B71C1C"/></linearGradient></defs><rect width="40" height="40" rx="12" fill="url(#lg)"/><path d="M16 8h8v8h8v8h-8v8h-8v-8H8v-8h8z" fill="#fff"/><path d="M6 21h8l3-6 4 11 3-5h10" fill="none" stroke="#C62828" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M29 7c4.5 0 6 3 6 5.5-3.5 0-6-1.5-6-5.5z" fill="#fff" opacity=".95"/></svg>'
+LOGO = '<svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17A9C9"/><stop offset="1" stop-color="#0A6E8C"/></linearGradient></defs><rect width="40" height="40" rx="12" fill="url(#lg)"/><path d="M16 8h8v8h8v8h-8v8h-8v-8H8v-8h8z" fill="#fff"/><path d="M6 21h8l3-6 4 11 3-5h10" fill="none" stroke="#0B7FA0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M29 7c4.5 0 6 3 6 5.5-3.5 0-6-1.5-6-5.5z" fill="#fff" opacity=".95"/></svg>'
 # Business identity shown on every page. The legal name must match the Cashfree merchant account exactly.
 # Dr. Siddharth's personal phone and email are deliberately NOT shown publicly (owner's decision): patients
 # contact the clinic through the in-app Feedback page instead.
@@ -470,7 +470,7 @@ def page(body, tab=None, signed_in=False, script=""):
  return (
  '<!doctype html><html lang="en"><head><meta charset="utf-8">'
  '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
- '<meta name="theme-color" content="#C62828"><title>AK Healthcare</title><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" type="image/png" href="/icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="AK Health">'
+ '<meta name="theme-color" content="#0B7FA0"><title>AK Healthcare</title><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" type="image/png" href="/icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="AK Health">'
  '<meta name="referrer" content="no-referrer"><meta name="description" content="AK Healthcare: your private health companion.">'
  f"<style>{CSS}{CSS2}</style></head><body>"
  f'<header class="bar"><div class="wrap"><a class="brand" href="/">{LOGO}<span>AK Healthcare<small>Private. Simple. Yours.</small></span></a>{out}</div></header>'
@@ -534,7 +534,7 @@ def load_care():
 def load_vitals():
  return db_get("vitals", order="measured_at.desc", limit="400")
 LANDING_CSS = """
-.hero{display:flex;flex-direction:column;gap:18px;background:linear-gradient(145deg,#E53935 0%,#B71C1C 100%);color:#fff;border-radius:28px;padding:30px 22px 24px;box-shadow:0 14px 32px rgba(183,28,28,.25)}
+.hero{display:flex;flex-direction:column;gap:18px;background:linear-gradient(145deg,#0B7FA0 0%,#14A88B 100%);color:#fff;border-radius:28px;padding:30px 22px 24px;box-shadow:0 14px 32px rgba(11,127,160,.25)}
 .hero .btn{background:#fff;color:var(--accent);box-shadow:none}.hero .btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.65)}
 .trust{display:flex;gap:8px;flex-wrap:wrap}.trust span{font-size:12px;font-weight:700;background:rgba(255,255,255,.16);border-radius:99px;padding:5px 11px}
 .hero h1{font-size:clamp(36px,9vw,56px);line-height:1.02}
@@ -635,16 +635,17 @@ def dashboard():
   extra += f'<a class="card rowlink" href="/manage" style="border-color:var(--accent)"><b>{"Bookings list" + (f" · {pend} to confirm" if pend else "")}</b><span class="muted sm">Open the bookings list</span></a>'
  body = (
  f'<div class="hero-card"><div class="lbl" style="color:rgba(255,255,255,.8)">{n.strftime("%A, %d %B")}</div><h1>{hi}, {esc(first)}</h1><p>Here is your health today. Only you can see it.</p><a class="sosbtn" href="tel:112"><span aria-hidden="true">🚑</span><span>Emergency · 112</span></a></div>'
- + home_boost(pct, vitals, len(slots))
- + ai_card()
- + quick_actions()
+ + '<div class="hsec">Services</div>' + quick_actions()
  + extra
- + f'<div class="card"><div class="between"><h3>Medicines today</h3><a class="link" href="/meds">Open</a></div>'
+ + '<div class="hsec">Today</div><div class="duo">'
+ + f'<div class="card"><div class="between"><h3>Next visit</h3><a class="link" href="/visits">All visits</a></div>{visit}</div>'
+ f'<div class="card"><div class="between"><h3>Medicines today</h3><a class="link" href="/meds">Open</a></div>'
  f'<div class="track"><div class="fill" style="width:{pct}%"></div></div>'
- f'<div class="muted sm">{f"{done} of {len(slots)} doses taken" if slots else "No medicines added yet"}</div></div>'
- f'<div class="card"><div class="between"><h3>Next visit</h3><a class="link" href="/visits">All visits</a></div>{visit}</div>'
- f'<div class="grid">{tiles}</div>'
- f'<div class="row">{video_btn(person(care, "main_doctor"))}<a class="btn ghost" href="/visits">Book an appointment</a></div>'
+ f'<div class="muted sm">{f"{done} of {len(slots)} doses taken" if slots else "No medicines added yet"}</div></div></div>'
+ f'<div class="hsec">Your vitals <a class="link" href="/vitals">See all</a></div><div class="grid">{tiles}</div>'
+ + '<div class="hsec">Your health</div>' + home_boost(pct, vitals, len(slots))
+ + ai_card()
+ + f'<div class="row">{video_btn(person(care, "main_doctor"))}<a class="btn ghost" href="/visits">Book an appointment</a></div>'
  )
  return page(body, "/", True)
 BT_JS = r"""<script>
@@ -1135,7 +1136,7 @@ function fail(t){b.disabled=false;m.textContent=t;}
 b.onclick=function(){b.disabled=true;m.textContent='Opening payment...';
 fetch('/booking/BID/checkout',{method:'POST'}).then(function(r){return r.json();}).then(function(o){
  if(!o.order_id){fail(o.error||'Could not start the payment. Try again.');return;}
- var rz=new Razorpay({key:o.key,amount:o.amount,currency:'INR',name:'AK Healthcare',description:o.description,order_id:o.order_id,prefill:{name:o.name,email:o.email},theme:{color:'#D32F2F'},
+ var rz=new Razorpay({key:o.key,amount:o.amount,currency:'INR',name:'AK Healthcare',description:o.description,order_id:o.order_id,prefill:{name:o.name,email:o.email},theme:{color:'#0B7FA0'},
   handler:function(r){m.textContent='Checking your payment...';var f=document.getElementById('verify');f.razorpay_payment_id.value=r.razorpay_payment_id;f.razorpay_order_id.value=r.razorpay_order_id;f.razorpay_signature.value=r.razorpay_signature;f.submit();},
   modal:{ondismiss:function(){fail('');}}});
  rz.open();}).catch(function(){fail('Could not start the payment. Check your connection and try again.');});};})();
@@ -2238,7 +2239,7 @@ def shops():
  '<p class="muted sm">Shop details come from OpenStreetMap, so some hours or phone numbers may be missing or old. The app cannot see what a shop has in stock, so please call first. Your location is used only for this search and is not saved. It is sent to OpenStreetMap services to find shops and draw the route.</p>'
  )
  return page(body, "/meds", True, SHOPS_JS)
-MASCOT = '<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" style="flex:none"><defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EF5350"/><stop offset="1" stop-color="#B71C1C"/></linearGradient></defs><rect x="8" y="14" width="48" height="40" rx="16" fill="url(#mg)"/><path d="M32 14V7" stroke="#B71C1C" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="6" r="3.5" fill="#EF5350"/><circle cx="23" cy="31" r="5" fill="#fff"/><circle cx="41" cy="31" r="5" fill="#fff"/><circle cx="24" cy="32" r="2.2" fill="#231213"/><circle cx="42" cy="32" r="2.2" fill="#231213"/><path d="M25 43q7 6 14 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M30 20h4v3h3v4h-3v3h-4v-3h-3v-4h3z" fill="#fff" opacity=".0"/></svg>'
+MASCOT = '<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" style="flex:none"><defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17A9C9"/><stop offset="1" stop-color="#0A6E8C"/></linearGradient></defs><rect x="8" y="14" width="48" height="40" rx="16" fill="url(#mg)"/><path d="M32 14V7" stroke="#0A6E8C" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="6" r="3.5" fill="#17A9C9"/><circle cx="23" cy="31" r="5" fill="#fff"/><circle cx="41" cy="31" r="5" fill="#fff"/><circle cx="24" cy="32" r="2.2" fill="#231213"/><circle cx="42" cy="32" r="2.2" fill="#231213"/><path d="M25 43q7 6 14 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M30 20h4v3h3v4h-3v3h-4v-3h-3v-4h3z" fill="#fff" opacity=".0"/></svg>'
 def ai_card():
  return (
  '<div class="card" style="border-color:var(--accent)"><div class="row" style="flex-wrap:nowrap;gap:14px;align-items:center">' + MASCOT
@@ -2539,7 +2540,7 @@ def journey_map(pid, k):
   st = ' style="border-color:var(--good)"' if last else ""
   stages += (
  f'<div class="stg"{st}><div class="between"><h3>{esc(r["stage"])}</h3>' + ('<span class="chip">You are here</span>' if i == 0 else '<span class="chip good">Goal</span>' if last else "") + '</div>'
- f'<div class="three"><div class="bx" style="background:#FDECEC"><small>Do</small>{esc(r["do"])}</div><div class="bx" style="background:#EAF3FE"><small>Try it</small>{esc(r["try"])}</div><div class="bx" style="background:#FFF7DD"><small>Mission</small>{esc(r["mission"])}</div></div></div>')
+ f'<div class="three"><div class="bx" style="background:#EAF6FA"><small>Do</small>{esc(r["do"])}</div><div class="bx" style="background:#EAF3FE"><small>Try it</small>{esc(r["try"])}</div><div class="bx" style="background:#FFF7DD"><small>Mission</small>{esc(r["mission"])}</div></div></div>')
  body = (
  jnav("map", pid, k) + f'<div><h2>Your health roadmap</h2><div class="muted sm">Your path for {esc(a["title"])} {ICONS.get(a["icon"], "")}</div></div><div class="tl">{stages}</div>'
  f'<form method="post" action="/journey/{pid}/{k}/pick" class="row"><a class="btn ghost" href="/journey/{pid}">Explore more areas</a><button class="btn">Save my plan</button></form>'
@@ -2604,8 +2605,8 @@ def plan_delete(pid):
  db_delete("health_plans", pid)
  return go("/plans", "Plan removed")
 BUBBLE = (
- '<button id="akb" type="button" aria-label="Ask AK AI" style="position:fixed;right:14px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:6;display:flex;align-items:center;gap:6px;border:0;border-radius:99px;background:var(--accent);color:#fff;font:700 14px var(--body);padding:6px 14px 6px 8px;box-shadow:0 8px 20px rgba(183,28,28,.35);cursor:pointer"><span style="width:30px;height:30px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:18px">🤖</span>Ask AK AI</button>'
- '<div id="akp" hidden style="position:fixed;right:12px;bottom:calc(140px + env(safe-area-inset-bottom,0px));width:min(360px,calc(100% - 24px));height:min(420px,60vh);z-index:8;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 16px 40px rgba(120,30,30,.25);display:flex;flex-direction:column;overflow:hidden">'
+ '<button id="akb" type="button" aria-label="Ask AK AI" style="position:fixed;right:14px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:6;display:flex;align-items:center;gap:6px;border:0;border-radius:99px;background:var(--accent);color:#fff;font:700 14px var(--body);padding:6px 14px 6px 8px;box-shadow:0 8px 20px rgba(11,127,160,.35);cursor:pointer"><span style="width:30px;height:30px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:18px">🤖</span>Ask AK AI</button>'
+ '<div id="akp" hidden style="position:fixed;right:12px;bottom:calc(140px + env(safe-area-inset-bottom,0px));width:min(360px,calc(100% - 24px));height:min(420px,60vh);z-index:8;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 16px 40px rgba(15,42,58,.22);display:flex;flex-direction:column;overflow:hidden">'
  '<div style="background:var(--accent);color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;font-weight:800">AK AI Health Helper<button id="akx" type="button" aria-label="Close" style="border:0;background:transparent;color:#fff;font-size:20px;cursor:pointer">×</button></div>'
  '<div id="akm" style="flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px"><div style="padding:8px 12px;border-radius:14px;background:var(--tint);font-size:14px;max-width:88%">Hello! I am your AI health helper. Ask me about a symptom, a reading or healthy habits.</div>'
  '<div class="row"><button type="button" class="chip" data-q="What are some healthy daily habits?" style="border:1px solid var(--accent);background:#fff;cursor:pointer">Healthy habits</button><button type="button" class="chip" data-q="What does a high blood pressure reading mean?" style="border:1px solid var(--accent);background:#fff;cursor:pointer">What is high BP?</button><button type="button" class="chip" data-q="I have a headache since morning" style="border:1px solid var(--accent);background:#fff;cursor:pointer">I have a headache</button></div></div>'
@@ -2643,7 +2644,7 @@ def api_ask():
  return out({"a": text})
 LAND2_CSS = """
 .l2{display:flex;flex-direction:column;gap:26px}
-.l2 .hero2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;background:linear-gradient(145deg,#FFF1F1 0%,#FFD9D9 100%);border:1px solid var(--line);border-radius:28px;padding:26px 20px;box-shadow:var(--shadow)}
+.l2 .hero2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;background:linear-gradient(145deg,#F2FAFD 0%,#D6EFF6 100%);border:1px solid var(--line);border-radius:28px;padding:26px 20px;box-shadow:var(--shadow)}
 .l2 .hero2 h1{font-size:clamp(30px,8vw,48px);line-height:1.05}.l2 .hero2 h1 em{color:var(--accent);font-style:normal}
 .l2 .hero2 .lead{font-size:17px;color:var(--muted);margin:8px 0 14px}
 .l2 .badge{display:inline-block;font-size:12px;font-weight:800;color:var(--accent);background:#fff;border:1px solid var(--line);border-radius:99px;padding:4px 12px;margin-bottom:10px}
@@ -2659,7 +2660,7 @@ LAND2_CSS = """
 .l2 .fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .l2 .fc{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;gap:12px;align-items:flex-start}
 .l2 .fc .e{font-size:26px;line-height:1}.l2 .fc b{display:block}.l2 .fc span{font-size:14px;color:var(--muted)}
-.l2 .cta{background:linear-gradient(145deg,#E53935 0%,#B71C1C 100%);color:#fff;border-radius:26px;padding:28px 20px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+.l2 .cta{background:linear-gradient(145deg,#0B7FA0 0%,#14A88B 100%);color:#fff;border-radius:26px;padding:28px 20px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
 .l2 .cta .btn{background:#fff;color:var(--accent);box-shadow:none}.l2 .cta .btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.7)}
 """
 def landing2():
@@ -2724,12 +2725,12 @@ def home_boost(pct, vitals, nslots):
     seen += 1
     good += 1 if st[1] == "good" else 0
   tip = TIPS[now().toordinal() % len(TIPS)]
-  tipcard = f'<div class="card" style="background:linear-gradient(135deg,#FFF7F7,#FFEAEA)"><div class="lbl">Today\'s tip</div><div style="font-weight:600">{esc(tip)}</div><div class="row"><a class="btn sm" href="/pulse">Daily check-in · 30 seconds</a><a class="btn ghost sm" href="/bodymap">Tap where it hurts</a></div></div>'
+  tipcard = f'<div class="card" style="background:linear-gradient(135deg,#F2FAFD,#E1F3F0)"><div class="lbl">Today\'s tip</div><div style="font-weight:600">{esc(tip)}</div><div class="row"><a class="btn sm" href="/pulse">Daily check-in · 30 seconds</a><a class="btn ghost sm" href="/bodymap">Tap where it hurts</a></div></div>'
   if not seen and not nslots:
    return '<div class="card"><div class="lbl">Your health score</div><p class="muted">Add a reading or a medicine to see your health score.</p><a class="btn sm" href="/vitals">Add a reading</a></div>' + tipcard
   score = min(100, 50 + round(25 * pct / 100 if nslots else 12) + (round(25 * good / seen) if seen else 12))
   word = "Looking great" if score >= 80 else "On track" if score >= 60 else "Needs attention"
-  ring = (f'<div style="width:92px;height:92px;border-radius:50%;flex:none;background:conic-gradient(var(--accent) {score}%,#FBE0E0 0);display:grid;place-items:center">'
+  ring = (f'<div style="width:92px;height:92px;border-radius:50%;flex:none;background:conic-gradient(var(--accent) {score}%,#DCEEF4 0);display:grid;place-items:center">'
           f'<div style="width:70px;height:70px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:26px;font-weight:800;color:var(--accent)">{score}</div></div>')
   return ('<div class="card"><div class="row" style="flex-wrap:nowrap;gap:16px;align-items:center">' + ring
           + f'<div><div class="lbl">Your health score</div><h2 style="margin:2px 0">{word}</h2>'
@@ -2751,7 +2752,7 @@ PULSE_CSS = (
  ".pt label{flex-direction:column;align-items:center;gap:6px;border:2px solid var(--line);background:#fff;border-radius:18px;padding:14px 6px;cursor:pointer;font-size:14px;color:var(--ink);text-align:center;font-weight:700;position:relative}"
  ".pt label b{font-size:34px;line-height:1}.pt input{position:absolute;opacity:0;width:1px;height:1px}"
  ".pt label:has(input:checked){border-color:var(--accent);background:var(--tint)}"
- ".bp{fill:#FDECEC;stroke:#D32F2F;stroke-width:2;cursor:pointer;transition:fill .15s}.bp:hover,.bp:focus{fill:#F4A3A3}</style>"
+ ".bp{fill:#EAF6FA;stroke:#0B7FA0;stroke-width:2;cursor:pointer;transition:fill .15s}.bp:hover,.bp:focus{fill:#BFE6F1}</style>"
 )
 
 
@@ -2786,7 +2787,7 @@ def pulse_tips(a):
 
 
 def pulse_ring(score):
- return (f'<div style="width:92px;height:92px;border-radius:50%;flex:none;background:conic-gradient(var(--accent) {score}%,#FBE0E0 0);display:grid;place-items:center">'
+ return (f'<div style="width:92px;height:92px;border-radius:50%;flex:none;background:conic-gradient(var(--accent) {score}%,#DCEEF4 0);display:grid;place-items:center">'
          f'<div style="width:70px;height:70px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:26px;font-weight:800;color:var(--accent)">{score}</div></div>')
 
 
@@ -2864,13 +2865,13 @@ def _make_png(n):
  import zlib
  import struct
  arm, ln, c = int(n * 0.17), int(n * 0.52), n // 2
- band = bytes([0]) + b"\xd3\x2f\x2f" * n
+ band = bytes([0]) + b"\x0b\x7f\xa0" * n
  rows = []
  for y in range(n):
   if abs(y - c) <= arm // 2:
-   rows.append(bytes([0]) + b"\xd3\x2f\x2f" * (c - ln // 2) + b"\xff\xff\xff" * ln + b"\xd3\x2f\x2f" * (n - (c - ln // 2) - ln))
+   rows.append(bytes([0]) + b"\x0b\x7f\xa0" * (c - ln // 2) + b"\xff\xff\xff" * ln + b"\x0b\x7f\xa0" * (n - (c - ln // 2) - ln))
   elif abs(y - c) <= ln // 2:
-   rows.append(bytes([0]) + b"\xd3\x2f\x2f" * (c - arm // 2) + b"\xff\xff\xff" * (2 * (arm // 2) + 1) + b"\xd3\x2f\x2f" * (n - (c - arm // 2) - (2 * (arm // 2) + 1)))
+   rows.append(bytes([0]) + b"\x0b\x7f\xa0" * (c - arm // 2) + b"\xff\xff\xff" * (2 * (arm // 2) + 1) + b"\x0b\x7f\xa0" * (n - (c - arm // 2) - (2 * (arm // 2) + 1)))
   else:
    rows.append(band)
  def ch(tag, d):
@@ -2897,7 +2898,7 @@ def app_icon(n):
 @app.get("/manifest.webmanifest")
 def app_manifest():
  d = {"name": "AK Healthcare", "short_name": "AK Health", "description": "Your private health companion.",
-      "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#F3F6F9", "theme_color": "#C62828",
+      "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#F3F6F9", "theme_color": "#0B7FA0",
       "icons": [{"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
                 {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}
  return app.response_class(json.dumps(d), mimetype="application/manifest+json")
@@ -3077,7 +3078,7 @@ function key(){return 'akrem'+new Date().toDateString();}
 function seen(){try{return JSON.parse(localStorage.getItem(key())||'[]');}catch(e){return [];}}
 function mark(k){try{var s=seen();s.push(k);localStorage.setItem(key(),JSON.stringify(s));}catch(e){}}
 function banner(list){var b=document.getElementById('dose-bn');if(!list.length){if(b){b.remove();}return;}
-if(!b){b=document.createElement('a');b.id='dose-bn';b.href='/meds';b.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:8;max-width:520px;margin:0 auto;background:#231213;color:#fff;border-radius:16px;padding:12px 16px;text-decoration:none;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.25)';document.body.appendChild(b);}
+if(!b){b=document.createElement('a');b.id='dose-bn';b.href='/meds';b.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:8;max-width:520px;margin:0 auto;background:#0F2A3A;color:#fff;border-radius:16px;padding:12px 16px;text-decoration:none;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.25)';document.body.appendChild(b);}
 b.textContent='💊 '+list[0].name+' · '+list[0].slot+(list.length>1?' (+'+(list.length-1)+')':'')+'  ·  दवा का समय / Medicine time';}
 function show(d){var o={body:d.name+(d.dose?' · '+d.dose:'')+' · '+d.slot,tag:'dose-'+d.id+'-'+d.slot,icon:'/icon-192.png'};
 function fb(){try{new Notification(T,o);}catch(e){}}
@@ -3144,50 +3145,64 @@ def export_data():
 
 
 CSS2 = """
-:root{--bg:#F3F6F9;--surface:#fff;--ink:#14202E;--muted:#5B697A;--line:#E3E9F0;--tint:#FDECEC;--accent:#D32F2F;--shadow:0 1px 2px rgba(16,32,52,.05),0 6px 20px rgba(16,32,52,.06)}
-body{background:var(--bg)}
-header.bar{background:rgba(255,255,255,.94);border-top:3px solid var(--accent);border-bottom:1px solid var(--line)}
-header.bar .wrap{padding-block:8px;gap:8px}
-.brand{font-size:18px;white-space:nowrap;gap:8px}.brand svg{width:32px;height:32px}.brand small{font-size:9px;letter-spacing:.12em;margin-top:3px;white-space:nowrap}
+:root{--brand:#0B7FA0;--brand-600:#09708D;--brand-700:#075569;--brand-50:#EAF6FA;--brand-100:#D3EEF6;--mint:#12A386;--mint-50:#E5F6F1;
+--bg:#F3F7FA;--surface:#fff;--ink:#0F2A3A;--muted:#587083;--line:#E1EAF0;--tint:var(--brand-50);--accent:var(--brand);--accent-ink:#fff;
+--good:#13804A;--warn:#B45309;--bad:#B42318;--shadow:0 1px 2px rgba(15,42,58,.05),0 8px 24px rgba(15,42,58,.06);color-scheme:light}
+body{background:var(--bg);color:var(--ink)}
+:focus-visible{outline:3px solid #8FD3E6;outline-offset:2px}
+header.bar{background:rgba(255,255,255,.96);border-bottom:1px solid var(--line);box-shadow:0 1px 0 rgba(15,42,58,.02)}
+header.bar .wrap{padding-block:9px;gap:8px}
+.brand{font-size:18px;white-space:nowrap;gap:9px;color:var(--ink)}.brand svg{width:34px;height:34px}
+.brand small{font-size:9.5px;letter-spacing:.12em;margin-top:3px;white-space:nowrap;color:var(--brand)}
 .lgd summary{white-space:nowrap;padding:6px 10px;font-size:13px;border-color:var(--line);color:var(--ink)}
-header.bar .btn.sm{white-space:nowrap;min-height:34px;padding:5px 11px;font-size:13px}
+header.bar .btn.sm{white-space:nowrap;min-height:34px;padding:5px 12px;font-size:13px}
 @media (max-width:400px){.brand small{display:none}}
-.card{border-radius:18px;box-shadow:var(--shadow)}
-.btn{border-radius:12px;background:linear-gradient(180deg,#E24A47,#CE2C2A);box-shadow:0 3px 10px rgba(206,44,42,.28);letter-spacing:.005em}
-.btn.ghost{background:#fff;color:var(--ink);box-shadow:none;border:1px solid var(--line)}
-.btn.emergency{background:#B3261E}
-input,select,textarea{background:#fff;border:1px solid #D6DEE8;border-radius:12px}
-input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(211,47,47,.14)}
+.card{border-radius:18px;box-shadow:var(--shadow);border-color:var(--line)}
+.btn{border-radius:12px;background:linear-gradient(180deg,#0E8EB2,#0A7596);box-shadow:0 4px 12px rgba(11,127,160,.25);letter-spacing:.005em}
+.btn:hover{filter:brightness(1.04)}
+.btn.ghost{background:#fff;color:var(--brand-700);box-shadow:none;border:1px solid var(--brand-100)}
+.btn.ghost:hover{background:var(--brand-50)}
+.btn.emergency{background:linear-gradient(180deg,#D92D20,#B42318);box-shadow:0 4px 12px rgba(180,35,24,.25);color:#fff}
+.link{color:var(--brand)}
+input,select,textarea{background:#fff;border:1px solid #D3DEE6;border-radius:12px;color:var(--ink)}
+input:focus,select:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(11,127,160,.15)}
 main>h2:first-child{display:flex;align-items:center;gap:10px}
-main>h2:first-child::before{content:"";width:5px;height:24px;border-radius:4px;background:var(--accent);flex:none}
-.hero-card{position:relative;overflow:hidden;border-radius:22px;padding:22px 20px 58px;background:linear-gradient(135deg,#E3413E 0%,#B3201E 100%);box-shadow:0 10px 26px rgba(179,32,30,.24)}
-.hero-card::after{content:"";position:absolute;left:0;right:0;bottom:0;height:46px;opacity:.3;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 70' preserveAspectRatio='none'%3E%3Cpath d='M0 38h120l14-26 18 52 16-40 12 14h220' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/cover no-repeat}
-.hero-card>*{position:relative;z-index:1}
-.sosbtn{align-self:flex-start;margin-top:8px;display:inline-flex;align-items:center;gap:6px;background:#fff;color:#B3201E;font-weight:800;font-size:13px;border-radius:99px;padding:6px 13px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.15)}
-.card[style*="FFEAEA"]{background:#fff!important;border-left:4px solid var(--accent)}
+main>h2:first-child::before{content:"";width:5px;height:24px;border-radius:4px;background:linear-gradient(180deg,var(--brand),var(--mint));flex:none}
+.lbl{color:var(--muted)}
+.hero-card{position:relative;overflow:hidden;border-radius:24px;padding:22px 20px 56px;color:#fff;
+background:radial-gradient(120% 140% at 100% 0%,rgba(255,255,255,.18) 0,transparent 45%),linear-gradient(135deg,#0B7FA0 0%,#0E95A6 55%,#14A88B 100%);box-shadow:0 12px 28px rgba(11,127,160,.28)}
+.hero-card::after{content:"";position:absolute;left:0;right:0;bottom:0;height:46px;opacity:.28;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 70' preserveAspectRatio='none'%3E%3Cpath d='M0 38h120l14-26 18 52 16-40 12 14h220' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/cover no-repeat}
+.hero-card>*{position:relative;z-index:1}.hero-card p{color:rgba(255,255,255,.9)}
+.sosbtn{align-self:flex-start;margin-top:8px;display:inline-flex;align-items:center;gap:6px;background:#fff;color:#B42318;font-weight:800;font-size:13px;border-radius:99px;padding:6px 13px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.card[style*="FFEAEA"]{background:#fff!important;border-left:4px solid var(--brand)}
 .qa{gap:10px}
-.qa a{border-radius:18px;padding:12px 4px;gap:8px;box-shadow:var(--shadow);border-color:var(--line)}
-.qa .ic{width:46px;height:46px;border-radius:15px}.qa svg{width:24px;height:24px}
-.qa a:nth-child(6n+1) .ic{background:#FDECEC;color:#C62828}
-.qa a:nth-child(6n+2) .ic{background:#E7F0FD;color:#1B66C9}
-.qa a:nth-child(6n+3) .ic{background:#EDE8FA;color:#6244BB}
-.qa a:nth-child(6n+4) .ic{background:#E2F5EC;color:#15803D}
-.qa a:nth-child(6n+5) .ic{background:#FFF0DA;color:#B45309}
-.qa a:nth-child(6n+6) .ic{background:#E0F4F4;color:#0E7C7B}
-.grid>a.card{position:relative;overflow:hidden;padding-top:20px}
-.grid>a.card::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:#D32F2F}
-.grid>a.card:nth-child(2)::before{background:#1B66C9}.grid>a.card:nth-child(3)::before{background:#0E7C7B}.grid>a.card:nth-child(4)::before{background:#B45309}.grid>a.card:nth-child(5)::before{background:#6244BB}.grid>a.card:nth-child(6)::before{background:#15803D}
-.track{background:#E8EEF4}.fill{background:linear-gradient(90deg,#43A047,#2E7D32)}
-.date{background:#FDECEC;color:#B3201E}
+.qa a{border-radius:18px;padding:13px 4px;gap:8px;box-shadow:var(--shadow);border-color:var(--line);font-weight:700;color:var(--ink)}
+.qa .ic{width:48px;height:48px;border-radius:16px}.qa svg{width:24px;height:24px}
+.qa a:nth-child(6n+1) .ic{background:#E3F4FA;color:#0B7FA0}
+.qa a:nth-child(6n+2) .ic{background:#E7EEFD;color:#2F5BD3}
+.qa a:nth-child(6n+3) .ic{background:#EEE9FB;color:#6A4BC4}
+.qa a:nth-child(6n+4) .ic{background:#E3F5EE;color:#12875F}
+.qa a:nth-child(6n+5) .ic{background:#FFF1DE;color:#B45309}
+.qa a:nth-child(6n+6) .ic{background:#E0F5F4;color:#0E7C7B}
+.grid>a.card{position:relative;overflow:hidden;padding-top:18px}
+.grid>a.card::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:#0B7FA0}
+.grid>a.card:nth-child(2)::before{background:#2F5BD3}.grid>a.card:nth-child(3)::before{background:#12A386}.grid>a.card:nth-child(4)::before{background:#B45309}.grid>a.card:nth-child(5)::before{background:#6A4BC4}.grid>a.card:nth-child(6)::before{background:#0E7C7B}
+.track{background:#E4EEF3}.fill{background:linear-gradient(90deg,#14A88B,#0B7FA0)}
+.date{background:var(--brand-50);color:var(--brand-700)}
 .dose{border-top-color:var(--line)}.item{border-top-color:var(--line)}
-.tick{border-color:#C9D3DF}.tick.on{background:#2E7D32;border-color:#2E7D32}
-nav.tabs{background:rgba(255,255,255,.97);box-shadow:0 -6px 20px rgba(16,32,52,.07);border-top:1px solid var(--line)}
-nav.tabs a{font-size:10.5px;color:#6A7888}
-nav.tabs a[aria-current=page]{color:var(--accent);background:var(--tint)}
-.chip.good{background:#E3F4EA;color:#15803D}.chip.warn{background:#FFF0D9;color:#A15207}.chip.bad{background:#FCE4E2;color:#A31D1D}
-.foot{color:#6A7888}.foot a{text-decoration:none}
-body .l2 .hero2{background:linear-gradient(160deg,#fff 0%,#FDECEC 100%);border-color:var(--line)}
-body .l2 .cta{background:linear-gradient(135deg,#E3413E 0%,#B3201E 100%)}
+.tick{border-color:#C6D5DF}.tick.on{background:var(--mint);border-color:var(--mint)}
+nav.tabs{background:rgba(255,255,255,.98);box-shadow:0 -6px 20px rgba(15,42,58,.07);border-top:1px solid var(--line)}
+nav.tabs a{font-size:10.5px;color:#6A7F8F}
+nav.tabs a[aria-current=page]{color:var(--brand);background:var(--brand-50)}
+.chip{background:var(--brand-50);color:var(--brand-700)}
+.chip.good{background:#E3F4EA;color:#13804A}.chip.warn{background:#FFF0D9;color:#A15207}.chip.bad{background:#FDE7E5;color:#B42318}
+.foot{color:#6A7F8F}.foot a{text-decoration:none}
+.seg input:checked+span{background:var(--brand);border-color:var(--brand)}.seg input:focus-visible+span{outline:3px solid #8FD3E6}
+body .l2 .hero2{background:radial-gradient(120% 120% at 100% 0%,#D3EEF6 0,transparent 55%),linear-gradient(160deg,#fff 0%,#EAF6FA 100%);border-color:var(--line)}
+body .l2 .cta{background:linear-gradient(135deg,#0B7FA0 0%,#14A88B 100%)}
+.hsec{display:flex;align-items:baseline;justify-content:space-between;margin:10px 2px -4px;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.hsec .link{font-size:13px;letter-spacing:0;text-transform:none;font-weight:700}
+.duo{display:grid;gap:14px}@media (min-width:760px){.duo{grid-template-columns:1fr 1fr}.duo>.card{margin:0}}
 @media (min-width:1000px){.wrap{max-width:920px}nav.tabs .wrap{max-width:720px}.qa{grid-template-columns:repeat(6,minmax(0,1fr))}.hero-card h1{font-size:34px}.auth{margin-top:8vh}}
 """
 
@@ -3240,7 +3255,7 @@ def i18n_dict(code):
  return r
 
 
-LG_CSS = "<style>header.bar .brand{margin-right:auto}.lgd{position:relative}.lgd summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:4px;padding:7px 10px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:.85rem;font-weight:700;color:#8e1b1b}.lgd summary::-webkit-details-marker{display:none}.lgm{position:absolute;right:0;top:calc(100% + 6px);z-index:9;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:6px;min-width:150px}.lgm a{display:block;padding:10px 12px;border-radius:10px;text-decoration:none;color:#222;font-weight:600}.lgm a[aria-current]{background:#fdeaea;color:#b71c1c}</style>"
+LG_CSS = "<style>header.bar .brand{margin-right:auto}.lgd{position:relative}.lgd summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:4px;padding:7px 10px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:.85rem;font-weight:700;color:#075569}.lgd summary::-webkit-details-marker{display:none}.lgm{position:absolute;right:0;top:calc(100% + 6px);z-index:9;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:6px;min-width:150px}.lgm a{display:block;padding:10px 12px;border-radius:10px;text-decoration:none;color:#222;font-weight:600}.lgm a[aria-current]{background:#EAF6FA;color:#075569}</style>"
 
 LG_JS = (
  "<script>(function(){var L=window.AKL;if(!L)return;"

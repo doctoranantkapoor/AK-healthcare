@@ -138,7 +138,7 @@ CHAT_CSS = """<style>
 .chatlist h2{padding:14px 16px 8px;font-size:20px}.chatlist .muted{padding:0 16px 12px}
 .ci{display:flex;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid var(--line);text-decoration:none;color:inherit}
 .ci:hover{background:#FAFBFC}.ci.on{background:var(--tint)}
-.av{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#E3413E,#B3201E);color:#fff;display:grid;place-items:center;font:800 16px var(--display);flex:none}
+.av{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#17A9C9,#0A6E8C);color:#fff;display:grid;place-items:center;font:800 16px var(--display);flex:none}
 .av.p{background:linear-gradient(135deg,#1B66C9,#0E4A99)}
 .ci .meta{min-width:0;flex:1}.ci .top{display:flex;justify-content:space-between;gap:8px}.ci .top b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ci .tm{font-size:12px;color:var(--muted);flex:none}.ci .last{color:var(--muted);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
