@@ -225,7 +225,7 @@ e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then
 """
 
 # ------------------------------------------------------------------ ringing screen for owners (on every page while signed in)
-RING_JS = r"""<style>.ring{position:fixed;inset:0;z-index:30;background:rgba(20,10,10,.82);display:grid;place-items:center;padding:16px}
+RING_JS = r"""<style>.ring{position:fixed;inset:0;z-index:2000;background:rgba(20,10,10,.82);display:grid;place-items:center;padding:16px}
 .ringbox{background:#fff;border-radius:26px;padding:26px 22px;max-width:360px;width:100%;text-align:center;display:flex;flex-direction:column;gap:8px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
 .ringav{font-size:46px;animation:akp 1s ease-in-out infinite}@keyframes akp{50%{transform:scale(1.15)}}
 .ringbtns{display:flex;justify-content:center;gap:22px;margin-top:12px}.ringbtns .btn{min-width:120px}</style>
@@ -235,10 +235,10 @@ function tone(){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext
 if(navigator.vibrate)navigator.vibrate([800,300,800]);}
 function hide(){if(tm){clearInterval(tm);tm=null;}if(to){clearTimeout(to);to=null;}if(ov){ov.remove();ov=null;}cur=null;if(navigator.vibrate)navigator.vibrate(0);}
 function show(d){if(location.pathname.indexOf('/call/')===0||cur===d.id)return;hide();cur=d.id;ov=document.createElement('div');ov.className='ring';
-ov.innerHTML='<div class="ringbox"><div class="ringav">📹</div><div class="lbl">Incoming video call</div><h2></h2><div class="muted sm"></div><div class="ringbtns"><button class="btn emergency" type="button">Decline</button><a class="btn" style="background:#2E7D32">Answer</a></div></div>';
-ov.querySelector('h2').textContent=d.patient||'A patient';ov.querySelector('.sm').textContent='Video consultation · '+(d.doctor||'');
-ov.querySelector('a').href='/call/answer/'+d.id;var id=d.id;
-ov.querySelector('button').onclick=function(){fetch('/api/call/'+id+'/decline',{method:'POST'});hide();};
+ov.innerHTML='<div class="ringbox"><div class="ringav">📹</div><div class="lbl"></div><h2></h2><div class="muted sm"></div><div class="ringbtns"><button class="btn emergency" type="button">Decline</button><a class="btn" style="background:#2E7D32">Answer</a></div></div>';
+ov.querySelector('.lbl').textContent=d.invite?'Join a video call':'Incoming video call';ov.querySelector('h2').textContent=d.patient||'A patient';ov.querySelector('.sm').textContent=d.invite?'You are asked to join this consultation':'Video consultation · '+(d.doctor||'');
+ov.querySelector('a').href=d.url||('/call/answer/'+d.id);var dec=d.decline||('/api/call/'+d.id+'/decline');
+ov.querySelector('button').onclick=function(){fetch(dec,{method:'POST'});hide();};
 document.body.appendChild(ov);tone();tm=setInterval(tone,2600);to=setTimeout(hide,60000);}
 if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){});navigator.serviceWorker.addEventListener('message',function(e){var d=e.data||{};if(d.t==='call')show(d);else if(d.t==='stop'&&cur===d.id)hide();});}
 function poll(){if(document.hidden)return;fetch('/api/calls/ringing',{headers:{Accept:'application/json'}}).then(function(r){return r.ok?r.json():null;}).then(function(j){if(!j)return;var c=(j.calls||[])[0];if(c){show(c);}else if(cur){hide();}}).catch(function(){});}
@@ -248,11 +248,15 @@ poll();setInterval(poll,5000);document.addEventListener('visibilitychange',poll)
 @app.get("/api/calls/ringing")
 @api
 def api_calls_ringing():
-    if not is_owner():
-        return {"calls": []}
-    since = (A.now() - timedelta(seconds=60)).isoformat()
-    rows = A.db_get("calls", status="eq.ringing", created_at=f"gte.{since}", select="id,patient_name,doctor", order="id.desc", limit="3")
-    return {"calls": [{"id": r["id"], "patient": r["patient_name"] or "A patient", "doctor": DOCTOR_NAMES.get(r["doctor"], "")} for r in rows]}
+    out = []
+    if is_owner():
+        since = (A.now() - timedelta(seconds=60)).isoformat()
+        rows = A.db_get("calls", status="eq.ringing", created_at=f"gte.{since}", select="id,patient_name,doctor", order="id.desc", limit="3")
+        out = [{"id": r["id"], "patient": r["patient_name"] or "A patient", "doctor": DOCTOR_NAMES.get(r["doctor"], "")} for r in rows]
+    for i in rpc("call_invites"):
+        out.append({"id": i["id"], "patient": i.get("patient") or "A patient", "doctor": DOCTOR_NAMES.get(i.get("doctor"), ""),
+                    "invite": True, "url": f"/call/join/{i['id']}", "decline": f"/api/call/{i['id']}/guest-decline"})
+    return {"calls": out}
 
 
 def ring_payload(c):
@@ -294,45 +298,173 @@ def booking_call_card(b):
     return card, script
 
 
-CALL_CSS = """<style>.callv{position:relative;background:#111;border-radius:20px;overflow:hidden;aspect-ratio:3/4;max-height:68vh;width:100%}
-.callv #rv{width:100%;height:100%;object-fit:cover;display:block}.callv #lv{position:absolute;right:10px;bottom:10px;width:30%;max-width:160px;border-radius:12px;border:2px solid #fff;object-fit:cover;transform:scaleX(-1);background:#333}
-.callv .wait{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font:700 18px var(--display);text-align:center;padding:20px}
-.recdot{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#B3261E}.recdot::before{content:"";width:9px;height:9px;border-radius:50%;background:#E53935;animation:akp 1.2s infinite}
-@keyframes akp{50%{opacity:.3}}@media (min-width:700px){.callv{aspect-ratio:16/10}}</style>"""
+CALL_CSS = """<style>.cs{position:fixed;inset:0;z-index:1000;background:#0b0b0d;color:#fff;overflow:hidden}
+.cs video{background:#000}.cs #mv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cs .top{position:absolute;left:0;right:0;top:0;z-index:3;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 34px;background:linear-gradient(rgba(0,0,0,.7),transparent);display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.cs .nm{font:800 21px/1.2 var(--display)}.cs .sub{font-size:13px;opacity:.88;margin-top:2px}
+.cs .tr{display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex:none}
+.cs .chip{background:rgba(255,255,255,.22);color:#fff;font-size:14px}.cs .chip.warn{background:#E53935}
+.cs .recdot{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#fff;background:rgba(229,57,53,.9);padding:3px 9px;border-radius:99px}
+.cs .recdot::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff;animation:akb 1.2s infinite}@keyframes akb{50%{opacity:.25}}
+.cs .tiles{position:absolute;right:12px;top:calc(96px + env(safe-area-inset-top,0px));z-index:3;display:flex;flex-direction:column;gap:8px;width:27vw;max-width:150px}
+.cs .tiles video{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:14px;border:2px solid rgba(255,255,255,.85)}.cs .tiles video.mirror{transform:scaleX(-1)}
+.cs .msg{position:absolute;inset:0;z-index:2;display:grid;place-items:center;text-align:center;padding:28px;font:700 21px/1.35 var(--display);background:rgba(0,0,0,.5)}
+.cs .msg .btn{font-size:16px}.cs .msg .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
+.cs .btn.go{background:#2E7D32;min-height:58px;font-size:18px;padding:12px 28px;box-shadow:0 6px 20px rgba(46,125,50,.45)}
+.cs .bar{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:22px 10px calc(20px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,rgba(0,0,0,.8));display:flex;justify-content:center;gap:10px}
+.cs .bar:not(.on){display:none}
+.cs .rb{display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:0;color:#fff;font:600 11px var(--body);cursor:pointer;min-width:60px;padding:0}
+.cs .rb span{width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.22);display:grid;place-items:center;font-size:23px}
+.cs .rb.off span{background:#fff;color:#111}.cs .rb.end span{background:#E53935}.cs .rb.end span i{display:inline-block;transform:rotate(135deg);font-style:normal}
+.cs .rb:disabled{opacity:.5}
+.cs .tiles{max-height:calc(100% - 250px);overflow-y:auto}.cs .tiles.many{width:21vw;max-width:110px}
+.cs .sheet{position:absolute;inset:0;z-index:5;background:rgba(0,0,0,.6);display:flex;align-items:flex-end}
+.cs .sheetbox{background:#fff;color:#14202E;border-radius:22px 22px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;max-height:70vh;overflow:auto;width:100%}
+.cs .sheetbox .btn.ghost{color:#14202E;background:#fff;border:1px solid #D6DEE8;justify-content:flex-start}</style>"""
 
-PATIENT_JS = r"""<script>(function(){
-var BID=__BID__,ICE=__ICE__,DOC=__DOC__,st=document.getElementById('st'),go=document.getElementById('go'),endb=document.getElementById('end'),rv=document.getElementById('rv'),lv=document.getElementById('lv'),wt=document.getElementById('wait');
-var local=null,pc=null,cid=null,ver=0,phase='idle',ctx=null,rb=null;
+CALL_JS = r"""<script>(function(){
+var C=__CFG__,$=function(i){return document.getElementById(i);};
+var mv=$('mv'),lv=$('lv'),tiles=$('tiles'),msg=$('msg'),st=$('st'),tm=$('tm'),recEl=$('rec'),bar=$('bar');
+var local=null,camTrack=null,scrTrack=null,cid=C.cid||null,phase='idle',links={},left=null,tick=null,ctx=null,rb=null,offering={};
+var rec=null,recStart=0,seq=0,sess=Date.now().toString(36),bytes=0,uploads=Promise.resolve(),cv=null,cx=null,drawT=null,actx=null,dest=null,srcs={},mime='',saving=false;
+var MAIN=C.role==='guest'?'p':'main';
 var ERR={early:'It is too early. The call opens 10 minutes before your time.',late:'This call time has passed.',done:'Your consultation is already complete.',notconfirmed:'This booking is not confirmed.',notfound:'Booking not found.',signin:'Please sign in again.',network:'No internet connection. Please try again.'};
-function say(t){st.textContent=t;wt.textContent=phase==='live'?'':t;wt.hidden=phase==='live';}
+function E(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+function say(t){st.textContent=t||'';}
+function big(t,btns){if(!t){msg.hidden=true;msg.innerHTML='';return;}msg.hidden=false;msg.innerHTML='<div><div>'+E(t)+'</div>'+(btns||'')+'</div>';}
+function row(h){return '<div class="row" style="justify-content:center;margin-top:18px;gap:10px">'+h+'</div>';}
 function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(b||{})}).then(function(r){return r.json();});}
-function ringback(on){if(rb){clearInterval(rb);rb=null;}if(!on)return;function beep(){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();var t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=425;g.gain.value=.05;o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+1.1);}catch(e){}}beep();rb=setInterval(beep,3000);}
 function gather(p){return new Promise(function(res){if(p.iceGatheringState==='complete')return res();var t=setTimeout(res,4000);p.addEventListener('icegatheringstatechange',function(){if(p.iceGatheringState==='complete'){clearTimeout(t);res();}});});}
-function stopMedia(){if(pc){try{pc.close();}catch(e){}pc=null;}if(local){local.getTracks().forEach(function(t){t.stop();});local=null;}lv.srcObject=null;rv.srcObject=null;}
-function newPc(){if(pc){try{pc.close();}catch(e){}}pc=new RTCPeerConnection({iceServers:ICE});local.getTracks().forEach(function(t){pc.addTrack(t,local);});
-pc.ontrack=function(e){if(rv.srcObject!==e.streams[0]){rv.srcObject=e.streams[0];rv.play&&rv.play().catch(function(){});}};
-var me=pc;pc.onconnectionstatechange=function(){if(me!==pc)return;var s=pc.connectionState;if(s==='connected'){phase='live';say('Connected with '+DOC);}else if(s==='failed'&&phase!=='over'){phase='connecting';say('Reconnecting…');post('/api/call/'+cid+'/reset');}};return pc;}
-function answerOffer(j){phase='connecting';say('Connecting…');var p=newPc(),v=j.ver;ver=v;
-p.setRemoteDescription({type:'offer',sdp:j.offer}).then(function(){return p.createAnswer();}).then(function(a){return p.setLocalDescription(a);}).then(function(){return gather(p);}).then(function(){return post('/api/call/'+cid+'/answer-sdp',{sdp:p.localDescription.sdp,ver:v});}).catch(function(){say('Could not connect. Trying again…');ver=0;});}
-function poll(){if(!cid||phase==='over')return;var id=cid;fetch('/api/call/'+id+'/poll',{headers:{Accept:'application/json'}}).then(function(r){return r.json();}).then(function(j){if(id!==cid)return;
-if(j.status==='ringing'){say('Ringing '+DOC+'…');}
-else if(j.status==='active'){ringback(false);if(j.offer&&j.ver!==ver){answerOffer(j);}else if(phase==='ringing'){phase='connecting';say('Connecting…');}}
-else if(j.status){finish(j.status,j.final);return;}
-setTimeout(poll,phase==='live'?3000:1200);}).catch(function(){setTimeout(poll,3000);});}
-function finish(s,fin){var id=cid;phase='over';ringback(false);stopMedia();endb.hidden=true;cid=null;
-if(s==='missed'&&id){post('/api/call/'+id+'/missed');}
-if(s==='ended'&&fin){say('The consultation has ended. Thank you.');go.hidden=true;setTimeout(function(){location.href='/booking/'+BID;},4000);return;}
-var m={missed:DOC+' could not answer. Please try again in a minute.',declined:DOC+' is busy right now. Please try again in a few minutes.',cancelled:'Call cancelled.',ended:'The call ended.',me:'You ended the call.'}[s]||'The call ended.';
-say(m);go.hidden=false;go.disabled=false;go.textContent='📹 Call again';}
-go.onclick=function(){go.disabled=true;phase='starting';say('Starting your camera…');
-navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:{echoCancellation:true,noiseSuppression:true}}).then(function(s){local=s;lv.srcObject=s;return post('/api/call/start',{booking:BID});}).then(function(j){
-if(j.error){stopMedia();phase='idle';go.disabled=false;say(ERR[j.error]||'Could not start the call. Please try again.');return;}
-cid=j.id;ver=0;go.hidden=true;endb.hidden=false;
-if(j.status==='active'){phase='connecting';say('Reconnecting…');post('/api/call/'+cid+'/reset');}else{phase='ringing';ringback(true);say('Ringing '+DOC+'…');}poll();
-}).catch(function(){stopMedia();phase='idle';go.disabled=false;say('Please allow the camera and microphone, then tap Start again.');});};
-endb.onclick=function(){if(cid){post('/api/call/'+cid+'/end');}finish('me');};
-window.addEventListener('pagehide',function(){if(cid&&phase==='ringing'&&navigator.sendBeacon){navigator.sendBeacon('/api/call/'+cid+'/end');}});
+function fmt(s){s=Math.max(0,s|0);return Math.floor(s/60)+':'+('0'+s%60).slice(-2);}
+function showLeft(){if(left==null){tm.hidden=true;return;}tm.hidden=false;tm.textContent='⏱ '+fmt(left)+' left';tm.classList.toggle('warn',left<=60);}
+function startTick(){if(tick)return;tick=setInterval(function(){if(left!=null&&left>0&&phase!=='over'){left--;showLeft();if(left===0&&C.role==='doctor'){post('/api/call/'+cid+'/end');finish('The 10-minute consultation is over.');}}},1000);}
+function ringback(on){if(rb){clearInterval(rb);rb=null;}if(!on)return;function beep(){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();var t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=425;g.gain.value=.05;o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+1.1);}catch(e){}}beep();rb=setInterval(beep,3000);}
+function vidTrack(){return scrTrack||camTrack;}
+function hook(key,s){if(!actx||!dest||!s||!s.getAudioTracks().length)return;try{if(srcs[key])srcs[key].disconnect();srcs[key]=actx.createMediaStreamSource(s);srcs[key].connect(dest);}catch(e){}}
+function place(key,s){if(key===MAIN){mv.srcObject=s;if(mv.play)mv.play().catch(function(){});return;}
+var v=$('t-'+key);if(!v){v=document.createElement('video');v.id='t-'+key;v.className='remote';v.autoplay=true;v.setAttribute('playsinline','');tiles.insertBefore(v,lv);tiles.classList.toggle('many',tiles.children.length>3);}v.srcObject=s;if(v.play)v.play().catch(function(){});}
+function drop(key){var L=links[key];if(!L)return;if(L.pc){try{L.pc.close();}catch(e){}}var v=$('t-'+key);if(v){v.remove();tiles.classList.toggle('many',tiles.children.length>3);}if(srcs[key]){try{srcs[key].disconnect();}catch(e){}delete srcs[key];}delete links[key];}
+function mkPc(key,onstate){var L=links[key]||(links[key]={});if(L.pc){try{L.pc.close();}catch(e){}}var pc=new RTCPeerConnection({iceServers:C.ice});L.pc=pc;L.applied=0;L.stream=null;
+local.getAudioTracks().forEach(function(t){pc.addTrack(t,local);});var vt=vidTrack();if(vt)pc.addTrack(vt,local);
+pc.ontrack=function(e){var s=e.streams[0];if(s&&L.stream!==s){L.stream=s;place(key,s);hook(key,s);}};
+pc.onconnectionstatechange=function(){if(L.pc===pc&&onstate)onstate(pc.connectionState);};return pc;}
+function answer(key,offer,ver,url,extra,onstate){var L=links[key]||(links[key]={});L.ver=ver;var pc=mkPc(key,onstate);
+pc.setRemoteDescription({type:'offer',sdp:offer}).then(function(){return pc.createAnswer();}).then(function(a){return pc.setLocalDescription(a);}).then(function(){return gather(pc);}).then(function(){var b={sdp:pc.localDescription.sdp,ver:ver},k;for(k in (extra||{}))b[k]=extra[k];return post(url,b);}).catch(function(){L.ver=-1;});}
+function offer(key,url,body,onstate){if(offering[key])return;offering[key]=true;var pc=mkPc(key,onstate),L=links[key];
+pc.createOffer().then(function(o){return pc.setLocalDescription(o);}).then(function(){return gather(pc);}).then(function(){var b={sdp:pc.localDescription.sdp},k;for(k in (body||{}))b[k]=body[k];return post(url,b);}).then(function(j){L.my=typeof j.ver==='number'?j.ver:0;offering[key]=false;}).catch(function(){offering[key]=false;if(phase!=='over')setTimeout(function(){offer(key,url,body,onstate);},3000);});}
+function applyAns(key,ans,ver){var L=links[key];if(L&&L.pc&&ans&&ver===L.my&&L.applied!==ver){L.applied=ver;L.pc.setRemoteDescription({type:'answer',sdp:ans}).catch(function(){});}}
+function answerGuests(j,id){var keep={};(j.guests||[]).forEach(function(g){var k='g'+g.id,L=links[k];keep[k]=1;if(g.offer&&(!L||L.ver!==g.ver)){answer(k,g.offer,g.ver,'/api/call/'+id+'/guest-answer',{guest:g.id});}});
+Object.keys(links).forEach(function(k){if(k.charAt(0)==='g'&&!keep[k])drop(k);});return Object.keys(keep).length;}
+function getMedia(){return navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:{echoCancellation:true,noiseSuppression:true}}).then(function(s){local=s;camTrack=s.getVideoTracks()[0]||null;lv.srcObject=s;lv.classList.add('mirror');bar.classList.add('on');});}
+function stopAll(){Object.keys(links).forEach(drop);if(local){local.getTracks().forEach(function(t){t.stop();});local=null;}if(scrTrack){scrTrack.stop();scrTrack=null;}camTrack=null;lv.srcObject=null;mv.srcObject=null;bar.classList.remove('on');}
+/* buttons */
+var mic=$('mic'),cam=$('cam'),scr=$('scr'),add=$('add'),endb=$('end'),leave=$('leave');
+mic.onclick=function(){if(!local)return;var on=!local.getAudioTracks()[0].enabled;local.getAudioTracks().forEach(function(t){t.enabled=on;});mic.classList.toggle('off',!on);mic.querySelector('small').textContent=on?'Mute':'Unmute';};
+cam.onclick=function(){if(!camTrack)return;camTrack.enabled=!camTrack.enabled;cam.classList.toggle('off',!camTrack.enabled);cam.querySelector('small').textContent=camTrack.enabled?'Camera':'Camera off';};
+function setVideo(t){Object.keys(links).forEach(function(k){var pc=links[k].pc;if(pc)pc.getSenders().forEach(function(s){if(s.track&&s.track.kind==='video')s.replaceTrack(t);});});lv.srcObject=new MediaStream([t]);lv.classList.toggle('mirror',t===camTrack);}
+function stopShare(){if(!scrTrack)return;scrTrack.stop();scrTrack=null;if(camTrack)setVideo(camTrack);scr.classList.remove('off');scr.querySelector('small').textContent='Share screen';}
+if(!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia))scr.hidden=true;
+scr.onclick=function(){if(scrTrack){stopShare();return;}if(!local)return;navigator.mediaDevices.getDisplayMedia({video:true}).then(function(s){scrTrack=s.getVideoTracks()[0];scrTrack.onended=stopShare;setVideo(scrTrack);scr.classList.add('off');scr.querySelector('small').textContent='Stop sharing';}).catch(function(){});};
+/* recording: only the answering doctor's phone records (both people side by side, plus an added doctor) */
+function cover(v,x,y,w,h){if(!v||!v.videoWidth)return;var r=Math.max(w/v.videoWidth,h/v.videoHeight),sw=w/r,sh=h/r;cx.drawImage(v,(v.videoWidth-sw)/2,(v.videoHeight-sh)/2,sw,sh,x,y,w,h);}
+function draw(){cx.fillStyle='#111';cx.fillRect(0,0,640,360);cover(mv,0,0,400,360);var o=[].slice.call(tiles.querySelectorAll('video.remote'));o.push(lv);var h=Math.floor((360-4*(o.length-1))/o.length);o.forEach(function(v,i){cover(v,404,i*(h+4),236,h);});
+cx.fillStyle='rgba(0,0,0,.55)';cx.fillRect(0,336,640,24);cx.fillStyle='#fff';cx.font='12px sans-serif';cx.fillText('AK Healthcare · '+new Date().toLocaleString(),8,352);}
+function upload(blob,n,tries){var t=(mime||'video/webm').split(';')[0];return fetch('/api/call/'+cid+'/rec?s='+sess+'&n='+n+'&secs='+Math.round((Date.now()-recStart)/1000)+'&b='+bytes,{method:'POST',headers:{'Content-Type':t},body:blob}).then(function(r){if(!r.ok)throw 0;}).catch(function(){tries=(tries||0)+1;if(tries<4){return new Promise(function(res){setTimeout(res,2000*tries);}).then(function(){return upload(blob,n,tries);});}});}
+function startRec(){if(C.role!=='doctor'||rec||!window.MediaRecorder||!local)return;try{
+actx=new (window.AudioContext||window.webkitAudioContext)();dest=actx.createMediaStreamDestination();actx.createMediaStreamSource(local).connect(dest);Object.keys(links).forEach(function(k){if(links[k].stream)hook(k,links[k].stream);});
+cv=document.createElement('canvas');cv.width=640;cv.height=360;cx=cv.getContext('2d');draw();drawT=setInterval(draw,100);
+var ms=new MediaStream(cv.captureStream(10).getVideoTracks().concat(dest.stream.getAudioTracks()));
+var ts=['video/webm;codecs=vp8,opus','video/webm','video/mp4;codecs=avc1,mp4a','video/mp4'],i;mime='';for(i=0;i<ts.length;i++){if(MediaRecorder.isTypeSupported(ts[i])){mime=ts[i];break;}}
+rec=new MediaRecorder(ms,mime?{mimeType:mime,videoBitsPerSecond:350000,audioBitsPerSecond:32000}:{});mime=rec.mimeType||mime||'video/webm';
+rec.ondataavailable=function(e){if(e.data&&e.data.size){var n=seq++,blob=e.data;bytes+=blob.size;uploads=uploads.then(function(){return upload(blob,n);});}};
+rec.start(10000);recStart=Date.now();recEl.hidden=false;}catch(e){recEl.hidden=false;recEl.textContent='Cannot record in this browser';}}
+function stopRec(){return new Promise(function(res){if(!rec||rec.state==='inactive')return res();rec.onstop=function(){setTimeout(function(){uploads.then(res,res);},100);};try{rec.stop();}catch(e){res();}}).then(function(){if(drawT)clearInterval(drawT);});}
+function finish(t,again){if(phase==='over')return;phase='over';ringback(false);if(tick){clearInterval(tick);tick=null;}tm.hidden=true;say('');
+var btns=C.role==='patient'?row(again?'<button class="btn go" id="again" type="button">📞 Call again</button>':'<a class="btn" href="/booking/'+C.bid+'">Done</a>')
+:C.role==='doctor'?row('<a class="btn" href="/recordings">Recordings</a><a class="btn ghost" href="/manage">Bookings</a>'):row(C.token?'':'<a class="btn" href="/manage">Back</a>');
+var recd=C.role==='doctor'&&rec;if(recd){saving=true;big(t+' Saving the recording…');}
+(recd?stopRec():Promise.resolve()).then(function(){saving=false;stopAll();recEl.hidden=true;big(t+(recd?' The recording is saved.':''),btns);var a=$('again');if(a)a.onclick=function(){phase='idle';cid=null;start();};});}
+window.addEventListener('beforeunload',function(e){if(C.role==='doctor'&&rec&&(phase!=='over'||saving)){e.preventDefault();e.returnValue='The recording is still saving.';}});
+/* ---------------- patient ---------------- */
+var GO=row('<button class="btn go" id="go" type="button">📞 Call '+E(C.title)+'</button>');
+function bindGo(){var g=$('go');if(g)g.onclick=start;}
+function start(){phase='starting';big('Starting your camera…');
+getMedia().then(function(){return post('/api/call/start',{booking:C.bid});}).then(function(j){
+if(j.error){stopAll();phase='idle';big(ERR[j.error]||'Could not start the call. Please try again.',j.error==='done'||j.error==='late'?row('<a class="btn" href="/booking/'+C.bid+'">Back</a>'):GO);bindGo();return;}
+cid=j.id;if(j.status==='active'){phase='connecting';big('Reconnecting…');post('/api/call/'+cid+'/reset');}else{phase='ringing';ringback(true);big('Ringing '+C.title+'…');}pPoll();
+}).catch(function(){stopAll();phase='idle';big('Please allow the camera and microphone, then try again.',GO);bindGo();});}
+function pState(s){if(s==='connected'){phase='live';big('');say('Connected');}else if(s==='failed'&&phase!=='over'){phase='connecting';big('Reconnecting…');if(links.main)links.main.ver=-2;post('/api/call/'+cid+'/reset');}}
+function pPoll(){if(!cid||phase==='over')return;var id=cid;fetch('/api/call/'+id+'/poll',{headers:{Accept:'application/json'}}).then(function(r){return r.json();}).then(function(j){if(id!==cid||phase==='over')return;
+if(j.status==='active'){ringback(false);if(j.left!=null){left=j.left;showLeft();startTick();}var M=links.main;
+if(j.offer&&(!M||M.ver!==j.ver)){if(phase!=='live'){phase='connecting';big('Connecting…');}answer('main',j.offer,j.ver,'/api/call/'+id+'/answer-sdp',null,pState);}
+answerGuests(j,id);}
+else if(j.status&&j.status!=='ringing'){var fin=j.status==='ended'&&j.final;if(j.status==='missed')post('/api/call/'+id+'/missed');
+finish(fin?'The consultation has ended. Thank you.':({missed:C.title+' could not answer. Please try again in a minute.',declined:C.title+' is busy right now. Please try again in a few minutes.',cancelled:'The call was cancelled.',ended:'The call was disconnected. You can call again within your 10 minutes.'}[j.status]||'The call ended.'),!fin);return;}
+setTimeout(pPoll,phase==='live'?3000:1200);}).catch(function(){setTimeout(pPoll,3000);});}
+window.addEventListener('pagehide',function(){if(C.role==='patient'&&cid&&phase==='ringing'&&navigator.sendBeacon)navigator.sendBeacon('/api/call/'+cid+'/end');});
+/* ---------------- answering doctor ---------------- */
+function dState(s){if(s==='connected'){phase='live';big('');say('Connected');startRec();}else if(s==='failed'&&phase!=='over'){phase='connecting';big('Connection lost. Reconnecting…');offerMain();}}
+function offerMain(){offer('main','/api/call/'+cid+'/offer',null,dState);}
+function dPoll(){if(phase==='over')return;fetch('/api/call/'+cid+'/poll',{headers:{Accept:'application/json'}}).then(function(r){return r.json();}).then(function(j){if(phase==='over')return;
+if(j.status&&j.status!=='active'){finish(j.final?'The consultation has ended.':'The patient got disconnected. If they call again within their 10 minutes, your phone will ring again.');return;}
+if(j.left!=null){left=j.left;showLeft();startTick();}var M=links.main;
+if(M&&!j.offer&&M.my&&j.ver!==M.my&&!offering.main){phase='connecting';big('The patient is reconnecting…');offerMain();}else{applyAns('main',j.answer,j.ver);}
+answerGuests(j,cid);
+setTimeout(dPoll,phase==='live'?3000:1000);}).catch(function(){setTimeout(dPoll,3000);});}
+var sheet=$('sheet');
+if(add)add.onclick=function(){add.disabled=true;fetch('/api/call/'+cid+'/doctors',{headers:{Accept:'application/json'}}).then(function(r){return r.json();}).then(function(j){add.disabled=false;var L=j.doctors||[];
+var h=L.length?L.map(function(d){var busy=d.status==='joined'||d.status==='invited';return '<button class="btn ghost" type="button" data-u="'+E(d.user)+'"'+(busy?' disabled':'')+'>'+E(d.name==='Doctor'?d.email:d.name)+(d.status==='joined'?' · in the call':d.status==='invited'?' · ringing…':'')+'</button>';}).join('')
+:'<div class="muted">No other doctors yet. Owners can add doctor emails under Clinic staff on the Bookings page.</div>';
+sheet.innerHTML='<div class="sheetbox"><h3>Add a doctor to this call</h3><div class="muted sm">You can add more than one. The patient never sees who you add, or their number or email.</div>'
++'<div class="lbl">Clinic doctors (their phone rings)</div>'+h
++'<div class="lbl" style="margin-top:8px">Any other doctor (send a private link)</div><input id="invto" placeholder="Mobile number or email (optional)" autocomplete="off">'
++'<div class="row"><button class="btn" type="button" data-s="wa" style="background:#1E9E4A">WhatsApp</button><button class="btn ghost" type="button" data-s="sms">SMS</button><button class="btn ghost" type="button" data-s="mail">Email</button>'
++(navigator.share?'<button class="btn ghost" type="button" data-s="share">Share…</button>':'')+'<button class="btn ghost" type="button" data-s="copy">Copy link</button></div><div class="sm" id="invmsg"></div>'
++'<button class="btn" type="button" id="shx">Close</button></div>';sheet.hidden=false;$('shx').onclick=function(){sheet.hidden=true;};
+[].forEach.call(sheet.querySelectorAll('[data-s]'),function(b){b.onclick=function(){var how=b.getAttribute('data-s'),to=($('invto').value||'').trim(),im=$('invmsg');b.disabled=true;
+post('/api/call/'+cid+'/invite-link',{}).then(function(r){b.disabled=false;if(r.error||!r.url){im.textContent=r.error==='full'?'The call is full: up to 5 added doctors.':'Could not make a link.';return;}
+var txt='Please join this video consultation on AK Healthcare. The link is private and works only during this call: '+r.url,dg=to.replace(/[^0-9]/g,'');if(dg.length===10)dg='91'+dg;var mail=to.indexOf('@')>0?to:'';
+if(how==='wa')window.open('https://wa.me/'+(mail?'':dg)+'?text='+encodeURIComponent(txt),'_blank');
+else if(how==='sms')window.open('sms:'+(dg&&!mail?'+'+dg:'')+'?body='+encodeURIComponent(txt),'_blank');
+else if(how==='mail')window.open('mailto:'+encodeURIComponent(mail)+'?subject='+encodeURIComponent('Join a video consultation')+'&body='+encodeURIComponent(txt),'_blank');
+else if(how==='share')navigator.share({title:'Join a video consultation',text:txt}).catch(function(){});
+else if(navigator.clipboard)navigator.clipboard.writeText(r.url).then(function(){im.textContent='Link copied. Send it to the doctor.';});
+if(how!=='copy')im.textContent='Link ready. Send it, then wait for the doctor to join.';}).catch(function(){b.disabled=false;});};});
+[].forEach.call(sheet.querySelectorAll('[data-u]'),function(b){b.onclick=function(){b.disabled=true;post('/api/call/'+cid+'/invite',{user:b.getAttribute('data-u')}).then(function(r){sheet.hidden=true;say(r.error?(r.error==='full'?'The call is full: up to 5 added doctors.':'Could not add that doctor.'):'Calling '+r.name+'…');});};});}).catch(function(){add.disabled=false;});};
+if(endb)endb.onclick=function(){if(!confirm(left>0?'The patient still has '+fmt(left)+' left. End the consultation now? The patient cannot call again for this booking.':'End the consultation?'))return;post('/api/call/'+cid+'/end');finish('You ended the consultation.');};
+/* ---------------- added doctor ---------------- */
+function gState(x){return function(s){if(s==='connected'&&x==='p'){phase='live';big('');say('Connected');}else if(s==='failed'&&phase!=='over'){offerTo(x);}};}
+function xState(k){return function(s){if(s==='failed'&&phase!=='over')drop(k);};}
+var GB=function(){return C.token?'/api/g/'+C.token:'/api/call/'+cid;};
+function offerTo(x){offer(x,GB()+'/guest-offer',{to:x},gState(x));}
+function gPoll(){if(phase==='over')return;fetch(GB()+'/poll',{headers:{Accept:'application/json'}}).then(function(r){return r.json();}).then(function(j){if(phase==='over')return;
+if(j.status!=='active'){finish('The consultation has ended.');return;}var me=j.me||{};if(me.status&&me.status!=='joined'){finish('You left the call.');return;}
+if(j.left!=null){left=j.left;showLeft();startTick();}applyAns('p',me.answer_p,me.ver_p);applyAns('d',me.answer_d,me.ver_d);
+var keep={};(j.peers||[]).forEach(function(pr){var k='x'+pr.id;keep[k]=1;if(pr.id<me.id&&!links[k]&&!offering[k]){offer(k,GB()+'/link-offer',{to:pr.id},xState(k));}});
+(j.links_out||[]).forEach(function(l){applyAns('x'+l.to,l.answer,l.ver);});
+(j.links_in||[]).forEach(function(l){var k='x'+l.from,L=links[k];keep[k]=1;if(l.offer&&(!L||L.ver!==l.ver)){answer(k,l.offer,l.ver,GB()+'/link-answer',{link:l.id});}});
+Object.keys(links).forEach(function(k){if(k.charAt(0)==='x'&&!keep[k])drop(k);});
+setTimeout(gPoll,phase==='live'?3000:1000);}).catch(function(){setTimeout(gPoll,3000);});}
+if(leave)leave.onclick=function(){post(GB()+'/leave');finish('You left the call.');};
+/* ---------------- go ---------------- */
+if(C.role==='patient'){big('Video consultation with '+C.title+' (10 minutes). Tap the green button when you are ready.',GO);bindGo();}
+else{big('Starting your camera…');getMedia().then(function(){if(C.role==='doctor'){big('Connecting to '+C.title+'…');offerMain();dPoll();}else{big('Joining the call…');offerTo('p');offerTo('d');gPoll();}}).catch(function(){big('Please allow the camera and microphone, then reload this page.');});}
 })();</script>"""
+
+
+def rbtn(i, icon, label, cls=""):
+    return f'<button class="rb {cls}" id="{i}" type="button" aria-label="{esc(label)}"><span><i>{icon}</i></span><small>{esc(label)}</small></button>'
+
+
+def call_page(cfg, title, sub, extra_buttons, signed_in=True):
+    buttons = rbtn("mic", "🎤", "Mute") + rbtn("cam", "📷", "Camera") + rbtn("scr", "🖥️", "Share screen") + extra_buttons
+    body = (CALL_CSS + '<div class="cs" id="cs"><video id="mv" playsinline autoplay></video><div class="msg" id="msg" hidden></div>'
+            f'<div class="top"><div><div class="nm">{esc(title)}</div><div class="sub">{esc(sub)}</div><div class="sub" id="st"></div></div>'
+            '<div class="tr"><span class="chip" id="tm" hidden></span><span class="recdot" id="rec" hidden>Recording</span></div></div>'
+            '<div class="tiles" id="tiles"><video id="lv" playsinline autoplay muted></video></div>'
+            f'<div class="bar" id="bar">{buttons}</div><div class="sheet" id="sheet" hidden></div></div>')
+    cfg = {**cfg, "ice": json.loads(ice_servers())}
+    return A.page(body, None, signed_in, CALL_JS.replace("__CFG__", json.dumps(cfg).replace("</", "<\\/")))
 
 
 @app.get("/call/<int:bid>")
@@ -345,15 +477,9 @@ def patient_call(bid):
     n = A.now()
     if n < opens or n > closes or booking_done(bid):
         return A.go(f"/booking/{bid}")
-    doc = b["doctor"]
-    body = (CALL_CSS
-            + f'<div class="callv"><video id="rv" playsinline autoplay></video><video id="lv" playsinline autoplay muted></video><div class="wait" id="wait">Video call with {esc(doc)}</div></div>'
-            + f'<div class="card"><div class="lbl">Video consultation · {A.fmt_dt(b["starts_at"])}</div><h2>{esc(doc)}</h2>'
-            '<div id="st" class="muted">Tap Start to call the doctor.</div>'
-            '<div class="row"><button class="btn" id="go" type="button">📹 Start video call</button><button class="btn emergency" id="end" type="button" hidden>End call</button></div>'
-            '<div class="muted sm">This consultation is recorded for your medical record. For an emergency call 112.</div></div>')
-    js = PATIENT_JS.replace("__BID__", str(int(bid))).replace("__ICE__", ice_servers()).replace("__DOC__", json.dumps(doc))
-    return A.page(body, "/visits", True, js)
+    # the patient cannot end or add anyone: only the doctor can
+    return call_page({"role": "patient", "bid": int(bid), "title": b["doctor"]}, b["doctor"],
+                     "Video consultation · 10 minutes · This consultation is recorded for your medical record.", "")
 
 
 @app.post("/api/call/start")
@@ -410,41 +536,8 @@ def api_call_missed(cid):
 
 
 # ------------------------------------------------------------------ doctor (owner) side
-DOCTOR_JS = r"""<script>(function(){
-var CID=__CID__,ICE=__ICE__,st=document.getElementById('st'),endb=document.getElementById('end'),rv=document.getElementById('rv'),lv=document.getElementById('lv'),wt=document.getElementById('wait'),recEl=document.getElementById('rec');
-var local=null,pc=null,myVer=0,applied=0,offering=false,phase='connecting',rec=null,recStart=0,seq=0,sess=Date.now().toString(36),bytes=0,uploads=Promise.resolve(),cv=null,cx=null,drawT=null,actx=null,dest=null,remSrc=null,mime='',saving=false;
-function say(t){st.textContent=t;wt.textContent=phase==='live'?'':t;wt.hidden=phase==='live';}
-function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(b||{})}).then(function(r){return r.json();});}
-function gather(p){return new Promise(function(res){if(p.iceGatheringState==='complete')return res();var t=setTimeout(res,4000);p.addEventListener('icegatheringstatechange',function(){if(p.iceGatheringState==='complete'){clearTimeout(t);res();}});});}
-function hookAudio(s){if(!actx||!dest||!s||!s.getAudioTracks().length)return;try{if(remSrc)remSrc.disconnect();remSrc=actx.createMediaStreamSource(s);remSrc.connect(dest);}catch(e){}}
-function newPc(){if(pc){try{pc.close();}catch(e){}}pc=new RTCPeerConnection({iceServers:ICE});local.getTracks().forEach(function(t){pc.addTrack(t,local);});
-pc.ontrack=function(e){if(rv.srcObject!==e.streams[0]){rv.srcObject=e.streams[0];rv.play&&rv.play().catch(function(){});hookAudio(e.streams[0]);}};
-var me=pc;pc.onconnectionstatechange=function(){if(me!==pc)return;var s=pc.connectionState;if(s==='connected'){phase='live';say('Connected');startRec();}else if(s==='failed'&&phase!=='over'){phase='connecting';say('Connection lost. Reconnecting…');offer();}};}
-function offer(){if(offering)return;offering=true;newPc();var p=pc;p.createOffer().then(function(o){return p.setLocalDescription(o);}).then(function(){return gather(p);}).then(function(){return post('/api/call/'+CID+'/offer',{sdp:p.localDescription.sdp});}).then(function(j){myVer=j.ver||0;offering=false;}).catch(function(){offering=false;say('Could not start the call. Retrying…');setTimeout(offer,3000);});}
-function poll(){if(phase==='over')return;fetch('/api/call/'+CID+'/poll',{headers:{Accept:'application/json'}}).then(function(r){return r.json();}).then(function(j){
-if(j.status&&j.status!=='active'){finish('The patient ended the call.');return;}
-if(!j.offer&&myVer&&j.ver!==myVer&&!offering){phase='connecting';say('The patient is reconnecting…');offer();}
-else if(j.answer&&j.ver===myVer&&applied!==myVer&&pc){applied=myVer;pc.setRemoteDescription({type:'answer',sdp:j.answer}).catch(function(){});}
-setTimeout(poll,phase==='live'?3000:1000);}).catch(function(){setTimeout(poll,3000);});}
-function cover(v,x,y,w,h){if(!v.videoWidth)return;var r=Math.max(w/v.videoWidth,h/v.videoHeight),sw=w/r,sh=h/r;cx.drawImage(v,(v.videoWidth-sw)/2,(v.videoHeight-sh)/2,sw,sh,x,y,w,h);}
-function draw(){cx.fillStyle='#111';cx.fillRect(0,0,640,360);cover(rv,0,0,400,360);cover(lv,404,0,236,360);cx.fillStyle='rgba(0,0,0,.55)';cx.fillRect(0,336,640,24);cx.fillStyle='#fff';cx.font='12px sans-serif';cx.fillText('AK Healthcare · '+new Date().toLocaleString(),8,352);}
-function upload(blob,n,tries){var t=(mime||'video/webm').split(';')[0];return fetch('/api/call/'+CID+'/rec?s='+sess+'&n='+n+'&secs='+Math.round((Date.now()-recStart)/1000)+'&b='+bytes,{method:'POST',headers:{'Content-Type':t},body:blob}).then(function(r){if(!r.ok)throw 0;}).catch(function(){tries=(tries||0)+1;if(tries<4){return new Promise(function(res){setTimeout(res,2000*tries);}).then(function(){return upload(blob,n,tries);});}});}
-function startRec(){if(rec||!window.MediaRecorder)return;try{
-actx=new (window.AudioContext||window.webkitAudioContext)();dest=actx.createMediaStreamDestination();actx.createMediaStreamSource(local).connect(dest);hookAudio(rv.srcObject);
-cv=document.createElement('canvas');cv.width=640;cv.height=360;cx=cv.getContext('2d');draw();drawT=setInterval(draw,100);
-var ms=new MediaStream(cv.captureStream(10).getVideoTracks().concat(dest.stream.getAudioTracks()));
-var ts=['video/webm;codecs=vp8,opus','video/webm','video/mp4;codecs=avc1,mp4a','video/mp4'];mime='';for(var i=0;i<ts.length;i++){if(MediaRecorder.isTypeSupported(ts[i])){mime=ts[i];break;}}
-rec=new MediaRecorder(ms,mime?{mimeType:mime,videoBitsPerSecond:350000,audioBitsPerSecond:32000}:{});mime=rec.mimeType||mime||'video/webm';
-rec.ondataavailable=function(e){if(e.data&&e.data.size){var n=seq++,blob=e.data;bytes+=blob.size;uploads=uploads.then(function(){return upload(blob,n);});}};
-rec.start(10000);recStart=Date.now();recEl.hidden=false;}catch(e){recEl.hidden=false;recEl.textContent='This browser cannot record. Use Chrome on Android or a computer.';}}
-function stopRec(){return new Promise(function(res){if(!rec||rec.state==='inactive')return res();rec.onstop=function(){setTimeout(function(){uploads.then(res,res);},100);};try{rec.stop();}catch(e){res();}}).then(function(){if(drawT)clearInterval(drawT);});}
-function finish(msg){if(phase==='over')return;phase='over';endb.hidden=true;saving=true;say(msg+(rec?' Saving the recording…':''));
-stopRec().then(function(){saving=false;if(pc){try{pc.close();}catch(e){}}if(local){local.getTracks().forEach(function(t){t.stop();});}st.textContent=msg+(rec?' The recording is saved.':'');wt.hidden=true;document.getElementById('after').hidden=false;});}
-endb.onclick=function(){if(!confirm('End this consultation? The patient will not be able to call again for this booking.'))return;post('/api/call/'+CID+'/end');finish('You ended the consultation.');};
-window.addEventListener('beforeunload',function(e){if(rec&&(phase!=='over'||saving)){e.preventDefault();e.returnValue='The recording is still saving.';}});
-say('Starting your camera…');
-navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:{echoCancellation:true,noiseSuppression:true}}).then(function(s){local=s;lv.srcObject=s;say('Connecting to the patient…');offer();poll();}).catch(function(){say('Please allow the camera and microphone, then reload this page.');});
-})();</script>"""
+def call_gone_page(msg):
+    return A.page(f'<div class="card"><h2>Video call</h2><p class="muted">{esc(msg)}</p><div class="row"><a class="btn" href="/recordings">Video calls and recordings</a></div></div>', None, True)
 
 
 @app.get("/call/answer/<int:cid>")
@@ -454,20 +547,186 @@ def doctor_call(cid):
         return A.go("/", "Only the clinic owners can answer video calls.", True)
     res = rpc("call_answer", p_call=cid)
     if res.get("error"):
-        msg = {"taken": "This call was already answered on another phone.", "gone": "This call has ended or was missed.",
-               "notfound": "Call not found."}.get(res["error"], "This call is not available.")
-        return A.page(f'<div class="card"><h2>Video call</h2><p class="muted">{esc(msg)}</p><div class="row"><a class="btn" href="/recordings">Video calls and recordings</a></div></div>', None, True)
+        return call_gone_page({"taken": "This call was already answered on another phone.", "gone": "This call has ended or was missed.",
+                               "notfound": "Call not found."}.get(res["error"], "This call is not available."))
     info = rpc("call_poll", p_call=cid)
     stop_owners(cid, f"Call with {info.get('patient') or 'a patient'} was answered.")
     who = info.get("patient") or "Patient"
-    body = (CALL_CSS
-            + f'<div class="callv"><video id="rv" playsinline autoplay></video><video id="lv" playsinline autoplay muted></video><div class="wait" id="wait">Connecting to {esc(who)}…</div></div>'
-            + f'<div class="card"><div class="between"><div><div class="lbl">Video consultation · {esc(DOCTOR_NAMES.get(info.get("doctor"), ""))}</div><h2>{esc(who)}</h2></div>'
-            '<span class="recdot" id="rec" hidden>Recording</span></div><div id="st" class="muted"></div>'
-            '<div class="row"><button class="btn emergency" id="end" type="button">End consultation</button></div>'
-            '<div class="row" id="after" hidden><a class="btn" href="/recordings">See recordings</a><a class="btn ghost" href="/manage">Bookings</a></div></div>')
-    js = DOCTOR_JS.replace("__CID__", str(int(cid))).replace("__ICE__", ice_servers())
-    return A.page(body, None, True, js)
+    return call_page({"role": "doctor", "cid": int(cid), "title": who}, who,
+                     f"Video consultation · {DOCTOR_NAMES.get(info.get('doctor'), '')} · 10 minutes",
+                     rbtn("add", "➕", "Add doctor") + rbtn("end", "📞", "End call", "end"))
+
+
+@app.get("/call/join/<int:cid>")
+@A.authed
+def guest_call(cid):
+    """A doctor added to the call by the answering doctor (the other owner or a doctor on the staff list)."""
+    res = rpc("call_join", p_call=cid)
+    if res.get("error"):
+        return call_gone_page("This call has ended, or the invitation has run out.")
+    info = rpc("call_poll", p_call=cid)
+    who = info.get("patient") or "Patient"
+    return call_page({"role": "guest", "cid": int(cid), "title": who}, who, "You were added to this video consultation",
+                     rbtn("leave", "📞", "Leave", "end"))
+
+
+@app.get("/api/call/<int:cid>/doctors")
+@api
+def api_call_doctors(cid):
+    return {"doctors": rpc("call_doctors", p_call=cid) if is_owner() else []}
+
+
+@app.post("/api/call/<int:cid>/invite")
+@api
+def api_call_invite(cid):
+    if not is_owner():
+        raise A.Fail("Not allowed", 403)
+    d = request.get_json(silent=True) or {}
+    if not re.fullmatch(r"[0-9a-f-]{36}", str(d.get("user", ""))):
+        raise A.Fail("Choose a doctor")
+    res = rpc("call_invite", p_call=cid, p_user=d["user"])
+    if res.get("ok"):
+        info = rpc("call_poll", p_call=cid)
+        who = info.get("patient") or "a patient"
+        push_to(res["user"], {"t": "call", "id": cid, "tag": f"call-{cid}", "title": "📹 Join a video call",
+                              "body": f"{g.user.get('name') or 'The doctor'} asks you to join the video consultation with {who}. Tap to join.",
+                              "url": f"/call/join/{cid}", "decline": f"/api/call/{cid}/guest-decline", "patient": who, "invite": True}, ttl=60)
+    return res
+
+
+@app.post("/api/call/<int:cid>/invite-link")
+@api
+def api_call_invite_link(cid):
+    """A private one-time link for any doctor. Nothing about who it is for is stored or shown to the patient."""
+    if not is_owner():
+        raise A.Fail("Not allowed", 403)
+    res = rpc("call_invite_link", p_call=cid, p_label=None)
+    if res.get("token"):
+        res = {"ok": True, "url": request.url_root.rstrip("/") + "/j/" + res["token"]}
+    return res
+
+
+TOKEN_RE = re.compile(r"[0-9a-f]{36}")
+
+
+def anon_rpc(fn, **args):
+    r = A.http("POST", f"/rest/v1/rpc/{fn}", None, data=json.dumps(args))
+    if not r.ok:
+        raise A.Fail(A.err_msg(r), r.status_code)
+    return r.json()
+
+
+@app.get("/j/<token>")
+def link_guest_call(token):
+    """An invited doctor opens the private link: no account needed, works only while the call is on."""
+    if not TOKEN_RE.fullmatch(token):
+        return A.go("/", "That link is not valid.", True)
+    res = anon_rpc("call_tjoin", p_token=token)
+    if res.get("error"):
+        msg = "This call is full." if res["error"] == "full" else "This video call has ended, or the link is no longer valid."
+        return A.page(f'<div class="card"><h2>Video call</h2><p class="muted">{esc(msg)}</p></div>')
+    who = res.get("patient") or "Patient"
+    return call_page({"role": "guest", "cid": int(res["call"]), "token": token, "title": who}, who,
+                     "You were invited to this video consultation", rbtn("leave", "📞", "Leave", "end"), signed_in=False)
+
+
+def link_api(fn):
+    @functools.wraps(fn)
+    def wrapper(token):
+        if not TOKEN_RE.fullmatch(token):
+            return jresp({"error": "notfound"}, 404)
+        try:
+            return jresp(fn(token))
+        except A.Fail as e:
+            return jresp({"error": e.msg}, e.status if e.status >= 400 else 400)
+        except requests.RequestException:
+            return jresp({"error": "network"}, 503)
+    return wrapper
+
+
+@app.get("/api/g/<token>/poll")
+@link_api
+def api_g_poll(token):
+    return anon_rpc("call_tpoll", p_token=token)
+
+
+@app.post("/api/g/<token>/guest-offer")
+@link_api
+def api_g_offer(token):
+    d = request.get_json(silent=True) or {}
+    return {"ver": anon_rpc("call_tguest_offer", p_token=token, p_to="p" if d.get("to") == "p" else "d", p_sdp=str(d.get("sdp", ""))[:20000])}
+
+
+@app.post("/api/g/<token>/link-offer")
+@link_api
+def api_g_link_offer(token):
+    d = request.get_json(silent=True) or {}
+    return {"ver": anon_rpc("call_tlink_offer", p_token=token, p_to=int(d.get("to") or 0), p_sdp=str(d.get("sdp", ""))[:20000])}
+
+
+@app.post("/api/g/<token>/link-answer")
+@link_api
+def api_g_link_answer(token):
+    d = request.get_json(silent=True) or {}
+    return {"ok": anon_rpc("call_tlink_answer", p_token=token, p_link=int(d.get("link") or 0), p_sdp=str(d.get("sdp", ""))[:20000], p_ver=int(d.get("ver") or 0))}
+
+
+@app.post("/api/g/<token>/leave")
+@link_api
+def api_g_leave(token):
+    return {"ok": anon_rpc("call_tleave", p_token=token)}
+
+
+@app.post("/api/call/<int:cid>/guest-offer")
+@api
+def api_call_guest_offer(cid):
+    d = request.get_json(silent=True) or {}
+    return {"ver": rpc("call_guest_offer", p_call=cid, p_to="p" if d.get("to") == "p" else "d", p_sdp=str(d.get("sdp", ""))[:20000])}
+
+
+@app.post("/api/call/<int:cid>/guest-answer")
+@api
+def api_call_guest_answer(cid):
+    d = request.get_json(silent=True) or {}
+    try:
+        gid, ver = int(d.get("guest")), int(d.get("ver") or 0)
+    except (TypeError, ValueError):
+        raise A.Fail("Bad request")
+    return {"ok": rpc("call_guest_answer", p_call=cid, p_guest=gid, p_sdp=str(d.get("sdp", ""))[:20000], p_ver=ver)}
+
+
+@app.post("/api/call/<int:cid>/link-offer")
+@api
+def api_call_link_offer(cid):
+    d = request.get_json(silent=True) or {}
+    try:
+        to = int(d.get("to"))
+    except (TypeError, ValueError):
+        raise A.Fail("Bad request")
+    return {"ver": rpc("call_link_offer", p_call=cid, p_to=to, p_sdp=str(d.get("sdp", ""))[:20000])}
+
+
+@app.post("/api/call/<int:cid>/link-answer")
+@api
+def api_call_link_answer(cid):
+    d = request.get_json(silent=True) or {}
+    try:
+        link, ver = int(d.get("link")), int(d.get("ver") or 0)
+    except (TypeError, ValueError):
+        raise A.Fail("Bad request")
+    return {"ok": rpc("call_link_answer", p_call=cid, p_link=link, p_sdp=str(d.get("sdp", ""))[:20000], p_ver=ver)}
+
+
+@app.post("/api/call/<int:cid>/leave")
+@api
+def api_call_leave(cid):
+    return {"ok": rpc("call_leave", p_call=cid)}
+
+
+@app.post("/api/call/<int:cid>/guest-decline")
+@api
+def api_call_guest_decline(cid):
+    return {"ok": rpc("call_guest_decline", p_call=cid)}
 
 
 @app.post("/api/call/<int:cid>/offer")

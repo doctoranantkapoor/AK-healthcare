@@ -458,8 +458,8 @@ def page(body, tab=None, signed_in=False, script=""):
  foot = '<footer class="foot">' + FOOT_LINKS + ('<a href="/feedback">Send feedback</a>' if signed_in else '') + '<span>No ads. No tracking.</span>' + LEGAL_LINE + '</footer>'
  bub = BUBBLE if signed_in and request.path != "/helper" else ""
  rem = REMIND_JS if signed_in else ""
- if signed_in and ((getattr(g, "user", None) or {}).get("email") or "").lower() in OWNER_EMAILS:
-  rem += ak_calls.RING_JS
+ if signed_in and (request.cookies.get("akstaff") or ((getattr(g, "user", None) or {}).get("email") or "").lower() in OWNER_EMAILS):
+  rem += ak_calls.RING_JS  # owners and clinic doctors: incoming calls ring on any page
  return (
  '<!doctype html><html lang="en"><head><meta charset="utf-8">'
  '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
@@ -1340,7 +1340,7 @@ def account_save():
 @authed
 def manage():
  staff = db_get("staff", select="email", order="email")
- if not staff:
+ if not staff and (g.user.get("email") or "").lower() not in OWNER_EMAILS:
   return go("/", "That page is for clinic staff only.", True)
  rows = db_get("bookings", order="starts_at.asc", limit="300")
  n = now()
@@ -1366,7 +1366,9 @@ def manage():
  + sections
  + f'<div class="card"><h3>Clinic staff</h3>{people}<div class="muted sm">People listed here can confirm payments and change any booking. They must sign in with this email.</div>{add}</div>'
  )
- return page(body, None, True, ak_calls.push_script() if owner else "")
+ resp = make_response(page(body, None, True, ak_calls.push_script()))
+ resp.set_cookie("akstaff", "1", max_age=60 * 60 * 24 * 365, httponly=True, samesite="Lax", secure=True)
+ return resp
 @app.post("/manage/staff")
 @authed
 def manage_staff():
@@ -1499,6 +1501,7 @@ def privacy():
  ("The AI helper sends only what you ask.", "When you ask a question, the question goes to Google Gemini to get an answer. Your readings, medicines and visits are sent only if you tick the box. Leave it off for more privacy."),
  ("Video calls run inside this app.", "Your phone connects directly to the doctor's phone. No phone numbers or call links are shared. To connect the call, your phone briefly contacts a Google connection server."),
  ("Video consultations are recorded.", "Every video consultation is recorded for your medical record. Only the clinic owners can watch a recording, and it is kept until they delete it."),
+ ("Your doctor may ask another doctor to join.", "During a video consultation your doctor can invite another doctor to help with your care. Every video consultation lasts 10 minutes, and only the doctor can end it."),
  ("Feedback is read by the app owner.", "A message you send on the Feedback page is saved with your name so we can fix problems and reply."),
  ("Reports are private and you choose who sees them.", "X-rays, ultrasounds and test reports you add are stored under your account in a private folder. Only you can open them. If you leave the box ticked, the doctors at AK Healthcare can also read the report and write a note on it. Untick it to keep a report only to yourself. A report is sent to Google Gemini only when you pick it in the AI helper."),
  ("Bookings are kept private.", "When you book, your name, the time and the payment ID are saved so we can confirm your payment. Card and UPI details are handled by Cashfree and never reach this app. Other patients cannot see your bookings."),

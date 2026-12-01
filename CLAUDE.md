@@ -13,23 +13,32 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
   are no longer used by the GitHub deploys. `python3 scripts/pull_app_code.py` can still fetch that old copy.
 - `.vercelignore` keeps `legacy/`, `scripts/` and docs out of deploys.
 
-## Video calls (in-app, WhatsApp-style) — code in `ak_calls.py`
-- Patient opens `/booking/<id>` → at the booked time (10 min before to 60 min after) a **Start video call** button opens
-  `/call/<id>`. The doctor comes from the booking; no phone numbers or reusable links are shown anywhere.
-- Starting a call rings the **two owner accounts** (`OWNER_EMAILS`): web push notification (vibrate, Answer/Decline) and,
-  when the app is open, a full-screen ringing overlay (`RING_JS`, polls `/api/calls/ringing`). Answer → `/call/answer/<call>`.
-- Direct WebRTC (STUN only unless `TURN_URLS`/`TURN_USERNAME`/`TURN_CREDENTIAL` env vars are set). Signalling goes through the
-  `calls` table via security-definer RPCs (`call_start/poll/answer/offer/answer_sdp/reset/end/rec`); doctor makes the offer.
-- **Every call is recorded automatically** by the answering owner's browser (both videos side by side + both voices), uploaded
-  in 10 s parts to the private `call-recordings` bucket via `/api/call/<id>/rec`. Only owners can read/delete (`/recordings`).
-  Kept until an owner deletes. Patients are told by one line on the call screen + Privacy/Terms. The owner asked for secret
-  recording; that was declined (illegal under DPDP Act / medical confidentiality) — do not hide the notice.
-- When the doctor ends an answered call it is `final`: that booking can never ring again (enforced in SQL).
+## Video calls (in-app, WhatsApp-style) — code in `ak_calls.py`, rules in SQL (`supabase/migrations/202612010*`)
+- Patient opens `/booking/<id>` → at the booked time (10 min before to 60 min after) **Start video call** opens the full-screen
+  call `/call/<id>`. The doctor comes from the booking. The patient only ever sees the booked doctor's name.
+- Starting a call rings the **two owner accounts** (`OWNER_EMAILS`): web push (vibrate, Answer/Decline) and an in-app ringing
+  overlay (`RING_JS`, shown to owners and to users with the `akstaff` cookie set on /manage). Answer → `/call/answer/<call>`.
+- Owner's rules: **every consultation is exactly 10 minutes** from the first answer (auto-ends, enforced in `call_tidy`);
+  **only the doctor can end** (patient has no end button; `call_end` ignores the patient once answered); doctor's End is final.
+  If the patient drops, they can ring again within the same 10 minutes. A side not polling for 45 s is dropped.
+- **Adding doctors** (only the answering doctor): ➕ sheet lists clinic doctors (owners + `staff` emails; their phone rings,
+  join at `/call/join/<call>`) and makes **private one-time links** `/j/<token>` sent by WhatsApp/SMS/email/share/copy from the
+  doctor's phone. Link guests need no account (token RPCs `call_t*`, anon key) and the link dies when the call ends. Up to 5
+  added doctors. Full mesh: added doctors connect to patient + doctor (`call_guests`) and to each other (`call_links`).
+- **The patient never receives added doctors' names, emails or numbers** (`call_view` strips them for the patient role).
+  Typed phone numbers/emails are used only to open WhatsApp/SMS/mail on the doctor's phone; never stored.
+- Full-screen UI: mute, camera, share screen (computers only; phone browsers can't share screens), add doctor, end.
+- **Every call is recorded automatically** by the answering doctor's browser (all videos + all voices), 10 s parts to the
+  private `call-recordings` bucket via `/api/call/<id>/rec`. Only owners can watch/delete (`/recordings`); kept until deleted.
+  Patients are told by one line on the call screen + Privacy/Terms. The owner asked for secret recording; that was declined
+  (illegal under DPDP Act / medical confidentiality) — do not hide the notice.
+- WebRTC uses STUN only unless `TURN_URLS`/`TURN_USERNAME`/`TURN_CREDENTIAL` env vars are set (needed on some mobile networks).
 - Push: `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` env; sender is pure `cryptography` (pywebpush can't build on Vercel).
   Server-only RPCs (`push_targets`, `due_reminders`, `push_gone`) check `APP_PAY_SECRET` against `app_secret`.
 - Reminders: Supabase pg_cron job `ak-call-reminders` calls `/api/cron/reminders` every minute with header `x-cron-key`
-  = `CRON_SECRET` env. Sends 10-minute and at-time reminders to the patient and the owners.
+  = `CRON_SECRET` env: 10 minutes before and at the booked time, to the patient and the owners.
 - Supabase is on the FREE plan: ~1 GB storage total, so recordings (~3 MB/min) fill it after ~5 hours of calls.
+- Local testing: a fake-backend harness + Playwright multi-browser test was used (fake camera flags); see git history.
 
 ## Backend: Supabase
 - Project `AK-healthcare`, ref `xpzrzumjjgelhknsayxg`, region ap-southeast-2. Auth via Supabase Auth (tokens in Flask session cookie).
