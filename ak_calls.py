@@ -376,7 +376,7 @@ function startRec(){if(C.role!=='doctor'||rec||!window.MediaRecorder||!local)ret
 actx=new (window.AudioContext||window.webkitAudioContext)();dest=actx.createMediaStreamDestination();actx.createMediaStreamSource(local).connect(dest);Object.keys(links).forEach(function(k){if(links[k].stream)hook(k,links[k].stream);});
 cv=document.createElement('canvas');cv.width=640;cv.height=360;cx=cv.getContext('2d');draw();drawT=setInterval(draw,100);
 var ms=new MediaStream(cv.captureStream(10).getVideoTracks().concat(dest.stream.getAudioTracks()));
-var ts=['video/webm;codecs=vp8,opus','video/webm','video/mp4;codecs=avc1,mp4a','video/mp4'],i;mime='';for(i=0;i<ts.length;i++){if(MediaRecorder.isTypeSupported(ts[i])){mime=ts[i];break;}}
+var ts=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a','video/webm;codecs=vp8,opus','video/webm','video/mp4'],i;mime='';for(i=0;i<ts.length;i++){if(MediaRecorder.isTypeSupported(ts[i])){mime=ts[i];break;}}
 rec=new MediaRecorder(ms,mime?{mimeType:mime,videoBitsPerSecond:350000,audioBitsPerSecond:32000}:{});mime=rec.mimeType||mime||'video/webm';
 rec.ondataavailable=function(e){if(e.data&&e.data.size){var n=seq++,blob=e.data;bytes+=blob.size;uploads=uploads.then(function(){return upload(blob,n);});}};
 rec.start(10000);recStart=Date.now();recEl.hidden=false;}catch(e){recEl.hidden=false;recEl.textContent='Cannot record in this browser';}}

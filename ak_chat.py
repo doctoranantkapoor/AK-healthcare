@@ -230,7 +230,7 @@ function recUI(on){comp.hidden=on;recbar.hidden=!on;}
 function tick(){var s=Math.round((Date.now()-t0)/1000);rtm.textContent=fmt(s);if(s>=C.max){stopRec(true);}}
 mic.onclick=function(){if(!navigator.mediaDevices||!window.MediaRecorder){alert('Voice messages are not supported in this browser. Please type your message.');return;}
 navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(function(s){stream=s;
-var ts=['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'],i;mime='';for(i=0;i<ts.length;i++){if(MediaRecorder.isTypeSupported(ts[i])){mime=ts[i];break;}}
+var ts=['audio/mp4;codecs=mp4a.40.2','audio/mp4;codecs=aac','audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'],i;mime='';for(i=0;i<ts.length;i++){if(MediaRecorder.isTypeSupported(ts[i])){mime=ts[i];break;}}
 rec=new MediaRecorder(s,mime?{mimeType:mime,audioBitsPerSecond:32000}:{});mime=(rec.mimeType||mime||'audio/webm').split(';')[0];chunks=[];
 rec.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data);};
 rec.onstop=function(){if(stream)stream.getTracks().forEach(function(t){t.stop();});clearInterval(timer);recUI(false);if(rec._send)upload(Math.max(1,Math.round((Date.now()-t0)/1000)));};
