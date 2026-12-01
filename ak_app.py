@@ -235,7 +235,13 @@ RZP_WEBHOOK = os.environ.get("RAZORPAY_WEBHOOK_SECRET", "").strip()
 PAY_SECRET = os.environ.get("APP_PAY_SECRET", "").strip()
 ONLINE = bool(RZP_KEY and RZP_SECRET and PAY_SECRET)
 FEE_PAISE = {s_[3] * 100 for s_ in SERVICES.values()}
-PAY_LINE = "Pay first. Your booking is confirmed automatically as soon as the payment goes through." if ONLINE else "You pay first, then the clinic confirms your booking."
+def first_name(name):
+ p = (name or "").split()
+ if len(p) > 1 and p[0].rstrip(".").lower() == "dr":
+  return p[0] + " " + p[1]
+ return p[0] if p else ""
+def pay_line():
+ return "Pay first. Your booking is confirmed automatically as soon as the payment goes through." if (ONLINE or CF_ON) else "You pay first, then the clinic confirms your booking."
 def rzp(method, path, **kw):
  return requests.request(method, "https://api.razorpay.com/v1" + path, auth=(RZP_KEY, RZP_SECRET), timeout=(6, 12), **kw)
 def pay_check(pay_id, bid=None, amount=None):
@@ -604,12 +610,12 @@ def dashboard():
  pct = round(done / len(slots) * 100) if slots else 0
  nxt = next((a for a in appts if not a["done"] and parse_ts(a["starts_at"]) >= n), None)
  hi = "Good morning" if n.hour < 12 else "Good afternoon" if n.hour < 17 else "Good evening"
- first = (g.user["name"].split() or ["there"])[0]
+ first = first_name(g.user["name"]) or "there"
  tiles = ""
  for k in KINDS:
   l = latest(vitals, k)
   st = status(k, l["value"], l.get("value2")) if l else None
-  chip = '<span class="chip ' + st[1] + '">' + st[0] + "</span>" if st else '<span class="sm">&nbsp;</span>'
+  chip = '<span class="chip ' + st[1] + '">' + st[0] + "</span>" if st else '<span class="muted sm">Tap to add</span>'
   val = fmt_v(l) if l else "—"
   unit = KINDS[k][1] if l else ""
   tiles += (
@@ -623,7 +629,7 @@ def dashboard():
  f'<div><b>{esc(nxt["title"])}</b><div class="muted sm">{esc(nxt["doctor"] or "")} · {d.strftime("%I:%M %p").lstrip("0")}</div></div></div>'
  )
  else:
-  visit = '<div class="muted sm">Nothing booked.</div>'
+  visit = '<div class="muted sm">No visits booked.</div>'
  extra = ""
  if mine:
   extra += '<div class="card"><div class="between"><h3>Your bookings</h3><a class="link" href="/visits">All</a></div>' + "".join(
@@ -699,7 +705,7 @@ def vitals_page():
  f'<div class="card"><div class="between"><div><div class="lbl">{label}</div>'
  f'<div class="big">{val}<span class="unit">{shown_unit}</span></div></div>{spark(series(vitals, k))}</div>'
  f'{chip}<div class="muted sm">{when or "No readings yet"}</div>'
- f'<a class="link" href="/vitals?kind={k}#add">Add {label.lower()} by hand</a></div>'
+ f'<a class="link" href="/vitals?kind={k}#add">Add {label[0].lower() + label[1:]} by hand</a></div>'
  )
  hist = "".join(
  f'<div class="item"><div><b>{kind_info(v["kind"])[0]}</b> <span class="mono">{fmt_v(v)} {kind_info(v["kind"])[1]}</span>'
@@ -709,7 +715,7 @@ def vitals_page():
  sel = request.args.get("kind", "")
  sel = sel if sel in KINDS else "heart_rate"
  bp = sel == "blood_pressure"
- options = "".join(f'<option value="{k}"{" selected" if k == sel else ""}>{l} ({u})</option>' for k, (l, u) in KINDS.items())
+ options = "".join(f'<option value="{k}"{" selected" if k == sel else ""}>{l[:-1] + ", " + u + ")" if l.endswith(")") else l + " (" + u + ")"}</option>' for k, (l, u) in KINDS.items())
  quick = "".join(
  f'<a class="chip{" good" if k == sel else ""}" href="/vitals?kind={k}#add" style="text-decoration:none;font-size:13px;padding:6px 12px">{l}</a>'
  for k, (l, u) in KINDS.items()
@@ -728,7 +734,7 @@ def vitals_page():
  '<div class="row" id="btrow"><button class="btn ghost" data-bt="hr">Heart rate monitor</button><button class="btn ghost" data-bt="bp">Blood pressure monitor</button></div>'
  '<div class="muted sm">Works with devices that use the standard Bluetooth health profiles. Needs Chrome on Android or desktop. Turn the device on and put it in pairing mode first. If it does not appear, add the reading by hand above.</div>'
  '<div id="live"></div><a class="link" href="/sugar">Check your sugar with a glucose meter</a></div>'
- f'{cards}<div class="card"><h3>Recent readings</h3>{hist}</div>'
+ f'<div class="vgrid">{cards}</div><div class="card"><h3>Recent readings</h3>{hist}</div>'
  )
  return page(body, "/vitals", True, BT_JS)
 def valid_reading(kind, value, value2):
@@ -964,10 +970,10 @@ def visits_page():
  )
  tomorrow = (n + timedelta(days=1)).replace(hour=10, minute=0, second=0, microsecond=0)
  docs = "".join("<option>" + esc(c["name"]) + "</option>" for c in care if c["role"] != "reception")
- opts = "".join(f'<option value="{k}">{esc(v[2])} · {rupees(v[3])}</option>' for k, v in SERVICES.items() if v[0] == "appointment")
+ opts = "".join(f'<option value="{k}">{esc(v[2].replace("Appointment with ", ""))} · {rupees(v[3])}</option>' for k, v in SERVICES.items() if v[0] == "appointment")
  book = (
  '<form method="post" action="/book" class="card form"><h3>Book an appointment</h3>'
- '<div class="muted sm">Choose the doctor and time, then pay. ' + ("It is confirmed automatically once the payment goes through. " if ONLINE else "The clinic then confirms it. ") + 'You can change the time later without paying again.</div>'
+ '<div class="muted sm">Choose the doctor and time, then pay. ' + ("It is confirmed automatically once the payment goes through. " if (ONLINE or CF_ON) else "The clinic then confirms it. ") + 'You can change the time later without paying again.</div>'
  f'<label>Doctor<select name="service">{opts}</select></label>'
  f'{phone_label()}<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" required></label>'
  '<button class="btn">Continue to payment</button></form>'
@@ -978,21 +984,21 @@ def visits_page():
  '<div class="lbl" style="margin-top:6px">Past and cancelled</div>' + "".join(brow(b) for b in old[:8]) if old else ""
  ) + "</div>"
  rec = call_btn(person(care, "main_doctor"), "Call Dr. Anil to book") + video_btn(person(care, "main_doctor"))
- up_html = "".join(card(a, True) for a in up) or '<p class="muted">No visits in your own list.</p>'
+ up_html = "".join(card(a, True) for a in up) or '<p class="muted">No visit notes yet.</p>'
  past_html = "".join(card(a, False) for a in past[:10])
  past_card = '<div class="card"><h3>Past</h3>' + past_html + "</div>" if past else ""
  body = (
  "<h2>Visits</h2>"
  + book
  + mine_card
- + f'<div class="card"><h3>Fees</h3><div class="muted sm">Dr. Anil Kapoor appointment {rupees(1000)}. Telehealth video call {rupees(1200)}. Dr. Siddharth Kapoor appointment {rupees(900)}. {PAY_LINE}</div><div class="row">{rec}</div></div>'
- + f'<div class="card"><h3>My own visit list</h3>{up_html}</div>'
- + '<form method="post" action="/visits/add" class="card form"><h3>Add a visit to my own list</h3>'
- '<div class="muted sm">This only keeps a note for you. It does not book anything.</div>'
- '<label>What for<input name="title" value="Check-up" required></label>'
+ + f'<div class="card"><h3>Fees</h3><div class="muted sm">Dr. Anil Kapoor appointment {rupees(1000)}. Telehealth video call {rupees(1200)}. Dr. Siddharth Kapoor appointment {rupees(900)}. {pay_line()}</div><div class="row">{rec}</div></div>'
+ + f'<div class="card"><h3>My visit notes</h3>{up_html}</div>'
+ + '<form method="post" action="/visits/add" class="card form"><h3>Add a visit note</h3>'
+ '<div class="muted sm">This is only a note for you, such as a visit to another doctor. It does not book anything.</div>'
+ '<label>Reason<input name="title" value="Check-up" required></label>'
  f'<label>Doctor<select name="doctor">{docs}<option value="">Someone else</option></select></label>'
  f'<label>When<input name="at" type="datetime-local" value="{to_local_input(tomorrow)}" required></label>'
- '<div class="two"><label>Where<input name="location" placeholder="Clinic or Telehealth"></label><label>Notes<input name="notes"></label></div>'
+ '<div class="two"><label>Where<input name="location" placeholder="Clinic or online"></label><label>Notes<input name="notes"></label></div>'
  '<button class="btn">Save visit</button></form>'
  + past_card
  )
@@ -1015,17 +1021,17 @@ def telehealth_page():
  body = (
  f"<h2>Video call with {esc(name)}</h2>"
  f'<div class="card"><div class="lbl">Telehealth video call</div><div class="big">{rupees(1200)}</div>'
- '<p class="muted sm">This is a video call inside this app, not a phone call. You choose a time and pay first. At your time, you tap Start video call and the doctor is called in the app.</p></div>'
+ '<p class="muted sm">The call happens inside this app, not on your phone line. Choose a time and pay. At that time, tap Start video call and the doctor is called in the app.</p></div>'
  '<form method="post" action="/book" class="card form"><h3>Choose a time</h3><input type="hidden" name="service" value="video">'
  f'{phone_label()}<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" required></label>'
  '<button class="btn">Continue to payment</button></form>'
  + mine_card
  + '<div class="card"><h3>How it works</h3><ol class="muted" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">'
  "<li>Choose the date and time.</li>"
- "<li>Pay the fixed amount online (UPI QR, UPI app or card).</li>"
- "<li>Your call is confirmed automatically when the payment is verified.</li>"
- "<li>At the time, open the booking and tap <b>Start video call</b>. The doctor answers inside the app.</li></ol>"
- '<div class="muted sm">You can move or cancel a booking any time from My video calls. For an emergency call 112, do not wait for a video call.</div></div>'
+ + ("<li>Pay online with UPI, card or net banking.</li>" if (ONLINE or CF_ON) else "<li>Pay the fixed amount by UPI (scan the QR code or use a UPI app).</li>")
+ + ("<li>Your call is confirmed as soon as the payment goes through.</li>" if (ONLINE or CF_ON) else "<li>The clinic checks your payment and confirms the call.</li>")
+ + "<li>At your time, open the booking and tap <b>Start video call</b>. The doctor answers inside the app.</li></ol>"
+ '<div class="muted sm">You can move or cancel a booking from My video calls. In an emergency, call 112. Do not wait for a video call.</div></div>'
  )
  return page(body, "/visits", True)
 def paid_form(b, label):
@@ -1108,7 +1114,7 @@ def booking_page(bid):
   main += ak_chat.booking_chat_button(b)
  change = ""
  if st != "cancelled":
-  change = '<div class="card"><h3>Need a different time?</h3><div class="muted sm">You can move or cancel this booking. A payment already made stays with the booking when you change the time.</div>' + change_controls(b) + "</div>"
+  change = '<div class="card"><h3>Need a different time?</h3><div class="muted sm">You can move or cancel this booking. If you have already paid, your payment moves with the booking to the new time.</div>' + change_controls(b) + "</div>"
  return page(head + main + change, "/visits", True, script)
 @app.post("/book")
 @authed
@@ -1416,11 +1422,11 @@ def care_page():
  f'{"<div class=sm><b>" + esc(fee_text(c["role"])) + "</b></div>" if fee_text(c["role"]) else ""}</div>'
  f'<div class="row">{call_btn(c, "Call")}</div></div>'
  for c in care if c["role"] != "reception"
- ) or '<p class="muted">Add the people you call for care.</p>'
+ ) or '<p class="muted">Add the doctors and people you call for care.</p>'
  roles = "".join(f'<option value="{k}">{v}</option>' for k, v in ROLES.items() if k != "reception")
  body = (
  "<h2>Care team</h2>"
- f'<div class="card"><h3>Your doctors and clinic</h3>{rows}<div class="muted sm">Book appointments from the Visits page. Telehealth: start a video call with Dr. Anil Kapoor from the Home or Visits page.</div></div>'
+ f'<div class="card"><h3>Your doctors and clinic</h3>{rows}<div class="muted sm">Book a clinic appointment on the Visits page, or a video call with Dr. Anil Kapoor from Video call on the Home page.</div></div>'
  '<div class="card"><div class="between"><div><div class="lbl">Emergency</div><b>Ambulance and police</b></div><a class="btn emergency" href="tel:112">Call 112</a></div></div>'
  '<form method="post" action="/care/add" class="card form"><h3>Add a contact</h3><label>Name<input name="name" required></label>'
  f'<div class="two"><label>Role<select name="role">{roles}</select></label><label>Phone<input name="phone" type="tel" inputmode="tel"></label></div>'
@@ -2322,7 +2328,7 @@ def check():
   banner = '<div class="card" style="border-color:var(--bad)"><b>If this is happening now, call 112 first.</b><div class="row"><a class="btn emergency" href="tel:112">Call 112</a></div></div>'
  def opt(name, vals, cur):
   return "".join(f'<option{" selected" if v == cur else ""}>{esc(v)}</option>' for v in vals)
- chips = "".join(f'<label><input type="checkbox" name="extra" value="{v}"{" checked" if v in f.getlist("extra") else ""}><span>{l}</span></label>' for v, l in (("fever", "Fever"), ("headache", "Headache"), ("cough", "Cough"), ("breathlessness", "Breathless"), ("vomiting", "Vomiting"), ("dizziness", "Dizzy"), ("weakness", "Weak"), ("rash", "Rash"), ("pain", "Pain")))
+ chips = "".join(f'<label><input type="checkbox" name="extra" value="{v}"{" checked" if v in f.getlist("extra") else ""}><span>{l}</span></label>' for v, l in (("fever", "Fever"), ("headache", "Headache"), ("cough", "Cough"), ("breathlessness", "Short of breath"), ("vomiting", "Vomiting"), ("dizziness", "Dizzy"), ("weakness", "Weak"), ("rash", "Rash"), ("pain", "Pain")))
  sev = "".join(f'<label><input type="radio" name="sev" value="{v}"{" checked" if (f.get("sev", "moderate") == v) else ""}><span>{l}</span></label>' for v, l in (("mild", "Mild"), ("moderate", "Medium"), ("severe", "Severe")))
  body = (
  '<div class="row" style="flex-wrap:nowrap;gap:14px;align-items:center">' + MASCOT + '<div><h1 style="font-size:26px">Smart health check</h1><div class="muted sm">Answer a few quick questions. The AI tells you how urgent it is and what to do next.</div></div></div>'
@@ -2447,7 +2453,7 @@ def area_of(p, k):
 @authed
 def journey():
  f, error = request.form, ""
- first = (g.user["name"].split() or [""])[0]
+ first = first_name(g.user["name"])
  if request.method == "POST":
   quiz = {}
   for key, label, opts in J_Q:
@@ -2665,7 +2671,7 @@ LAND2_CSS = """
 """
 def landing2():
  ex = "".join(f'<div class="ex"><span class="chip {c}" style="align-self:flex-start">{l}</span><div class="t">{t}</div><div class="d">{d}</div></div>' for c, l, t, d in (
- ("warn", "See a doctor this week", "Smart health check", "Tell it how you feel. Get how urgent it is and what to do next."),
+ ("warn", "See a doctor this week", "Smart health check", "Tell it how you feel. Find out how urgent it is and what to do next."),
  ("good", "Great fit", "My health plan", "A short quiz becomes focus areas, a roadmap and 3 small missions."),
  ("good", "Looks steady", "AI insights", "Your readings explained in simple words: what looks fine and what to watch."),
  ))
@@ -2678,12 +2684,12 @@ def landing2():
  feats = "".join(f'<div class="fc"><div class="e">{e}</div><div><b>{t}</b><span>{d}</span></div></div>' for e, t, d in (
  ("🤖", "Ask AK AI", "Ask by typing or speaking, in English, Hindi and more."),
  ("🩺", "Smart health check", "Know how urgent a symptom is."),
- ("📈", "Vitals and sugar", "Log BP, sugar, heart rate. Connect a Bluetooth meter or type it in."),
+ ("📈", "Vitals and sugar", "Log blood pressure, sugar and heart rate. Connect a Bluetooth meter or type them in."),
  ("💊", "Medicine reminders", "A daily checklist of every dose."),
- ("📹", "Video call a doctor", "Dr. Anil Kapoor, one tap, from home."),
- ("📅", "Book and pay", "Appointments and video calls, paid online."),
- ("🗂️", "Reports", "Keep X-rays and tests. Draw and write on the photo."),
- ("📍", "Find medicine shops", "Nearby shops, open or closed, with the route."),
+ ("📹", "Video call a doctor", "See Dr. Anil Kapoor from home, in one tap."),
+ ("📅", "Book and pay", "Book appointments and video calls, and pay online."),
+ ("🗂️", "Reports", "Keep X-rays and test reports in one place, and mark them up."),
+ ("📍", "Find medicine shops", "See nearby shops, whether they are open, and the way there."),
  ))
  body = (
  f"<style>{LAND2_CSS}</style>"
@@ -3055,7 +3061,7 @@ def delivery_page():
  return info_page("Shipping and Delivery Policy", "How your consultation is delivered.", [
   ("No physical shipping", "AK Healthcare offers doctor consultations only. We do not sell or ship any physical products or medicines, so there is no shipping and no shipping charge."),
   ("Confirmation", "Your booking is confirmed as soon as your online payment goes through, and you can see it in the app straight away."),
-  ("Video calls", "A video consultation with Dr. Anil Kapoor happens online at the date and time you booked. The secure video link appears on your booking page in the app once payment is confirmed. You need a phone or computer with internet."),
+  ("Video calls", "A video consultation with Dr. Anil Kapoor happens inside this app at the date and time you booked. At that time, open your booking and tap Start video call. You need a phone or computer with internet."),
   ("Clinic appointments", "An in-person appointment takes place at the clinic at the date and time you booked."),
   ("Changes and delays", f'If the doctor needs to change your time, we contact you on the phone number or email you gave us. If no new time suits you, you get a full refund under our <a class="link" href="/refunds">Refund and Cancellation Policy</a>.'),
   ("Questions", 'See our <a class="link" href="/contact">Contact us</a> page.'),
@@ -3202,7 +3208,13 @@ body .l2 .hero2{background:radial-gradient(120% 120% at 100% 0%,#D3EEF6 0,transp
 body .l2 .cta{background:linear-gradient(135deg,#0B7FA0 0%,#14A88B 100%)}
 .hsec{display:flex;align-items:baseline;justify-content:space-between;margin:10px 2px -4px;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .hsec .link{font-size:13px;letter-spacing:0;text-transform:none;font-weight:700}
+.auth button.btn{width:100%}
+.grid>a.card .muted.sm{margin-top:auto}
+input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
+label>input[type=checkbox][style*="width:auto"]{width:20px!important;height:20px;flex:none;margin:0}
+.vgrid{display:grid;gap:14px}.vgrid>.card{margin:0}@media (min-width:600px){.vgrid{grid-template-columns:1fr 1fr}}
 .duo{display:grid;gap:14px}@media (min-width:760px){.duo{grid-template-columns:1fr 1fr}.duo>.card{margin:0}}
+@media (min-width:1000px){.hsec+.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (min-width:1000px){.wrap{max-width:920px}nav.tabs .wrap{max-width:720px}.qa{grid-template-columns:repeat(6,minmax(0,1fr))}.hero-card h1{font-size:34px}.auth{margin-top:8vh}}
 """
 
@@ -3229,7 +3241,7 @@ _HI = {}
 def hi_json():
  if not _HI:
   d = {}
-  for part in (HI_0, HI_1, HI_2):
+  for part in (HI_0, HI_1, HI_2, HI_3):
    d.update(json.loads(part))
   _HI["j"] = json.dumps(d, ensure_ascii=False, separators=(",", ":"))
  return _HI["j"]
@@ -3295,6 +3307,9 @@ def lang_inject(resp):
  except Exception:
   pass
  return resp
+
+# Hindi for wording updated on 1 Dec 2026 (keys: hash of the English text, see LG_JS)
+HI_3 = r'''{"1hxp1xl":"बताएँ कैसा लग रहा है। जानें कि मामला कितना ज़रूरी है और आगे क्या करना है।","wy1uz3":"बीपी, शुगर, हार्ट रेट दर्ज करें। ब्लूटूथ मीटर जोड़ें या खुद टाइप करें।","1nkulz3":"घर बैठे, एक टैप में डॉ. अनिल कपूर से मिलें।","ez7a13":"अपॉइंटमेंट और वीडियो कॉल ऑनलाइन बुक करें और भुगतान करें।","1sgbfsv":"एक्स-रे और टेस्ट रिपोर्ट एक जगह रखें, और उन पर निशान लगाएँ।","18objsc":"आस-पास की दुकानें देखें, वे खुली हैं या नहीं, और वहाँ जाने का रास्ता।","1dseihw":"डॉ. अनिल कपूर के साथ वीडियो परामर्श आपकी बुक की गई तारीख और समय पर इसी ऐप में होता है। उस समय अपनी बुकिंग खोलें और “वीडियो कॉल शुरू करें” दबाएँ। इसके लिए इंटरनेट वाला फ़ोन या कंप्यूटर चाहिए।","qlgk4s":"उन डॉक्टरों और लोगों को जोड़ें जिन्हें आप देखभाल के लिए बुलाते हैं।","1ub0pex":"क्लिनिक अपॉइंटमेंट विज़िट पेज पर बुक करें, या डॉ. अनिल कपूर के साथ वीडियो कॉल होम पेज पर “वीडियो कॉल” से।","18ojjw7":"कॉल इसी ऐप के अंदर होता है, आपकी फ़ोन लाइन पर नहीं। समय चुनें और भुगतान करें। उस समय “वीडियो कॉल शुरू करें” दबाएँ, और ऐप में डॉक्टर को कॉल जाएगा।","1myenn0":"उस समय, बुकिंग खोलें और दबाएँ","1wulr6n":"आप मेरे वीडियो कॉल से बुकिंग बदल या रद्द कर सकते हैं। आपात स्थिति में 112 पर कॉल करें। वीडियो कॉल का इंतज़ार न करें।","1tr6ik8":"अभी कोई विज़िट नोट नहीं।","313cx2":"यह केवल आपके लिए एक नोट है, जैसे किसी दूसरे डॉक्टर के पास विज़िट। इससे कुछ बुक नहीं होता।","1a0b30k":"कोई विज़िट बुक नहीं है।","1v7abqd":"मेरे विज़िट नोट","147gqcg":"विज़िट नोट जोड़ें","i36sl5":"कारण","qffooo":"साँस फूलना","mcsky1":"आप यह बुकिंग बदल या रद्द कर सकते हैं। अगर आपने भुगतान कर दिया है, तो वह भुगतान नए समय वाली बुकिंग के साथ रहेगा।","1gr3sam":"पहले भुगतान करें। भुगतान होते ही आपकी बुकिंग अपने आप कन्फ़र्म हो जाती है।","1tv54z3":"पहले आप भुगतान करें, फिर क्लिनिक आपकी बुकिंग कन्फ़र्म करता है।","v9cttm":"डॉक्टर और समय चुनें, फिर भुगतान करें। भुगतान होते ही बुकिंग अपने आप कन्फ़र्म हो जाती है। बाद में आप बिना दोबारा भुगतान किए समय बदल सकते हैं।","17kclq8":"UPI, कार्ड या नेट बैंकिंग से ऑनलाइन भुगतान करें।","57rux0":"तय राशि UPI से चुकाएँ (QR कोड स्कैन करें या UPI ऐप इस्तेमाल करें)।","1j56k3a":"भुगतान होते ही आपका कॉल कन्फ़र्म हो जाता है।","1m0zf69":"क्लिनिक आपका भुगतान जाँचकर कॉल कन्फ़र्म करता है।","16fp3e1":"ऑक्सीजन (SpO₂, %)","3wblpn":"हाथ से ऑक्सीजन (SpO₂) जोड़ें","rnv8lx":"सेवाएँ","jryo7t":"आपके वाइटल्स","19mqy9f":"सभी देखें","1b0zsqk":"आपका स्वास्थ्य","1whq6qg":"जोड़ने के लिए टैप करें","2lxyj4":"जिस भी फ़ोन का आप इस्तेमाल करते हैं, उस पर इसे चालू करें, ताकि मरीज़ के वीडियो कॉल शुरू करने पर वह बजे।","ikri7g":"वीडियो कॉल शुरू करें","1d6mce8":"📹 वीडियो कॉल शुरू करें","6ffcjl":"क्लिनिक या ऑनलाइन","92kgxj":"अपने डॉक्टर से चैट करें","9kdcjv":"चैट","26n6o":"। डॉक्टर ऐप के अंदर ही जवाब देते हैं।","l4ajkh":"आप केवल उसी डॉक्टर से चैट कर सकते हैं जिनसे आपने अपॉइंटमेंट लिया था।","10nz4mt":"मरीज़ों की चैट","iwy1gw":"आपके मरीज़ों के संदेश","ykvav9":"संदेश लिखें","1xjn5t1":"अभी कोई संदेश नहीं। संदेश लिखें, या आवाज़ वाला संदेश भेजने के लिए 🎤 दबाएँ।","1kpswb6":"यह परामर्श आपके मेडिकल रिकॉर्ड के लिए रिकॉर्ड किया जाता है।","1y4mq0i":"रिमाइंडर पाएँ","1cu7w6":"हम आपके कॉल से 10 मिनट पहले और कॉल के समय याद दिलाते हैं।","1su8tt1":"इस फ़ोन पर अलर्ट चालू करें"}'''
 
 HI_0 = r'''{"yu5em6":"। अगर नहीं हुआ, तो लिंक पर क्लिक करें।","1iquahz":"1 से 3 दिन","wkb8qy":"4 से 6","vi04p2":"9 या ज़्यादा","7h44s0":"फ़ोन का कैमरा या स्क्रीन आपकी त्वचा के ज़रिए शुगर नहीं पढ़ सकता, इसलिए यह ऐप उंगली स्कैन करने का दिखावा नहीं करता। शुगर ग्लूकोज़ मीटर के अंदर टेस्ट स्ट्रिप पर खून की एक छोटी बूंद से नापी जाती है। यह पेज उस मीटर से जुड़ता है, या आप मीटर में दिखा नंबर खुद डाल सकते हैं।","orgwq3":"आपके परिवार के लिए AI स्वास्थ्य साथी","1thm1r":"AI जो आपकी मदद करता है","1p5073e":"AK Healthcare आपके अपने रिकॉर्ड रखता है और बीमारी की पहचान नहीं करता। अगर आप बहुत बीमार महसूस करें, तो डॉक्टर को बुलाएँ या 112 पर कॉल करें।","4wa3wd":"दवा जोड़ें","12m8c23":"रिपोर्ट जोड़ें","nt3gqt":"हाथ से ब्लड प्रेशर जोड़ें","1uxkhdk":"हाथ से हार्ट रेट जोड़ें","axyb8s":"हाथ से तापमान जोड़ें","13mcq4c":"उम्र","ojex0k":"सभी विज़िट","5qyhgm":"एम्बुलेंस और पुलिस","wj1nzq":"कुछ सवालों के जवाब दें। हमारा AI बताता है कि आप कैसे हैं, एक सरल योजना बनाता है, और जब ज़रूरत हो तो आपको डॉ. अनिल कपूर से जोड़ता है।","1k41d1p":"और कुछ?","1farc2a":"अपॉइंटमेंट ₹1,000 · टेलीहेल्थ वीडियो कॉल ₹1,200","yohkfm":"पूछें","16is118":"रीडिंग, दवा, रिपोर्ट या अपनी तबीयत के बारे में पूछें। यह सामान्य जानकारी देता है और डॉ. अनिल कपूर की जगह नहीं लेता।","1ioho7g":"उस समय, बुकिंग खोलें और दबाएँ","bxogn8":"काला","1nb4hlg":"ब्लड प्रेशर (mmHg)","1svzzzh":"नीला","5mi41v":"बुक करें और भुगतान करें","1pvhmqp":"बुकिंग नहीं मिली।","r6nyn":"भूरा","egkrm1":"कॉल करें","1ywnqmu":"बुक करने के लिए रिसेप्शन को कॉल करें","rdx35x":"केयर टीम","lxnmgn":"अभी जाँचें","h7ib5i":"छाती","2skh1c":"समय चुनें","1aeugy":"साफ़ करें","fl5bce":"पुष्टि हो गई","1f6f534":"मीटर जोड़ें","xu8cf":"नया खाता बनाएँ","16fcjah":"एक मिनट में अपना मुफ़्त खाता बनाएँ।","xzc0qt":"तारीख और समय","1bu7z44":"दंत चिकित्सक","14g2yia":"डॉक्टर","8jcn3h":"डॉ. अनिल कपूर","1te5gbo":"डॉ. सिद्धार्थ कपूर","1sw2mc4":"उंगली या पेन से बनाएँ। इरेज़र छूने पर मिटाता है। टेक्स्ट दबाएँ, फिर फ़ोटो पर जहाँ लिखना हो वहाँ टैप करें।","n1ggde":"आपातकाल","v367lx":"इरेज़र","1dp3g1x":"मौजूदा बीमारियाँ (वैकल्पिक)","detaua":"फ़ीडबैक","1o3wg55":"महिला","1mv1oo6":"दवा खोजें","17nks4a":"आपके लिए सबसे सही फ़ोकस एरिया।","nvg2z4":"जैसे: छाती का एक्स-रे","y2l4yb":"जैसे: सुबह से सिरदर्द","1ytwqgz":"सामान्य स्वास्थ्य","1wthy62":"रोज़ कितने गिलास पानी","1jmgaex":"बहुत अच्छा मेल","11mrv68":"सिरदर्द","4cusc4":"हृदय और बीपी","qq1sxx":"हार्ट रेट मॉनिटर","1gq8xlp":"ज़्यादा","7s04r0":"यह कितना बुरा है?","1erbzp4":"आप कितनी बार कसरत करते हैं या तेज़ चलते हैं?","1hwbmtz":"हम आपकी निजता कैसे बचाते हैं","1j5anlo":"मुझे सुबह से सिरदर्द है","uollk3":"मेरी ताज़ा रीडिंग, दवाइयाँ और विज़िट शामिल करें","1dqb7y0":"एक्स-रे और टेस्ट सँभालकर रखें। फ़ोटो पर बनाएँ और लिखें।","jz0tig":"ताज़ा शुगर","915mrv":"कम डेटा और कम बिजली।","1ssq4gy":"बहुत मिठाई या तला हुआ","k42ne8":"पुरुष","16i5yru":"दवा के रिमाइंडर","2pbr86":"मध्यम","1v9ml4r":"हल्का","i40g7o":"ज़्यादा ऊर्जा","kau6ho":"ज़्यादातर घर का खाना","10t9h8t":"मेरी बुकिंग","1v11meo":"मेरी अपनी विज़िट सूची","c2ohig":"मेरी सेव की हुई योजनाएँ","14nkkb4":"आस-पास की दुकानें, खुली या बंद, रास्ते के साथ।","17kmqr7":"अगली विज़िट","godf8":"कोई विज्ञापन नहीं। कोई ट्रैकिंग नहीं।","mg1rri":"अभी कोई योजना नहीं।","12tnne3":"अभी कोई शुगर रीडिंग नहीं।","1wgc4pu":"आपकी अपनी सूची में कोई विज़िट नहीं।","4f76ga":"नोट्स","dkidao":"अक्सर बाहर का खाना","1c89p8e":"इन्हें केवल आप देख सकते हैं। आप न बताएँ तो क्लिनिक इन्हें नहीं देखता। हर खाना वैकल्पिक है।","qufrh2":"बुकिंग सूची खोलें","ukzedx":"अन्य","7amer0":"ऑक्सीजन (SpO₂) (%)","1ucpjud":"दर्द","j4z771":"रोकें","kb2lhr":"फ़ोन","gon499":"पर्चा","swh95q":"केवल आपके लिए निजी","ejrokn":"मीटर में नई स्ट्रिप डालें। ऐसी स्ट्रिप इस्तेमाल करें जो एक्सपायर न हुई हो और बंद व सूखी रखी गई हो।","c51vxr":"दाने","d88v9y":"अपनी सेहत का ध्यान रखने के लिए तैयार?","bmegxq":"रिसेप्शन","f2gm5l":"रिपोर्ट का विवरण","5rvjk3":"रिपोर्ट पेज","b1bnab":"नया समय सेव करें","1ievftf":"विज़िट सेव करें","rrjopm":"इस हफ्ते डॉक्टर को दिखाएँ","1cjnjhf":"SMS से लिंक भेजें","1ug4ihx":"गंभीर","w9nig3":"साइन इन करें","f65wsg":"आज से","ib8g78":"कोई और","dp8mcp":"बोलें","16t0irr":"फिर से शुरू करें","18762md":"शुगर (mg/dL)","12n59th":"फ़ोटो लें","1vqh8hz":"कमान संभालें:","1pc2sv8":"टेलीहेल्थ वीडियो कॉल","swr0gi":"मुझे अपने बारे में बताएँ। AI फ़ोकस एरिया, रोडमैप और छोटे मिशन के साथ एक योजना बनाता है।","1ujnkyd":"तापमान","1sglc6n":"AI सहायक केवल वही भेजता है जो आप पूछते हैं।","hp4poa":"डॉक्टर को अपने आप नहीं बताया जाता, इसलिए लिंक WhatsApp या SMS पर भेजें। अगर कुछ मिनट में कोई न जुड़े, तो रिसेप्शन को कॉल करें। आपात स्थिति में 112 पर कॉल करें।","1w2bpkw":"उनका नंबर","j8psia":"पतला","ciej0a":"यह केवल आपके लिए एक नोट रखता है। इससे कुछ बुक नहीं होता।","a7vsmh":"शीर्षक","1dlxoxt":"यह पूछकर देखें","mkcz2c":"अल्ट्रासाउंड","vmlwpb":"पूर्ववत","151f7kz":"बहुत कम","178hteq":"डॉक्टर को वीडियो कॉल करें","tx98il":"विज़िट","yiltkw":"उल्टी","uhuaqx":"कमज़ोरी","k7z2ue":"वापसी पर स्वागत है","mb7vbc":"किसलिए","1hhc9pf":"आपको क्या परेशानी है?","l5nax":"कब","6qnw3g":"जब आप बुक करते हैं, तो आपका नाम, समय और पेमेंट ID सेव होते हैं ताकि हम आपका भुगतान पक्का कर सकें। कार्ड और UPI की जानकारी Razorpay सँभालता है और कभी इस ऐप तक नहीं पहुँचती। दूसरे मरीज़ आपकी बुकिंग नहीं देख सकते।","u7yhom":"सफ़ेद","1nyvwri":"यह उन डिवाइसों के साथ काम करता है जो मानक ब्लूटूथ हेल्थ प्रोफ़ाइल इस्तेमाल करते हैं। Android या डेस्कटॉप पर Chrome चाहिए। पहले डिवाइस चालू करें और उसे पेयरिंग मोड में रखें। अगर वह न दिखे, तो ऊपर हाथ से रीडिंग जोड़ें।","1ofl561":"पीला","v7usbs":"आप किसी भी समय मेरे वीडियो कॉल से बुकिंग बदल या रद्द कर सकते हैं। आपात स्थिति में 112 पर कॉल करें, वीडियो कॉल का इंतज़ार न करें।","145qcwu":"आपका AI स्वास्थ्य गाइड","1bf1mby":"आपके जवाब नतीजा पाने के लिए Google Gemini को भेजे जाते हैं। वे सेव नहीं होते। यह डॉक्टर की जगह नहीं लेता।","yywmh":"आपके डॉक्टर और क्लिनिक","g3lfb1":"आपका नाम","x4oyca":"आपकी रीडिंग सरल शब्दों में: क्या ठीक है और किस पर ध्यान देना है।","ol7dem":"आपकी रीडिंग, दवाइयाँ और विज़िट आपके खाते में निजी रहती हैं।","s7nllo":"अपनी सेहत","mkjelq":"समय दिया नहीं है","8cexij":"आपके पास की दवा दुकानें खोज रहे हैं...","zaw1ty":"वह जगह खोज रहे हैं...","qf5wzx":"विश्लेषण कर रहे हैं…","1n8cxuc":"तुलना करें","ng2b68":"परिवार के साथ शेयर करें","17vgg5g":"योजना खोलें","1hzmxtu":"वापस","1knslje":"फ़ोकस एरिया की तुलना","lxrghx":"डॉक्टर को तब दिखाएँ जब","r4yzp0":"करें","q75l84":"आप यहाँ हैं","1quvzxz":"इस महीने","klfbyy":"3 रोडमैप","rlfw1j":"आपका नतीजा","xtgqsb":"रीडिंग जोड़ें","16us7mj":"भाषा","1jszwun":"स्वास्थ्य जाँच","6ewk4e":"आपका हेल्थ स्कोर","xt3mr3":"बहुत बढ़िया","tt56gn":"सही राह पर","pwuroc":"ध्यान दें","y483vg":"आज की दवाइयों और आपकी ताज़ा रीडिंग पर आधारित। यह बीमारी की पहचान नहीं है।","1lc53uu":"अपना हेल्थ स्कोर देखने के लिए रीडिंग या दवा जोड़ें।","1x9ywd1":"आज की सलाह","1m25so0":"सुबह उठते ही एक गिलास पानी पिएँ।","1k4ukis":"रात के खाने के बाद 20 मिनट की सैर से शुगर और नींद में मदद मिलती है।","vvxsiw":"नमक कम खाएँ। इससे ब्लड प्रेशर स्थिर रहता है।","54cm4c":"छुट्टी के दिन भी रोज़ एक ही समय पर सोएँ।","ql8jjz":"तनाव हो तो 5 बार धीरे-धीरे गहरी साँस लें।","yll412":"आज हर खाने में एक फल या सब्ज़ी जोड़ें।","1s1ac7r":"बेहतर नींद के लिए फ़ोन को बिस्तर से दूर रखें।","119vkyn":"पहले भुगतान करें","5ymiw3":"बुकिंग सूची","1utrlkr":"क्लिनिक स्टाफ़","1s0fa25":"जब आप बुक करते हैं, तो आपका नाम, समय और पेमेंट ID सेव होते हैं ताकि हम आपका भुगतान पक्का कर सकें। कार्ड और UPI की जानकारी Cashfree सँभालता है और कभी इस ऐप तक नहीं पहुँचती। दूसरे मरीज़ आपकी बुकिंग नहीं देख सकते।","uewr7h":"भुगतान Cashfree के ज़रिए होता है।","imzale":"यह ऐप आपके भुगतान का विवरण कभी नहीं देखता या सेव नहीं करता। आप UPI, कार्ड या नेट बैंकिंग से सुरक्षित रूप से ऑनलाइन भुगतान करते हैं।","i819ht":"आप कोई भी रीडिंग, दवा या विज़िट हटा सकते हैं। पूरा खाता हटाने के लिए हमें फ़ीडबैक पेज पर संदेश भेजें।","1rpc2hj":"रोज़ की जाँच · 30 सेकंड","16m9ibk":"जहाँ दर्द हो वहाँ छुएँ","hh5kou":"रोज़ की जाँच","1geat25":"चार आसान टैप। अपना स्कोर देखें और अपनी लगातार कड़ी बनाए रखें।","cbcrc3":"अभी आप कैसा महसूस कर रहे हैं?","19b2u1a":"बहुत बढ़िया","y03t2w":"अच्छा","gb9wfd":"ठीक-ठाक","1bm1952":"तबीयत ठीक नहीं","1e1ftt3":"बीमार","16xjuxf":"कल रात आपकी नींद कैसी रही?","1q68qax":"5 घंटे से कम","1pu6p38":"5 से 6 घंटे","ifmazo":"7 से 8 घंटे","c4zu7l":"9 घंटे या ज़्यादा","10otrbr":"आज आपने कितना पानी पिया?","1ny5hdt":"0 से 3 गिलास","1gy7d7u":"4 से 6 गिलास","1etjy94":"7 या ज़्यादा","7t5ynq":"कोई दर्द या थकान?","deku7v":"कोई नहीं","1nyr7g8":"थोड़ी","1q0urkj":"बहुत","irrys2":"मेरी जाँच सहेजें","1hzmxtu":"वापस","19kczlx":"आज का आपका स्कोर","1d5l9ip":"दिन लगातार","dsyhzd":"आज रात थोड़ा जल्दी सोने की कोशिश करें। सोने से 30 मिनट पहले फ़ोन दूर रखें।","ltgga6":"अभी एक गिलास पानी पिएँ और बोतल अपने पास रखें।","42o3nc":"आपकी तबीयत ठीक नहीं है। स्मार्ट स्वास्थ्य जाँच बता सकती है कि आगे क्या करना है।","1q69dgt":"बहुत बढ़िया! कल भी यही आदतें रखें ताकि आपकी लगातार कड़ी बढ़े।","101j90q":"फिर से जाँच करें","x2eflt":"शरीर का वह हिस्सा छुएँ जहाँ तकलीफ़ है। हम उसके लिए स्मार्ट स्वास्थ्य जाँच शुरू करेंगे।","e1hqd":"या एक चुनें","11mrv68":"सिर दर्द","7rfws4":"गले में खराश","1dfg33i":"सीने में दर्द","9rv8j2":"पेट दर्द","1qv0arf":"बाँह में दर्द","2dbog5":"पैर में दर्द","689dcq":"पीठ दर्द","oxh233":"बुखार और बदन दर्द","99fili":"त्वचा पर चकत्ते","i6mmr4":"खाँसी या जुकाम","7mkrlh":"कृपया चारों सवालों के जवाब दें।","1uenafy":"जाँच सहेजी गई","7mhxr8":"स्मार्ट स्वास्थ्य जाँच","1qt9b3c":"पासवर्ड भूल गए?","1kgrdob":"क्या आप पासवर्ड भूल गए?","1i5evv6":"अपना ईमेल लिखें। हम आपको नया पासवर्ड चुनने के लिए एक लिंक भेजेंगे।","1qg1xu0":"रीसेट लिंक भेजें","pdsptb":"साइन इन पर वापस जाएँ","hpva3o":"अगर इस ईमेल पर खाता है, तो हमने नया पासवर्ड चुनने का लिंक भेज दिया है। अपना इनबॉक्स और स्पैम देखें।","15r4na":"नया पासवर्ड चुनें","o4zff8":"यह लिंक सही नहीं है या समाप्त हो गया है।","uuopce":"नया लिंक पाएँ","th3d82":"नया पासवर्ड","15xhjov":"नया पासवर्ड सहेजें","wjczt2":"आपके पासवर्ड में कम से कम 6 अक्षर होने चाहिए।","1mqbhdd":"यह लिंक समाप्त हो गया है। कृपया नया लिंक माँगें।","1juwabz":"कुछ गड़बड़ हो गई। कृपया फिर कोशिश करें।","luvew":"आपका पासवर्ड बदल गया है। कृपया साइन इन करें।","1f8350a":"मदद","154fb2k":"शर्तें","188dmgi":"आम सवालों के जल्दी जवाब।","8wke9j":"मैं यह ऐप अपने फ़ोन में कैसे डालूँ?","1c82kcj":"एंड्रॉइड पर ब्राउज़र का मेनू खोलें और ऐप इंस्टॉल करें या होम स्क्रीन पर जोड़ें पर टैप करें। आईफ़ोन पर इस साइट को सफ़ारी में खोलें, शेयर पर टैप करें, फिर होम स्क्रीन पर जोड़ें चुनें।","18r3jwe":"मैं अपना पासवर्ड भूल गया।","vbav93":"साइन इन पेज पर जाएँ और पासवर्ड भूल गए पर टैप करें। हम आपको नया पासवर्ड चुनने का लिंक ईमेल करेंगे।","3uotw9":"मैं डॉक्टर कैसे बुक करूँ?","9vfhvx":"बुकिंग खोलें, वीडियो कॉल या अपॉइंटमेंट चुनें, ऑनलाइन भुगतान करें और आपकी बुकिंग पक्की हो जाएगी।","1ehmhcl":"क्या मेरी स्वास्थ्य जानकारी निजी है?","xvrraj":"हाँ। आपकी रीडिंग, दवाइयाँ और रिपोर्ट सिर्फ़ आपको दिखती हैं। कोई विज्ञापन नहीं और कोई ट्रैकिंग नहीं।","u9uqnz":"क्या एआई डॉक्टर की जगह ले सकता है?","kd45mb":"नहीं। एआई सामान्य जानकारी देता है और गलत भी हो सकता है। जो भी बात आपको परेशान करे, उसके बारे में डॉक्टर से बात करें।","vcrkrm":"अगर यह आपातकाल हो तो?","19akpxd":"तुरंत 112 पर कॉल करें। ऐप का इंतज़ार न करें।","wz6ecv":"और मदद चाहिए?","d3tfy":"हमें संदेश भेजें, हम जवाब देंगे।","15eqa9y":"उपयोग की शर्तें","vekrak":"छोटी और सरल भाषा में।","1nzpcut":"इस ऐप के बारे में","1f22gfg":"AK Healthcare एक निजी स्वास्थ्य ऐप है। यह आपकी रीडिंग, दवाइयाँ और विज़िट एक जगह रखने और डॉक्टर बुक करने में मदद करता है।","177xaaz":"यह चिकित्सा सलाह नहीं है","jrcj8":"ऐप और उसका एआई सिर्फ़ सामान्य जानकारी देते हैं। वे किसी बीमारी की पहचान नहीं करते। अपनी सेहत के बारे में हमेशा डॉक्टर से बात करें। आपातकाल में 112 पर कॉल करें।","4cg6m9":"आपका खाता","evr0gm":"अपना पासवर्ड सुरक्षित रखना और आप जो जानकारी जोड़ते हैं उसकी ज़िम्मेदारी आपकी है।","1bnzcum":"डॉक्टर विज़िट और भुगतान","1p25kqe":"फ़ीस भुगतान से पहले दिखाई जाती है। ऑनलाइन भुगतान Cashfree संभालता है। अगर भुगतान में कोई गड़बड़ हो, तो अपने बुकिंग नंबर के साथ हमें फ़ीडबैक भेजें।","a3n3ty":"आपकी निजता","r6f7c3":"आपके रिकॉर्ड आपके खाते तक ही सीमित हैं। हम क्या रखते हैं और क्यों, यह जानने के लिए हमारा निजता पेज पढ़ें।","z69n1m":"बदलाव","1vvexhc":"हम समय-समय पर ऐप को बेहतर या बदल सकते हैं। अगर ये शर्तें बदलेंगी, तो नया संस्करण इसी पेज पर दिखेगा।","16i5yru":"दवा की याद दिलाना","qcq1z8":"जब दवा का समय हो तो अलर्ट पाएँ। यह तब काम करता है जब ऐप आपके फ़ोन पर खुला हो।","fg3gj8":"रिमाइंडर चालू करें","hi0j5s":"रिमाइंडर चालू हैं। ऐप खुला होने पर दवा का समय होते ही आपको अलर्ट मिलेगा।","67umty":"रिमाइंडर बंद हैं। अपने ब्राउज़र की सेटिंग में इस साइट के लिए नोटिफ़िकेशन की अनुमति दें।","1688yyo":"यह ब्राउज़र रिमाइंडर नहीं दिखा सकता।","vpiomz":"मेरा डेटा डाउनलोड करें","exahwb":"आपातकाल · 112"}'''
 

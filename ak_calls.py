@@ -799,7 +799,7 @@ CALL_STATUS = {"ringing": ("Ringing", "warn"), "active": ("In call", "good"), "e
 
 def owner_panel():
     """Shown on the staff Bookings page for owners."""
-    return (push_card("Video call alerts", "Turn this on, on every phone you use, so the phone rings when a patient starts a video call.")
+    return (push_card("Video call alerts", "Turn this on for every phone you use, so it rings when a patient starts a video call.")
             + '<div class="card"><h3>Video calls</h3><div class="muted sm">At the booked time the patient calls you inside the app and your phone rings. '
             'Every call is recorded automatically. Only the two owner accounts can watch or delete recordings.</div>'
             '<div class="row"><a class="btn" href="/recordings">Calls and recordings</a><a class="btn ghost" href="/chat">💬 Patient chats</a></div></div>')
@@ -823,8 +823,8 @@ def recordings_page():
                   f'<span class="chip {cls}">{label}</span></div><div class="row">{rec}</div></div>')
     body = ('<h2>Video calls and recordings</h2>'
             f'<p class="muted sm">Only the two owner accounts can see this page. Recordings are kept until you delete them. '
-            f'Storage used: <b>{size_text(used)}</b> of about {size_text(FREE_STORAGE)} on the free plan.</p>'
-            + push_card("Video call alerts", "Turn this on, on every phone you use, so the phone rings when a patient starts a video call.")
+            f'Storage used: <b>{size_text(used)}</b> of about 1 GB on the free plan.</p>'
+            + push_card("Video call alerts", "Turn this on for every phone you use, so it rings when a patient starts a video call.")
             + (items or '<div class="card"><p class="muted">No video calls yet.</p></div>'))
     return A.page(body, None, True, push_script())
 
