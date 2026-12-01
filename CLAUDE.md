@@ -71,6 +71,20 @@ The owner's goal: answers ChatGPT can't give. Four parts:
    (not a diagnosis); *Send to Dr. Siddharth Kapoor* uploads them to the private `dental-photos` bucket and makes a
    `kind='teeth'` doctor check. Photos are stored only when sent; a doctor can open only photos sent to them.
 
+## Child dose calculator (2026-12-01) — `ak_dose.py`, `/dose`, doctors only
+- Only the owner accounts and `staff` emails can open it (`allowed()`); patients are sent home. Links: owner panel,
+  doctors' dashboard card. Nothing is stored: child name/age/sex/weight stay in the browser and on the printed slip.
+- Pick an **illness** (`CONDS`: fever, toothache, dental infection, ear, strep throat, pneumonia, allergy, cough/cold,
+  diarrhoea, TB, bone & joint TB, TB meningitis) → its usual medicines appear with doses for this child; or add any
+  **medicine** (`MEDS`, incl. a custom one). A condition can change a medicine's settings (`set`: mg/kg, doses,
+  days, `days_u2` for under 2 years, range text). Every number is editable on the page.
+- Rules in the JS: mg/kg per dose or per day, max per dose / per day / mg/kg per day, age bands (cetirizine, zinc),
+  minimum age/weight, rounding to 0.5 mL (0.1 mL drops, ½ tablet, whole capsules) never above the cap, a sensible form
+  picked automatically, warnings outside the mg/kg range, weight checked against WHO median weight-for-age by sex.
+- TB follows NTEP: 2HRZE + 4HRE (12 months for bone/joint TB and TB meningitis), pyridoxine, notify on Ni-kshay.
+- Dose slip in English or Hindi (with the illness's "come back if…" warning), printed with the doctor's name.
+  **Doses are starting points from IAP/WHO/NTEP/BNFc; keep the "check before prescribing" note.**
+
 ## Design (red and white, owner's choice 2026-12-01)
 - **The owner wants red and white only.** Brand red `--accent/--brand #D32F2F` (hover/dark `#C62828`, `#B71C1C`,
   deep `#8E1B1B`), light reds `#FDECEC`/`#FFF5F5` for tints, white cards, warm-white page `#FFF9F9`, dark ink `#231213`,

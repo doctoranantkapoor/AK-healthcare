@@ -551,6 +551,7 @@ PAGE_ICONS = {
  "/teeth": "M7.5 3C5 3 3.5 5 3.5 7.3c0 2.2 1.1 3.4 1.6 5.8.5 2.5.9 7.9 2.8 7.9 1.6 0 1.9-4.6 3.1-5.9a1.4 1.4 0 0 1 2 0c1.2 1.3 1.5 5.9 3.1 5.9 1.9 0 2.3-5.4 2.8-7.9.5-2.4 1.6-3.6 1.6-5.8C20.5 5 19 3 16.5 3c-1.9 0-2.9 1.1-4.5 1.1S9.4 3 7.5 3z",
  "/checks": "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4",
  "/checks/": "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4",
+ "/dose": "M10.5 3.5l10 10a4.2 4.2 0 0 1-6 6l-10-10a4.2 4.2 0 0 1 6-6zM8 8l8 8",
  "/shops": "M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
 }
 PAGE_SUBS = {
@@ -564,6 +565,7 @@ PAGE_SUBS = {
  "/telehealth": "See the doctor on video, inside this app.",
  "/manage": "Bookings, payments, video calls and patient chats.",
  "/booking/": "Your appointment details, payment and next steps.",
+ "/dose": "Children's doses by weight and age, and the usual medicines for common illnesses. For the clinic's doctors.",
  "/teeth": "Photograph your teeth. The AI looks for possible problems and Dr. Siddharth Kapoor can check it.",
  "/checks": "Your questions, checked by a real doctor.",
  "/checks/": "A real doctor checks what the AI said.",
@@ -769,6 +771,10 @@ def dashboard():
  extra = upcoming_card(mine) if mine else doctors_card()
  extra += ak_chat.home_card()
  extra += ak_checks.home_card()
+ me = (g.user.get("email") or "").lower()
+ if me in OWNER_EMAILS or any((r.get("email") or "").lower() == me for r in staff_rows):
+  extra += ('<a class="card rowlink" href="/dose"><b>💊 Child dose calculator</b>'
+            '<span class="muted sm">Doses by weight and age, and medicines for common illnesses (fever, infections, TB …).</span></a>')
  if staff_rows:
   pend = len(db_get("bookings", status="eq.awaiting_confirmation", select="id"))
   extra += f'<a class="card rowlink" href="/manage" style="border-color:var(--accent)"><b>{"Bookings list" + (f" · {pend} to confirm" if pend else "")}</b><span class="muted sm">Open the bookings list</span></a>'
@@ -3687,3 +3693,4 @@ import ak_calls  # noqa: E402  in-app video calls, push notifications, recording
 import ak_chat  # noqa: E402  doctor chat (text and voice) for patients with a paid booking
 import ak_ai  # noqa: E402  the AI knows the patient's record, health alerts, next-step buttons
 import ak_checks  # noqa: E402  a real doctor checks AI answers; teeth photo check
+import ak_dose  # noqa: E402  child medicine dose calculator for the clinic's doctors
