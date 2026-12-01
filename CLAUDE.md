@@ -41,6 +41,15 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - Supabase is on the FREE plan: ~1 GB storage total, so recordings (~3 MB/min) fill it after ~5 hours of calls.
 - Local testing: a fake-backend harness + Playwright multi-browser test was used (fake camera flags); see git history.
 
+## Doctor chat — code in `ak_chat.py`, rules in SQL (`doctor_chat` policies, `chat_unlocked`, `chat_open`)
+- A patient can chat only with the doctor(s) of their **paid or clinic-confirmed** appointment or video call:
+  Dr. Anil only, Dr. Siddharth only, or both. Typed messages and voice messages (≤5 min, private `chat-audio` bucket).
+- Patient can send from payment until the end of the booking day (India time); history stays readable. Doctors (owner
+  accounts, mapped by email in `DOCS`) see only their own patients. Messages are permanent (no edit/delete trigger).
+- Pages: `/chat` (list), `/chat/d/<anil|sid>` (patient), `/chat/p/<patient uuid>` (doctor). Two panes ≥860px, one pane below.
+- New-message push notifications go to the other side (doctor by account email via `push_targets`). Unread counts via `chat_reads`.
+- `is_staff()` always includes the two owner accounts.
+
 ## Backend: Supabase
 - Project `AK-healthcare`, ref `xpzrzumjjgelhknsayxg`, region ap-southeast-2. Auth via Supabase Auth (tokens in Flask session cookie).
 - The anon key in the code is public; data is protected by RLS on every table.

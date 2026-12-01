@@ -629,6 +629,7 @@ def dashboard():
   extra += '<div class="card"><div class="between"><h3>Your bookings</h3><a class="link" href="/visits">All</a></div>' + "".join(
  f'<a class="item rowlink" href="/booking/{b["id"]}"><div><b>{esc(svc_of(b)[2])}</b><div class="muted sm">{fmt_dt(b["starts_at"])}</div></div>{booking_chip(b)}</a>' for b in mine
  ) + "</div>"
+ extra += ak_chat.home_card()
  if staff_rows:
   pend = len(db_get("bookings", status="eq.awaiting_confirmation", select="id"))
   extra += f'<a class="card rowlink" href="/manage" style="border-color:var(--accent)"><b>{"Bookings list" + (f" · {pend} to confirm" if pend else "")}</b><span class="muted sm">Open the bookings list</span></a>'
@@ -1102,6 +1103,8 @@ def booking_page(bid):
  '<div class="card"><h3>This booking is cancelled</h3><p class="muted sm">If you already paid, send the clinic a message and we will sort out your payment.</p>'
  f'<div class="row">{call_btn(reception, "Call Dr. Anil")}<a class="btn ghost" href="/visits">Back to visits</a></div></div>'
  )
+ if st == "confirmed" or b.get("paid_at"):
+  main += ak_chat.booking_chat_button(b)
  change = ""
  if st != "cancelled":
   change = '<div class="card"><h3>Need a different time?</h3><div class="muted sm">You can move or cancel this booking. A payment already made stays with the booking when you change the time.</div>' + change_controls(b) + "</div>"
@@ -3388,3 +3391,4 @@ def cf_hook():
 
 
 import ak_calls  # noqa: E402  in-app video calls, push notifications, recordings, reminders
+import ak_chat  # noqa: E402  doctor chat (text and voice) for patients with a paid booking
