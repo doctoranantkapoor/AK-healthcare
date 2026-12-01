@@ -3,3 +3,4 @@ scripts/
 CLAUDE.md
 README.md
 supabase/
+__pycache__/
