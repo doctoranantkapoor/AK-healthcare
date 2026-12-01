@@ -63,7 +63,7 @@ FRONT_PARTS = [
     ("{S} forearm", "gen", [(170, 216), (215, 216), (215, 302), (172, 302)], "m"),
     ("{S} hand and fingers", "gen", [(172, 302), (220, 302), (220, 370), (172, 370)], "m"),
     ("{S} elbow", "joint", ("e", 189, 216, 13, 13), "m"),
-    ("{S} wrist", "joint", ("e", 192, 302, 12, 8), "m"),
+    ("{S} wrist", "joint", ("e", 192, 302, 13, 10), "m"),
     ("Upper middle of the stomach", "abd", [(107, 176), (133, 176), (133, 234), (107, 234)], None),
     ("Upper {s} side of the stomach", "abd", [(133, 176), (176, 176), (176, 234), (133, 234)], "m"),
     ("Lower middle of the stomach (below the navel)", "abd", [(107, 234), (133, 234), (133, 276), (107, 276)], None),
@@ -85,7 +85,7 @@ BACK_PARTS = [
     ("{S} forearm", "gen", [(170, 216), (215, 216), (215, 302), (172, 302)], "m"),
     ("Back of the {s} hand", "gen", [(172, 302), (220, 302), (220, 370), (172, 370)], "m"),
     ("{S} elbow", "joint", ("e", 189, 216, 13, 13), "m"),
-    ("{S} wrist", "joint", ("e", 192, 302, 12, 8), "m"),
+    ("{S} wrist", "joint", ("e", 192, 302, 13, 10), "m"),
     ("Middle of the back (spine)", "back", [(106, 178), (134, 178), (134, 238), (106, 238)], None),
     ("{S} side of the back (kidney area)", "back", [(134, 178), (180, 178), (180, 250), (134, 250)], "m"),
     ("Lower back", "back", [(106, 238), (134, 238), (134, 250), (180, 250), (180, 282), (60, 282), (60, 250), (106, 250)], None),
@@ -131,8 +131,8 @@ NECK_R = [(120, 222), (142, 222), (146, 262), (170, 280), (210, 294), (210, 300)
 EAR_R = [(176, 112), (184, 107), (191, 114), (193, 128), (191, 146), (185, 160), (177, 164)]
 HAIR_FRONT = [(62, 112), (59, 92), (64, 72), (80, 52), (102, 40), (126, 37), (150, 42), (170, 56), (180, 74), (182, 94), (179, 112),
               (175, 100), (170, 88), (158, 78), (140, 72), (122, 70), (104, 73), (86, 79), (72, 88), (66, 100)]
-HAIR_BACK = [(120, 30), (146, 34), (170, 50), (186, 76), (192, 108), (190, 146), (182, 182), (166, 210), (146, 226), (120, 232),
-             (94, 226), (74, 210), (58, 182), (50, 146), (48, 108), (54, 76), (70, 50), (94, 34)]
+HAIR_BACK = [(120, 30), (146, 34), (166, 48), (178, 72), (182, 104), (181, 138), (176, 168), (166, 190), (148, 203), (120, 208),
+             (92, 203), (74, 190), (64, 168), (59, 138), (58, 104), (62, 72), (74, 48), (94, 34)]
 
 FACE_SHAPES = [_smooth(_sym(FACE_R)[:-1]), _smooth(_sym(NECK_R)[:-1]), _smooth(EAR_R), _smooth(_mirror(EAR_R))]
 
@@ -229,10 +229,10 @@ def _labels(back, y, xl=12, xr=228):
     return (f'<text x="{xl}" y="{y}" class="side">{a}</text><text x="{xr}" y="{y}" class="side" text-anchor="end">{b}</text>')
 
 
-def _view(vid, view_box, shapes_fill, deco, parts, extra, back, label_y, xl, xr, hidden):
-    return (f'<svg id="{vid}" class="bmv" viewBox="{view_box}" role="group" aria-label="Body map"{" hidden" if hidden else ""}>'
+def _view(vid, view_box, shapes_fill, deco, parts, extra, back, label_y, xl, xr, title):
+    return (f'<figure class="bmf"><figcaption>{title}</figcaption><svg id="{vid}" class="bmv" viewBox="{view_box}" role="group" aria-label="{title}">'
             + shapes_fill + '<g class="glow" filter="url(#bm-glow)" pointer-events="none"></g>' + deco + parts + extra
-            + _labels(back, label_y, xl, xr) + "</svg>")
+            + _labels(back, label_y, xl, xr) + "</svg></figure>")
 
 
 def render(check_url="/check?symptom="):
@@ -250,20 +250,29 @@ def render(check_url="/check?symptom="):
     ears_front = _extra_shape("Right ear", "ear", FACE_SHAPES[3]) + _extra_shape("Left ear", "ear", FACE_SHAPES[2])
     ears_back = _extra_shape("Left ear", "ear", FACE_SHAPES[3]) + _extra_shape("Right ear", "ear", FACE_SHAPES[2])
     hair_front = f'<path d="{_smooth(HAIR_FRONT)}" fill="#3B2A22"/>'
-    hair_back = f'<path d="{_smooth(HAIR_BACK)}" fill="#3B2A22"/><path class="deco" d="M86,70 q34,-24 68,0 M78,100 q42,-22 84,0" stroke="#5b4334" opacity=".8"/>'
+    hair_back = (f'<path d="{_smooth(HAIR_BACK)}" fill="#3B2A22"/><path class="deco" d="M86,70 q34,-24 68,0 M78,100 q42,-22 84,0" stroke="#5b4334" opacity=".8"/>'
+                 + "".join(f'<path d="{d}" fill="url(#bm-face)" stroke="#d9a888" stroke-width=".8"/>' for d in FACE_SHAPES[2:])
+                 + '<path class="deco" d="M182,118 q6,8 3,20 q-2,8 -5,10 M58,118 q-6,8 -3,20 q2,8 5,10"/>')
     teeth = _extra_shape("Teeth and gums", "teeth", "M99,195 Q120,199 141,195 L139,205 Q120,209 101,205 Z")
     hair_part = _extra_shape("Hair and scalp", "hair", _smooth(HAIR_FRONT))
+    # two pictures side by side: front and back (body), front of the face and back of the head (head view)
     views = (
-        _view("bm-bf", "0 0 240 560", body_fill, FRONT_DECO, _parts_svg(FRONT_PARTS, False, "bm-cb"), "", False, 552, 6, 234, False)
-        + _view("bm-bb", "0 0 240 560", body_fill, BACK_DECO, _parts_svg(BACK_PARTS, True, "bm-cb"), "", True, 552, 6, 234, True)
+        '<div class="bm-pair" id="bm-pb">'
+        + _view("bm-bf", "28 0 184 560", body_fill, FRONT_DECO, _parts_svg(FRONT_PARTS, False, "bm-cb"), "", False, 552, 32, 208, "Front")
+        + _view("bm-bb", "28 0 184 560", body_fill, BACK_DECO, _parts_svg(BACK_PARTS, True, "bm-cb"), "", True, 552, 32, 208, "Back")
+        + '</div><div class="bm-pair face" id="bm-pf" hidden>'
         + _view("bm-ff", "30 24 180 276", face_fill, hair_front + FACE_DECO, _parts_svg(FACE_FRONT_PARTS, False, "bm-cf"),
-                hair_part + ears_front + teeth, False, 296, 34, 206, True)
+                hair_part + ears_front + teeth, False, 296, 34, 206, "Face")
         + _view("bm-fb", "30 24 180 276", face_fill, hair_back + FACE_BACK_DECO, _parts_svg(FACE_BACK_PARTS, True, "bm-cf"),
-                ears_back, True, 296, 34, 206, True)
+                ears_back, True, 296, 34, 206, "Back of the head")
+        + "</div>"
     )
     css = """<style>
 .bm-bar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.bm-bar .btn[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
-.bmv{display:block;margin:0 auto;width:100%;height:auto;max-height:72vh;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.bm-pair{display:flex;gap:6px;justify-content:center;align-items:flex-start}.bm-pair[hidden]{display:none}
+.bm-pair.face{flex-wrap:wrap}.bm-pair.face .bmf{flex:1 1 240px;max-width:420px}
+.bmf{flex:1 1 0;min-width:0;margin:0}.bmf figcaption{text-align:center;font:800 13px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.bmv{display:block;margin:0 auto;width:100%;height:auto;max-height:78vh;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .bmv .pt{fill:transparent;stroke:rgba(150,90,65,.11);stroke-width:.5;cursor:pointer;transition:fill .15s;outline:none}
 .bmv .pt:hover{fill:rgba(229,57,53,.13)}.bmv .pt:focus-visible{stroke:#D32F2F;stroke-width:1.4}
 .bmv .pt.on{fill:rgba(255,60,40,.06);stroke:rgba(198,40,40,.55);stroke-width:.8}
@@ -274,9 +283,7 @@ def render(check_url="/check?symptom="):
 .bm-pick h3{font-size:20px}.bm-acts{display:flex;gap:8px;flex-wrap:wrap}.bm-acts a{text-decoration:none}
 </style>"""
     html = (css + defs
-            + '<div class="card"><div class="bm-bar"><button class="btn ghost sm" type="button" id="bm-front" aria-pressed="true">Front</button>'
-              '<button class="btn ghost sm" type="button" id="bm-back" aria-pressed="false">Back</button>'
-              '<button class="btn ghost sm" type="button" id="bm-whole" hidden>← Whole body</button></div>'
+            + '<div class="card"><div class="bm-bar"><button class="btn ghost sm" type="button" id="bm-whole" hidden>← Back to the whole body</button></div>'
             + views
             + '<div class="muted sm" style="text-align:center" id="bm-hint">Tap the head to choose a smaller part, like an eye, ear or teeth.</div></div>'
               '<div class="card bm-pick" id="bm-pick" aria-live="polite"><div class="lbl">Where does it bother you?</div>'
@@ -285,17 +292,16 @@ def render(check_url="/check?symptom="):
               '<div class="muted sm">If it is severe, spreading to the arm or jaw, or you are short of breath or sweating, call 112 now.</div>'
               '<div class="row"><a class="btn emergency sm" href="tel:112">Call 112</a></div></div></div>')
     script = """<script>(function(){
-var S=__SYMPTOMS__,URL=__URL__,view='b',side='f';
+var S=__SYMPTOMS__,URL=__URL__,view='b';
 var nm=document.getElementById('bm-name'),acts=document.getElementById('bm-acts'),q=document.getElementById('bm-q'),warn=document.getElementById('bm-warn'),hint=document.getElementById('bm-hint');
-var bF=document.getElementById('bm-front'),bB=document.getElementById('bm-back'),bW=document.getElementById('bm-whole');
+var bW=document.getElementById('bm-whole'),pb=document.getElementById('bm-pb'),pf=document.getElementById('bm-pf');
 var GEN=['Pain','Swelling','Injury','Stiffness','Itching or rash','Numbness or tingling','Redness','Cramps','Bloating','Burning','Muscle spasm','Itching','Clicking or locking','Tightness or pressure'];
-function show(){['bf','bb','ff','fb'].forEach(function(k){var v=document.getElementById('bm-'+k);if(k===view+side){v.removeAttribute('hidden');}else{v.setAttribute('hidden','');}});
-bF.setAttribute('aria-pressed',side==='f');bB.setAttribute('aria-pressed',side==='b');bW.hidden=view!=='f';
+function show(){pb.hidden=view!=='b';pf.hidden=view!=='f';bW.hidden=view!=='f';
 hint.textContent=view==='f'?'Tap a small part, like an eye, ear, the teeth or the hair.':'Tap the head to choose a smaller part, like an eye, ear or teeth.';}
 function clear(){[].forEach.call(document.querySelectorAll('.bmv .pt.on'),function(e){e.classList.remove('on');});[].forEach.call(document.querySelectorAll('.bmv .glow'),function(g){g.innerHTML='';});}
 function phrase(k,part){var p=part.toLowerCase();return GEN.indexOf(k)>-1?k+' in the '+p.replace(/^the /,''):k+' ('+p+')';}
 function pick(el){var g=el.getAttribute('data-g'),n=el.getAttribute('data-n');
-if(g==='zoom'){clear();view='f';show();nm.textContent='Tap a part of the head';acts.innerHTML='';q.textContent='';warn.hidden=true;return;}
+if(g==='zoom'){clear();view='f';show();nm.textContent='Tap a part of the head';acts.innerHTML='';q.textContent='';warn.hidden=true;pf.scrollIntoView({block:'start'});return;}
 clear();el.classList.add('on');var c=el.cloneNode(false);c.removeAttribute('tabindex');c.removeAttribute('role');c.setAttribute('class','gl');
 el.ownerSVGElement.querySelector('.glow').appendChild(c);
 nm.textContent=n;q.textContent='What do you feel there?';warn.hidden=g!=='chest';
@@ -304,6 +310,6 @@ a.textContent=k;a.href=URL+encodeURIComponent(k==='Something else'?'Problem with
 if(window.innerWidth<700){document.getElementById('bm-pick').scrollIntoView({behavior:'smooth',block:'nearest'});}}
 [].forEach.call(document.querySelectorAll('.bmv .pt'),function(el){el.addEventListener('click',function(){pick(el);});
 el.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(el);}});});
-bF.onclick=function(){side='f';clear();show();};bB.onclick=function(){side='b';clear();show();};bW.onclick=function(){view='b';clear();show();nm.textContent='Tap a part of the body';acts.innerHTML='';q.textContent='';warn.hidden=true;};
+bW.onclick=function(){view='b';clear();show();nm.textContent='Tap a part of the body';acts.innerHTML='';q.textContent='';warn.hidden=true;};
 show();})();</script>"""
     return html, script.replace("__SYMPTOMS__", json.dumps(SYMPTOMS)).replace("__URL__", json.dumps(check_url))

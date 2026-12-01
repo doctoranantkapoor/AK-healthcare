@@ -54,8 +54,8 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 Dashboard, vitals (incl. Bluetooth live readings), sugar log, medicines + dose tracking, visits/appointments, care team,
 telehealth + paid bookings (`/booking/*`, fees ₹900 dentist / ₹1000 appointment / ₹1200 video), account/profile,
 staff manage page (owners: OWNER_EMAILS), reports upload + doctor notes, AI helper `/api/ask` (Gemini), insights,
-health journey/plans, pulse check-in, body map (`/bodymap`, code in `ak_bodymap.py`: realistic front/back body + detailed
-head, 89 small tappable parts, only the touched part glows, then part-specific symptoms open `/check?symptom=...`), PWA (manifest, sw.js, icons), i18n (`/lang`, `/i18n`), export, password reset.
+health journey/plans, pulse check-in, body map (`/bodymap`, code in `ak_bodymap.py`: front and back body shown side by side + detailed
+face and back of head, 89 small tappable parts, only the touched part glows, then part-specific symptoms open `/check?symptom=...`), PWA (manifest, sw.js, icons), i18n (`/lang`, `/i18n`), export, password reset.
 Timezone Asia/Kolkata.
 
 ## Business identity & policy pages (needed for Cashfree approval)
