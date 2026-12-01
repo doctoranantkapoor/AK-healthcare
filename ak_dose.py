@@ -93,17 +93,17 @@ TB_NOTES = ["Confirm the diagnosis and test for rifampicin resistance (CBNAAT / 
             "Over 25 kg or adolescents: use the NTEP adult weight bands.", "Check weight every month and change the dose as the child grows."]
 
 CONDS = {
-    "fever": {"name": "Fever", "items": [{"med": "paracetamol", "role": "First choice"}, {"med": "ibuprofen", "role": "Alternative (over 3 months)"}],
+    "fever": {"syn": ['bukhar', 'बुखार', 'pyrexia'], "name": "Fever", "items": [{"med": "paracetamol", "role": "First choice"}, {"med": "ibuprofen", "role": "Alternative (over 3 months)"}],
               "notes": ["Treat the child's comfort, not the number. Look for the cause.", "Do not alternate paracetamol and ibuprofen routinely."],
               "red": ["Under 3 months with fever of 38 °C or more: examine urgently.", "Drowsy, stiff neck, rash that does not fade, fits, fast breathing or dehydration: refer."],
               "parent": ("See the doctor again if the fever lasts more than 3 days, or if the child is very sleepy, has fits, a rash, trouble breathing, or stops drinking.",
                          "अगर बुखार 3 दिन से ज़्यादा रहे, या बच्चा बहुत सुस्त हो, झटके आएँ, दाने हों, साँस लेने में दिक्कत हो, या पीना बंद कर दे, तो फिर से डॉक्टर को दिखाएँ।")},
-    "toothache": {"name": "Toothache", "items": [{"med": "ibuprofen", "role": "First choice for tooth pain"}, {"med": "paracetamol", "role": "Alternative"}],
+    "toothache": {"syn": ['tooth pain', 'dental pain', 'दाँत दर्द'], "name": "Toothache", "items": [{"med": "ibuprofen", "role": "First choice for tooth pain"}, {"med": "paracetamol", "role": "Alternative"}],
                   "notes": ["Pain medicine is a bridge: the tooth needs treatment."],
                   "red": ["Facial swelling, fever or trouble opening the mouth: treat as a dental infection."],
                   "parent": ("Pain medicine helps for now. The tooth still needs treatment at the clinic.",
                              "दर्द की दवा अभी आराम देगी। दाँत का इलाज क्लिनिक में करवाना ज़रूरी है।")},
-    "dental_infection": {"name": "Dental infection or abscess", "items": [
+    "dental_infection": {"syn": ['dental abscess', 'tooth abscess', 'abscess', 'tooth infection'], "name": "Dental infection or abscess", "items": [
         {"med": "amoxicillin", "role": "First choice, with treatment of the tooth"},
         {"med": "metronidazole", "role": "Add for a severe infection", "off": True},
         {"med": "azithromycin", "role": "If allergic to penicillin", "off": True},
@@ -112,7 +112,7 @@ CONDS = {
         "red": ["Swelling spreading to the eye or neck, trouble swallowing or breathing: send to hospital now."],
         "parent": ("Finish all the antibiotic. Go to hospital at once if the swelling spreads to the eye or neck, or the child has trouble swallowing or breathing.",
                    "एंटीबायोटिक का पूरा कोर्स करें। अगर सूजन आँख या गर्दन तक फैले, या निगलने या साँस लेने में दिक्कत हो, तो तुरंत अस्पताल जाएँ।")},
-    "ear": {"name": "Ear infection (acute otitis media)", "items": [
+    "ear": {"syn": ['ear infection', 'otitis media', 'otitis', 'ear pain'], "name": "Ear infection (acute otitis media)", "items": [
         {"med": "amox_high", "role": "First choice: 7 days (10 days under 2 years)", "set": {"days": 7, "days_u2": 10}},
         {"med": "coamox", "role": "If no better in 48–72 hours or amoxicillin in the last 30 days", "off": True, "form": 2,
          "set": {"mgkg": 90, "maxdose": 2000, "maxday": 4000, "days": 7, "days_u2": 10,
@@ -122,7 +122,7 @@ CONDS = {
         "red": ["Swelling or redness behind the ear, stiff neck or drowsiness: refer."],
         "parent": ("Finish all the antibiotic. Come back if there is no improvement in 2 to 3 days, or if there is swelling behind the ear.",
                    "एंटीबायोटिक का पूरा कोर्स करें। 2 से 3 दिन में आराम न हो, या कान के पीछे सूजन हो, तो फिर से दिखाएँ।")},
-    "throat": {"name": "Sore throat (likely strep)", "items": [
+    "throat": {"syn": ['sore throat', 'strep throat', 'pharyngitis', 'tonsillitis'], "name": "Sore throat (likely strep)", "items": [
         {"med": "amoxicillin", "role": "First choice: 10 days", "set": {"mgkg": 50, "doses": 2, "maxdose": 500, "maxday": 1000, "days": 10,
                                                                          "range": "Strep throat: 50 mg/kg/day in 1–2 doses for 10 days, max 1,000 mg a day"}},
         {"med": "azithromycin", "role": "If allergic to penicillin: 5 days", "off": True,
@@ -131,22 +131,22 @@ CONDS = {
         "notes": ["Most sore throats are viral and need no antibiotic."],
         "red": ["Drooling, cannot swallow, muffled voice or trouble breathing: refer urgently."],
         "parent": ("Finish the full course of the antibiotic, even if the child feels better.", "बच्चा ठीक लगे तब भी एंटीबायोटिक का पूरा कोर्स दें।")},
-    "pneumonia": {"name": "Pneumonia (not severe)", "items": [{"med": "amox_high", "role": "First choice: 5 days"}, {"med": "paracetamol", "role": "For fever"}],
+    "pneumonia": {"syn": ['chest infection'], "name": "Pneumonia (not severe)", "items": [{"med": "amox_high", "role": "First choice: 5 days"}, {"med": "paracetamol", "role": "For fever"}],
                   "notes": ["For a child well enough to treat at home."],
                   "red": ["Chest indrawing, oxygen below 92%, cannot drink, very sleepy, or under 2 months: refer to hospital."],
                   "parent": ("Finish all the antibiotic. Go to hospital at once if breathing gets faster or harder, the lips look blue, or the child cannot drink.",
                              "एंटीबायोटिक का पूरा कोर्स करें। अगर साँस तेज़ या भारी हो जाए, होंठ नीले लगें, या बच्चा पी न सके, तो तुरंत अस्पताल जाएँ।")},
-    "allergy": {"name": "Allergy, itching or hives", "items": [{"med": "cetirizine", "role": "First choice"}],
+    "allergy": {"syn": ['itching', 'hives', 'urticaria', 'allergic rhinitis'], "name": "Allergy, itching or hives", "items": [{"med": "cetirizine", "role": "First choice"}],
                 "notes": ["Not for the common cold."],
                 "red": ["Swelling of the lips or tongue, wheeze or trouble breathing: anaphylaxis, give adrenaline and call 112."],
                 "parent": ("Call 112 at once if the lips or tongue swell or the child has trouble breathing.",
                            "अगर होंठ या जीभ सूजे या साँस लेने में दिक्कत हो, तो तुरंत 112 पर कॉल करें।")},
-    "cold": {"name": "Cough and cold", "items": [{"med": "paracetamol", "role": "Only if fever or discomfort"}],
+    "cold": {"syn": ['cough', 'cold', 'common cold', 'khansi', 'खाँसी'], "name": "Cough and cold", "items": [{"med": "paracetamol", "role": "Only if fever or discomfort"}],
              "notes": ["No antibiotics. Saline nose drops, warm fluids, honey only over 1 year.", "Avoid cough and cold syrups under 4 years."],
              "red": ["Fast breathing, chest indrawing, wheeze or fever over 3 days: re-examine."],
              "parent": ("Colds get better on their own in about a week. Give plenty of fluids. Come back if breathing is fast or hard, or fever lasts more than 3 days.",
                         "सर्दी-ज़ुकाम लगभग एक हफ़्ते में अपने आप ठीक हो जाता है। खूब पानी और तरल दें। अगर साँस तेज़ या भारी हो, या बुखार 3 दिन से ज़्यादा रहे, तो फिर से दिखाएँ।")},
-    "diarrhoea": {"name": "Loose motions and vomiting", "items": [
+    "diarrhoea": {"syn": ['diarrhea', 'loose motions', 'loose motion', 'vomiting', 'gastroenteritis', 'dast', 'दस्त'], "name": "Loose motions and vomiting", "items": [
         {"text": True, "name": "ORS", "role": "First choice",
          "en": "ORS: after each loose stool give 50–100 mL (under 2 years) or 100–200 mL (2 to 10 years), in small sips.",
          "hi": "ORS: हर पतले दस्त के बाद 50–100 mL (2 साल से छोटे) या 100–200 mL (2 से 10 साल), छोटे-छोटे घूँट में।"},
@@ -156,15 +156,15 @@ CONDS = {
         "red": ["Sunken eyes, very sleepy, cannot drink, very little urine: severe dehydration, refer for IV fluids."],
         "parent": ("Give ORS after every loose stool and keep feeding. Come back at once if the child is very sleepy, cannot drink, passes very little urine, or there is blood in the stool.",
                    "हर पतले दस्त के बाद ORS दें और खाना-पीना जारी रखें। अगर बच्चा बहुत सुस्त हो, पी न सके, पेशाब बहुत कम हो, या मल में खून हो, तो तुरंत दिखाएँ।")},
-    "tb": {"name": "Tuberculosis (lungs and most other TB)", "items": tb_items(False),
+    "tb": {"syn": ['tuberculosis', 'tb', 'pulmonary tb', 'lung tb'], "name": "Tuberculosis (lungs and most other TB)", "items": tb_items(False),
            "notes": ["2 months of HRZE (intensive phase), then 4 months of HRE (continuation phase), daily."] + TB_NOTES,
            "red": ["Breathlessness, coughing blood, severe weight loss, or no improvement after 2 months: review and test for drug resistance."],
            "parent": TB_PARENT},
-    "tb_bone": {"name": "Bone and joint TB (including spine)", "items": tb_items(True),
+    "tb_bone": {"syn": ['bone tb', 'spine tb', 'spinal tb', "pott's disease", 'joint tb', 'osteoarticular tb'], "name": "Bone and joint TB (including spine)", "items": tb_items(True),
                 "notes": ["2 months of HRZE, then 10 months of HRE (12 months in all), daily.", "Orthopaedic review; immobilise or operate as advised."] + TB_NOTES,
                 "red": ["Spine TB with weakness of the legs, or loss of bladder or bowel control: urgent referral."],
                 "parent": TB_PARENT},
-    "tb_brain": {"name": "TB meningitis (hospital care)", "items": tb_items(True),
+    "tb_brain": {"syn": ['tb meningitis', 'tubercular meningitis', 'brain tb'], "name": "TB meningitis (hospital care)", "items": tb_items(True),
                  "notes": ["Admit to hospital. 2 months of HRZE, then 10 months of HRE, with steroids as per NTEP."] + TB_NOTES,
                  "red": ["This is an emergency: start treatment in hospital."], "parent": TB_PARENT},
 }
@@ -255,24 +255,29 @@ function freq(r,cfg,lang){var n=r.doses,e=Math.round(r.every);
  return (lang==='hi'?hi:en)[n]||(lang==='hi'?'हर '+e+' घंटे में':'every '+e+' hours');}
 function dur(cfg,lang){if(lang==='hi'&&cfg.dur_hi)return ' '+cfg.dur_hi;if(lang!=='hi'&&cfg.dur_en)return ' '+cfg.dur_en;
  var d=(cfg.days_u2&&child().m<24)?cfg.days_u2:cfg.days;if(d)return lang==='hi'?' '+d+' दिन तक':' for '+d+' days';return '';}
-function line(row,lang){var cfg=row.cfg;if(cfg.text)return lang==='hi'?cfg.hi:cfg.en;var r=row.r;if(!r||!r.ok)return '';
- var nm=cfg.custom?(row.cname||'Medicine'):cfg.name;
+function line(row,lang){var cfg=row.cfg;if(cfg.text)return lang==='hi'?cfg.hi:cfg.en;var nm=cfg.custom?(row.cname||'Medicine'):cfg.name;
+ if(row.own)return nm+': '+row.own;var r=row.r;if(!r||!r.ok)return '';
  return lang==='hi'?nm+' ('+r.form+'): '+amount(r,'hi')+' '+freq(r,cfg,'hi')+dur(cfg,'hi')+' दें।':nm+' ('+r.form+'): give '+amount(r,'en')+' '+freq(r,cfg,'en')+dur(cfg,'en')+'.';}
-var rows=[],cond=null;
+var rows=[],cond=null,CN={},MN={};
+function bare(t){return String(t||'').toLowerCase().replace(/\s*\(.*\)\s*$/,'').trim();}
+Object.keys(C).forEach(function(k){CN[C[k].name.toLowerCase()]=k;CN[bare(C[k].name)]=k;(C[k].syn||[]).forEach(function(w){CN[w.toLowerCase()]=k;});});
+Object.keys(M).forEach(function(k){if(M[k].custom)return;MN[M[k].name.toLowerCase()]=k;MN[bare(M[k].name)]=k;MN[k]=k;});
 function cfgOf(it){if(it.text)return it;var b=JSON.parse(JSON.stringify(M[it.med]));if(it.set)for(var k in it.set)b[k]=it.set[k];if(it.dur_en){b.dur_en=it.dur_en;b.dur_hi=it.dur_hi;}return b;}
 function makeRow(it,box){
  var cfg=cfgOf(it),row={cfg:cfg,fi:it.form||0,on:!it.off,pick:it.form!=null},d=el('div','drow'+(it.off?' off':''));row.el=d;
  var h=el('div','drow-h'),lb=el('label'),cb=el('input');cb.type='checkbox';cb.checked=row.on;cb.title='Put on the dose slip';
- cb.onchange=function(){row.on=cb.checked;d.classList.toggle('off',!cb.checked);slip();};lb.appendChild(cb);lb.appendChild(el('span',null,cfg.name));h.appendChild(lb);
+ cb.onchange=function(){row.on=cb.checked;d.classList.toggle('off',!cb.checked);slip();};lb.appendChild(cb);row.title=el('span',null,cfg.custom?(it.cname||cfg.name):cfg.name);lb.appendChild(row.title);h.appendChild(lb);
  if(it.role)h.appendChild(el('span','drole',it.role));d.appendChild(h);
  if(cfg.text){d.appendChild(el('div','dres',cfg.en));box.appendChild(d);rows.push(row);return row;}
  var fs=el('select');fs.setAttribute('aria-label','Form');cfg.forms.forEach(function(f,i){var o=el('option',null,f[0]);o.value=i;fs.appendChild(o);});fs.value=row.fi;
  fs.onchange=function(){row.fi=+fs.value;row.pick=true;upd(row);};row.fs=fs;d.appendChild(fs);
  row.out=el('div','dres');d.appendChild(row.out);
- var dt=el('details'),sm=el('summary','link','Change dose settings');dt.appendChild(sm);
+ var dt=el('details'),sm=el('summary','link',cfg.custom?'Strength and dose':'Change dose settings');dt.appendChild(sm);if(cfg.custom)dt.open=true;
  var g2=el('div','dset');function fld(lab,key,step){var l=el('label',null,lab),i=el('input');i.type='number';i.step=step||'any';i.min='0';i.value=cfg[key]==null?'':cfg[key];
   i.oninput=function(){cfg[key]=num(i.value);upd(row);};l.appendChild(i);g2.appendChild(l);}
- if(cfg.custom){var nl=el('label',null,'Medicine name'),ni=el('input');ni.oninput=function(){row.cname=ni.value.trim();upd(row);};nl.appendChild(ni);g2.appendChild(nl);
+ if(cfg.custom){row.cname=it.cname||'';var nl=el('label',null,'Medicine name'),ni=el('input');ni.value=row.cname;ni.oninput=function(){row.cname=ni.value.trim();row.title.textContent=row.cname||cfg.name;upd(row);};nl.appendChild(ni);g2.appendChild(nl);
+  var ol=el('label','wide',"Or write the dose yourself"),oi=el('input');oi.placeholder='For example: 5 mL twice a day for 5 days';oi.maxLength=200;
+  oi.oninput=function(){row.own=oi.value.trim();upd(row);};ol.appendChild(oi);d.insertBefore(ol,row.out);
   var sl=el('label',null,'Strength (mg)'),si=el('input');si.type='number';si.value=cfg.forms[0][1];si.oninput=function(){cfg.forms[0][1]=num(si.value)||1;cfg.forms[0][0]=fname();upd(row);};sl.appendChild(si);g2.appendChild(sl);
   var vl=el('label',null,'In mL (0 for a tablet)'),vi=el('input');vi.type='number';vi.value=cfg.forms[0][2];vi.oninput=function(){cfg.forms[0][2]=num(vi.value);cfg.forms[0][3]=num(vi.value)>0?'liquid':'tab';cfg.forms[0][0]=fname();upd(row);};vl.appendChild(vi);g2.appendChild(vl);
   function fname(){return cfg.forms[0][2]>0?cfg.forms[0][1]+' mg/'+cfg.forms[0][2]+' mL':'Tablet '+cfg.forms[0][1]+' mg';}cfg.forms[0][0]=fname();
@@ -290,29 +295,36 @@ function autoForm(row,c){if(row.pick||row.cfg.custom)return;var best=-1,bs=-1e9;
   s-=Math.abs(r.given-r.target)/Math.max(r.target,1)*40;if(s>bs){bs=s;best=i;}});
  if(best>=0)row.fi=best;if(row.fs)row.fs.value=row.fi;}
 function upd(row){if(row.cfg.text)return;var c=child();autoForm(row,c);var r=calc(row.cfg,c,row.fi);row.r=r;var o=row.out;o.textContent='';
- if(!r.ok){o.appendChild(el('div','dmsg',r.msg));}
+ if(row.own){o.appendChild(el('div','big2',row.own));o.appendChild(el('div','why','Written by you. The slip uses these words.'));if(row.cfg.note)o.appendChild(el('div','why',row.cfg.note));slip();return;}
+ if(!r.ok){o.appendChild(el('div','dmsg',row.cfg.custom&&!(row.cfg.mgkg>0)?'Enter the strength and mg/kg below, or write the dose yourself.':r.msg));}
  else{var big=el('div','big2',amount(r,'en')+' = '+r1(r.given)+' mg');o.appendChild(big);
   o.appendChild(el('div',null,freq(r,row.cfg,'en')+dur(row.cfg,'en')+'. Up to '+r1(r.day)+' mg a day.'));
-  o.appendChild(el('div','why',(r.mgkg?(row.cfg.kind==='day'?r1(r.mgkg*r.doses)+' mg/kg/day ('+r1(r.mgkg)+' mg/kg per dose). ':r1(r.mgkg)+' mg/kg per dose. '):'')+'Standard: '+row.cfg.range+'.'));
+  o.appendChild(el('div','why',(r.mgkg?(row.cfg.kind==='day'?r1(r.mgkg*r.doses)+' mg/kg/day ('+r1(r.mgkg)+' mg/kg per dose). ':r1(r.mgkg)+' mg/kg per dose. '):'')+(row.cfg.custom?'Your own dose.':'Standard: '+row.cfg.range+'.')));
   r.warn.forEach(function(w){o.appendChild(el('div','dwarn',w));});}
  if(row.cfg.note)o.appendChild(el('div','why',row.cfg.note));
  slip();}
-function showCond(){var k=$('cond').value,box=$('crows');box.textContent='';rows=rows.filter(function(r){return r.manual;});cond=C[k]||null;
- $('cinfo').hidden=!cond;if(!cond){slip();return;}
+function showCond(){var q=$('condq').value.trim(),k=CN[q.toLowerCase()]||CN[bare(q)],box=$('crows');box.textContent='';rows=rows.filter(function(r){return r.manual;});
+ cond=k?C[k]:(q?{name:q,own:true,items:[],notes:[],red:[]}:null);
+ $('cinfo').hidden=!cond||cond.own;$('cown').hidden=!(cond&&cond.own);if(!cond||cond.own){slip();return;}
  cond.items.forEach(function(it){makeRow(it,box);});
  var n=$('cnotes'),rd=$('cred');n.textContent='';rd.textContent='';cond.notes.forEach(function(t){n.appendChild(el('li',null,t));});cond.red.forEach(function(t){rd.appendChild(el('li',null,t));});slip();}
-function addManual(){var k=$('med').value;if(!k)return;var row=makeRow({med:k},$('mrows'));row.manual=true;$('med').value='';}
+function addManual(){var q=$('medq').value.trim();if(!q)return;var k=MN[q.toLowerCase()]||MN[bare(q)];
+ var row=k?makeRow({med:k},$('mrows')):makeRow({med:'custom',cname:q},$('mrows'));row.manual=true;$('medq').value='';slip();}
 function slip(){var lang=document.querySelector('input[name=sl]:checked').value,c=child(),ol=$('slist');ol.textContent='';
  rows.forEach(function(r){if(!r.on)return;var t=line(r,lang);if(t)ol.appendChild(el('li',null,t));});
  $('sempty').hidden=ol.children.length>0;
  var who=(c.name?c.name+' · ':'')+(c.m?ageTxt(c.m):'')+(c.w?' · '+c.w+' kg':'');
  $('swho').textContent=lang==='hi'?(c.name?c.name+' · ':'')+(c.m?Math.floor(c.m/12)+' साल '+(c.m%12)+' महीने':'')+(c.w?' · '+c.w+' kg':''):who;
+ $('sfor').textContent=cond?(lang==='hi'?'बीमारी: ':'For: ')+cond.name:'';$('sfor').hidden=!cond;
  var pw=$('spar');pw.textContent=cond&&cond.parent?(lang==='hi'?cond.parent[1]:cond.parent[0]):'';
  $('stitle').textContent=lang==='hi'?'दवा की पर्ची':'Medicine dose slip';
  $('skeep').textContent=lang==='hi'?'हर बार दवा के साथ दिया गया नापने वाला कप या सिरिंज इस्तेमाल करें। दवाइयाँ बच्चों की पहुँच से दूर रखें।':'Measure with the cup or syringe that comes with the medicine. Keep medicines out of children\'s reach.';}
 function all(){wcheck();rows.forEach(upd);slip();}
 ['ay','am','wt','sx','cn'].forEach(function(i){$(i).addEventListener('input',all);$(i).addEventListener('change',all);});
-$('cond').onchange=showCond;$('madd').onclick=addManual;
+$('condq').addEventListener('change',showCond);
+$('condq').addEventListener('input',function(){var q=$('condq').value.trim().toLowerCase();if(!q||CN[q])showCond();});
+$('condq').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();showCond();}});
+$('madd').onclick=addManual;$('medq').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();addManual();}});
 document.querySelectorAll('input[name=sl]').forEach(function(r){r.onchange=slip;});
 $('sprint').onclick=function(){window.print();};
 all();
@@ -326,8 +338,8 @@ def dose_page():
     if not allowed():
         return A.go("/", "That page is for the clinic's doctors.", True)
     data = json.dumps({"meds": MEDS, "conds": CONDS, "who": WHO}, ensure_ascii=False).replace("</", "<\\/")
-    conds = "".join(f'<option value="{k}">{esc(v["name"])}</option>' for k, v in CONDS.items())
-    meds = "".join(f'<option value="{k}">{esc(v["name"])}</option>' for k, v in MEDS.items())
+    conds = "".join(f'<option value="{esc(v["name"])}"></option>' for v in CONDS.values())
+    meds = "".join(f'<option value="{esc(v["name"])}"></option>' for v in MEDS.values() if not v.get("custom"))
     body = (
         DOSE_CSS + '<h2>Child dose calculator</h2>'
         '<div class="card form noprint"><h3>The child</h3><div class="dose-in">'
@@ -339,19 +351,23 @@ def dose_page():
         '</div><div id="wnote" class="wcheck"></div>'
         '<div class="muted sm">Weigh the child: doses are worked out from the weight. Nothing you type here is saved.</div></div>'
         '<div class="card form noprint"><h3>Medicines for an illness</h3>'
-        f'<label>Illness<select id="cond"><option value="">Choose an illness…</option>{conds}</select></label>'
+        '<label>Illness<input id="condq" list="condlist" autocomplete="off" maxlength="80" placeholder="Type any illness, or choose one"></label>'
+        f'<datalist id="condlist">{conds}</datalist>'
+        '<div class="muted sm" id="cown" hidden>Your own illness. Add its medicines in the next box: type any medicine name.</div>'
         '<div id="crows" style="display:flex;flex-direction:column;gap:10px"></div>'
         '<div id="cinfo" hidden><div class="lbl">Doctor\'s notes</div><ul class="dnotes" id="cnotes"></ul>'
         '<div class="lbl" style="margin-top:8px">Warning signs</div><ul class="dnotes dred" id="cred"></ul></div></div>'
-        '<div class="card form noprint"><h3>Or one medicine</h3>'
-        f'<div class="row"><select id="med" style="flex:1;min-width:0"><option value="">Choose a medicine…</option>{meds}</select><button class="btn sm" type="button" id="madd">Add</button></div>'
+        '<div class="card form noprint"><h3>Add a medicine</h3>'
+        f'<div class="row"><input id="medq" list="medlist" autocomplete="off" maxlength="80" placeholder="Type any medicine name, or choose one" style="flex:1;min-width:0">'
+        f'<button class="btn sm" type="button" id="madd">Add</button></div><datalist id="medlist">{meds}</datalist>'
+        '<div class="muted sm">Not in the list? Type its name and tap Add, then enter the strength and dose, or write the dose yourself.</div>'
         '<div id="mrows" style="display:flex;flex-direction:column;gap:10px"></div></div>'
         '<div class="card"><div class="between noprint"><h3>Dose slip for the parents</h3>'
         '<div class="row" style="gap:6px"><label style="flex-direction:row;gap:6px;align-items:center;font-weight:600"><input type="radio" name="sl" value="en" checked style="width:auto">English</label>'
         '<label style="flex-direction:row;gap:6px;align-items:center;font-weight:600"><input type="radio" name="sl" value="hi" style="width:auto">हिन्दी</label></div></div>'
         f'<div id="slip"><div class="sh"><b id="stitle">Medicine dose slip</b><span>{esc(A.now().strftime("%d %b %Y"))}</span></div>'
         f'<div class="sh"><span id="swho"></span><span>{esc(g.user.get("name") or "")} · AK Healthcare</span></div>'
-        '<ol id="slist"></ol><p class="muted sm" id="sempty">Tick the medicines to put on the slip.</p>'
+        '<p id="sfor" style="font-weight:700;margin:0" hidden></p><ol id="slist"></ol><p class="muted sm" id="sempty">Tick the medicines to put on the slip.</p>'
         '<p id="spar" style="font-weight:700"></p><p class="muted sm" id="skeep"></p></div>'
         '<div class="row noprint"><button class="btn" type="button" id="sprint">Print the slip</button></div></div>'
         '<p class="muted sm noprint">Doses are standard starting points from common references (IAP Drug Formulary, WHO, NTEP for TB, BNF for Children, '
