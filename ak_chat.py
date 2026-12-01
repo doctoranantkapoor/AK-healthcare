@@ -137,33 +137,33 @@ CHAT_CSS = """<style>
 .chatlist{border-right:1px solid var(--line);overflow-y:auto;display:flex;flex-direction:column;min-height:0}
 .chatlist h2{padding:14px 16px 8px;font-size:20px}.chatlist .muted{padding:0 16px 12px}
 .ci{display:flex;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid var(--line);text-decoration:none;color:inherit}
-.ci:hover{background:#FAFBFC}.ci.on{background:var(--tint)}
-.av{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#17A9C9,#0A6E8C);color:#fff;display:grid;place-items:center;font:800 16px var(--display);flex:none}
-.av.p{background:linear-gradient(135deg,#1B66C9,#0E4A99)}
+.ci:hover{background:#FFFAFA}.ci.on{background:var(--tint)}
+.av{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#EF5350,#B71C1C);color:#fff;display:grid;place-items:center;font:800 16px var(--display);flex:none}
+.av.p{background:linear-gradient(135deg,#C62828,#8E1B1B)}
 .ci .meta{min-width:0;flex:1}.ci .top{display:flex;justify-content:space-between;gap:8px}.ci .top b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ci .tm{font-size:12px;color:var(--muted);flex:none}.ci .last{color:var(--muted);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ci .badge{background:#2E7D32;color:#fff;border-radius:99px;font:800 12px var(--body);min-width:22px;height:22px;display:inline-grid;place-items:center;padding:0 7px;flex:none}
+.ci .badge{background:#D32F2F;color:#fff;border-radius:99px;font:800 12px var(--body);min-width:22px;height:22px;display:inline-grid;place-items:center;padding:0 7px;flex:none}
 .conv{display:flex;flex-direction:column;min-height:0;min-width:0}
 .chead{display:flex;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:#fff}
 .chead .back{display:none;font-size:22px;text-decoration:none;color:var(--ink);padding:4px 8px 4px 0}
 @media (max-width:859px){.chead .back{display:block}}
 .chead .who{min-width:0}.chead b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chead .sm{color:var(--muted)}
-.msgs{flex:1;overflow-y:auto;padding:14px clamp(10px,3vw,28px);background:#EFE9E3;display:flex;flex-direction:column;gap:6px;overscroll-behavior:contain}
+.msgs{flex:1;overflow-y:auto;padding:14px clamp(10px,3vw,28px);background:#FFF5F5;display:flex;flex-direction:column;gap:6px;overscroll-behavior:contain}
 .m{max-width:min(78%,560px);padding:8px 11px 6px;border-radius:14px;box-shadow:0 1px 1px rgba(0,0,0,.08);font-size:15px;line-height:1.42;overflow-wrap:anywhere;white-space:pre-wrap}
-.m.me{align-self:flex-end;background:#DCF7C5;border-bottom-right-radius:4px}.m.them{align-self:flex-start;background:#fff;border-bottom-left-radius:4px}
-.m .t{display:block;font-size:11px;color:#6B7B70;text-align:right;margin-top:2px}
-.m .vc{font-size:13px;font-weight:700;color:#3d5145;margin-bottom:4px}.m audio{display:block;width:min(260px,62vw);height:38px}
+.m.me{align-self:flex-end;background:#FFE1E1;border-bottom-right-radius:4px}.m.them{align-self:flex-start;background:#fff;border-bottom-left-radius:4px}
+.m .t{display:block;font-size:11px;color:#7A6668;text-align:right;margin-top:2px}
+.m .vc{font-size:13px;font-weight:700;color:#5A4446;margin-bottom:4px}.m audio{display:block;width:min(260px,62vw);height:38px}
 .day{align-self:center;background:rgba(255,255,255,.9);font-size:12px;font-weight:700;padding:3px 10px;border-radius:8px;color:var(--muted);margin:6px 0}
 .empty{margin:auto;text-align:center;color:var(--muted);max-width:320px;padding:20px}
 .compose{display:flex;gap:8px;align-items:flex-end;padding:10px;border-top:1px solid var(--line);background:#fff}
 .compose textarea{flex:1;resize:none;min-height:46px;max-height:140px;border-radius:23px;padding:12px 16px;line-height:1.35}
-.cbtn{width:46px;height:46px;border-radius:50%;border:0;background:#2E7D32;color:#fff;font-size:20px;display:grid;place-items:center;flex:none;cursor:pointer}
+.cbtn{width:46px;height:46px;border-radius:50%;border:0;background:#D32F2F;color:#fff;font-size:20px;display:grid;place-items:center;flex:none;cursor:pointer}
 .cbtn:disabled{opacity:.5}.cbtn.mic{background:var(--accent)}
 .recbar{display:flex;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid var(--line);background:#fff}
 .recbar .dot{width:12px;height:12px;border-radius:50%;background:#E53935;animation:rb 1s infinite}@keyframes rb{50%{opacity:.25}}
 .recbar .tm{font:700 16px var(--mono);flex:1}
-.closed{padding:12px 14px;border-top:1px solid var(--line);background:#FFF8E1;font-size:14px}
-.nochat{display:grid;place-items:center;color:var(--muted);text-align:center;padding:30px;background:#F6F7F9}
+.closed{padding:12px 14px;border-top:1px solid var(--line);background:#FFF5F5;font-size:14px}
+.nochat{display:grid;place-items:center;color:var(--muted);text-align:center;padding:30px;background:#FFF7F7}
 </style>"""
 
 
@@ -251,7 +251,7 @@ def conv_html(api_base, title, sub, back_href, doctor_view, avatar_name, can_sen
             '<button class="cbtn" id="csend" type="button" aria-label="Send" hidden>➤</button>'
             '<button class="cbtn mic" id="cmic" type="button" aria-label="Record a voice message">🎤</button></div>'
             '<div class="recbar" id="recbar" hidden><span class="dot"></span><span class="tm" id="rtm">0:00</span>'
-            '<button class="btn ghost sm" type="button" id="rcancel">Cancel</button><button class="btn sm" type="button" id="rsend" style="background:#2E7D32">Send ➤</button></div>'
+            '<button class="btn ghost sm" type="button" id="rcancel">Cancel</button><button class="btn sm" type="button" id="rsend" style="background:#D32F2F">Send ➤</button></div>'
             f'<div class="closed" id="cclosed"{" hidden" if can_send else ""}>{esc(closed_text)}</div></section>')
 
 
@@ -440,12 +440,12 @@ def home_card():
         return ""
     unread = sum(r["unread"] for r in rows)
     if doc:
-        tag = f'<span class="chip" style="background:#2E7D32;color:#fff">{unread} new</span>' if unread else ""
-        return (f'<a class="card rowlink" href="/chat" style="border-color:#2E7D32"><div class="between"><b>💬 Patient chats</b>{tag}</div>'
+        tag = f'<span class="chip" style="background:#D32F2F;color:#fff">{unread} new</span>' if unread else ""
+        return (f'<a class="card rowlink" href="/chat" style="border-color:#D32F2F"><div class="between"><b>💬 Patient chats</b>{tag}</div>'
                 '<span class="muted sm">Messages from your patients</span></a>')
     items = ""
     for r in rows:
-        tag = f'<span class="chip" style="background:#2E7D32;color:#fff">{r["unread"]} new</span>' if r["unread"] else '<span class="link">Chat</span>'
+        tag = f'<span class="chip" style="background:#D32F2F;color:#fff">{r["unread"]} new</span>' if r["unread"] else '<span class="link">Chat</span>'
         items += f'<a class="item rowlink" href="{r["href"]}"><div><b>💬 {esc(r["name"])}</b><div class="muted sm">{esc(r["sub"])}</div></div>{tag}</a>'
     return f'<div class="card"><div class="between"><h3>Chat with your doctor</h3><a class="link" href="/chat">Open</a></div>{items}</div>'
 

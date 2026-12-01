@@ -50,13 +50,15 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - New-message push notifications go to the other side (doctor by account email via `push_targets`). Unread counts via `chat_reads`.
 - `is_staff()` always includes the two owner accounts.
 
-## Design (healthcare look, 2026-12-01)
-- Calm medical teal brand: `--brand #0B7FA0` (600 `#09708D`, 700 `#075569`, 50 `#EAF6FA`), mint `#12A386` for success,
-  navy ink `#0F2A3A`, muted `#587083`, blue-grey page `#F3F7FA`. Tokens live in the base `:root` (CSS) and in `CSS2`
-  (the main style layer near the end of `ak_app.py`, loaded after the base CSS).
-- **Red is only for emergencies and alerts**: `.btn.emergency`, SOS/112, end-call, the recording dot, warnings, and the
-  body-map glow. Do not use red as the brand colour again (the old red cross logo looked like the Red Cross emblem).
-- Logo, AI mascot, app icon (`_make_png` bytes), `theme-color` meta and manifest `theme_color` are all teal.
+## Design (red and white, owner's choice 2026-12-01)
+- **The owner wants red and white only.** Brand red `--accent/--brand #D32F2F` (hover/dark `#C62828`, `#B71C1C`,
+  deep `#8E1B1B`), light reds `#FDECEC`/`#FFF5F5` for tints, white cards, warm-white page `#FFF9F9`, dark ink `#231213`,
+  muted `#6F5557`, lines `#F3DCDC`. Tokens live in the base `:root` (CSS) and in `CSS2` (the main style layer near the
+  end of `ak_app.py`). A teal theme was tried the same day and rejected: do not bring back teal/blue/green brand colours.
+- Status chips: `good` = neutral grey, `warn` = light red, `bad` = red. The only non-red colours left on purpose: green
+  Answer / WhatsApp buttons in calls (`ak_calls.py`), report drawing colours, body-map skin tones, the QR code.
+- Logo = white cross + heartbeat on a red square. Never a red cross on white (protected Red Cross emblem in India).
+- Logo, AI mascot, app icon (`_make_png` bytes `\xd3\x2f\x2f`), `theme-color` meta and manifest `theme_color` are red.
 - Home screen order: greeting banner → Services grid → **Upcoming appointment** (`upcoming_card`: next booking with
   doctor initials, date/time and one action: Start video call in the call window / Pay now / View details) or, with no
   bookings, **Book a doctor** (`doctors_card`: both doctors, fees, buttons; no phone numbers) → doctor chat → Today
