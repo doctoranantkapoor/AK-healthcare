@@ -29,6 +29,14 @@ staff manage page (owners: OWNER_EMAILS), reports upload + doctor notes, AI help
 health journey/plans, pulse check-in, body map, PWA (manifest, sw.js, icons), i18n (`/lang`, `/i18n`), export, password reset.
 Timezone Asia/Kolkata.
 
+## Business identity & policy pages (needed for Cashfree approval)
+- Cashfree requires the website to show the merchant's legal name, email and phone exactly as on the Cashfree account:
+  `LEGAL_NAME`, `CONTACT_EMAIL`, `CONTACT_PHONE` constants just above `page()` in `ak_app.py`. They appear in every page footer.
+- Public pages: `/about`, `/pricing`, `/contact`, `/privacy`, `/terms`, `/refunds` (refund & cancellation), `/delivery`
+  (shipping & service delivery), `/help`, plus redirect aliases like `/refund-policy`, `/contact-us`. Built with `info_page()`.
+- Refund rules on `/refunds` (defaults set 2026-12-01; owner may adjust): free reschedule; full refund if cancelled 24h+ before;
+  no refund for later cancellation or no-show; full refund if the clinic cancels; refunds in 5 to 7 working days.
+
 ## Payments & env vars (set on Vercel, never commit values)
 - **Cashfree is the active payment provider.** Env: `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `APP_PAY_SECRET`.
   Routes `/booking/<id>/cf-start`, `cf-return`, `/cf-hook` (webhook). Code is near the end of `ak_app.py` (`CF_ON`, `CF_LIVE`).
