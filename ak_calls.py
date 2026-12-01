@@ -802,7 +802,7 @@ def owner_panel():
     return (push_card("Video call alerts", "Turn this on for every phone you use, so it rings when a patient starts a video call.")
             + '<div class="card"><h3>Video calls</h3><div class="muted sm">At the booked time the patient calls you inside the app and your phone rings. '
             'Every call is recorded automatically. Only the two owner accounts can watch or delete recordings.</div>'
-            '<div class="row"><a class="btn" href="/recordings">Calls and recordings</a><a class="btn ghost" href="/chat">💬 Patient chats</a></div></div>')
+            '<div class="row"><a class="btn" href="/recordings">Calls and recordings</a><a class="btn ghost" href="/chat">💬 Patient chats</a><a class="btn ghost" href="/checks">✓ AI answers to check</a></div></div>')
 
 
 @app.get("/recordings")

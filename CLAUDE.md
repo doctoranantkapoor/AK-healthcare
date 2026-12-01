@@ -50,6 +50,27 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - New-message push notifications go to the other side (doctor by account email via `push_targets`). Unread counts via `chat_reads`.
 - `is_staff()` always includes the two owner accounts.
 
+## AI that beats a generic chatbot (2026-12-01) — `ak_ai.py`, `ak_checks.py`
+The owner's goal: answers ChatGPT can't give. Four parts:
+1. **Doctor check** (`ak_checks.py`, table `doctor_checks`, migration `20261201140000_doctor_checks`): under every AI answer
+   (Ask AI page and the AI bubble) the patient taps *Ask the doctor to check*; Dr. Anil (or Dr. Siddharth for teeth,
+   auto-picked by `DENTAL`) gets a push, opens `/checks/<id>`, marks the AI answer correct or writes their own; the patient
+   sees "✓ Checked by Dr. …" / "✎ Answer from Dr. …". The AI answer is HMAC-signed with the server secret, so a patient
+   can't send a made-up "AI answer". DB rules: only that doctor reads/answers, the patient can't write verdict/reply
+   (column grants), the DB stamps `answered_by/at`, max 3 waiting per patient (`dc_open_count`). **Free for now** —
+   making it paid would mean a new booking kind through Cashfree.
+2. **The AI knows the patient** (`ak_ai.record_text()`): age, blood group, allergies, 30-day readings with averages and
+   trends, medicines + doses taken this week, reports + doctor notes, bookings, check-ins, and the doctors' earlier
+   answers (the AI must never contradict them). On by default (Ask AI page has an untick box; the bubble always uses it).
+   Name, phone and email are never sent. `ak_ai.alerts()` = rule-based **Health alerts** card on the dashboard (very high
+   BP, high BP week / rising, low or high sugar, low SpO₂, unusual heart rate, fever, <70% doses) — shown in Hindi too.
+3. **Next steps**: the AI ends with `NEXT: codes` (`NEXT_RULE`); `split_next()` hides that line and shows buttons
+   (video call, clinic visit, dentist, teeth check, medicine reminder, find a medicine `/shops?med=`, add reading, sugar,
+   check-in, Call 112 first when urgent).
+4. **Teeth photo check** `/teeth` (Services tile): up to 3 photos, resized in the browser; Gemini vision returns findings
+   (not a diagnosis); *Send to Dr. Siddharth Kapoor* uploads them to the private `dental-photos` bucket and makes a
+   `kind='teeth'` doctor check. Photos are stored only when sent; a doctor can open only photos sent to them.
+
 ## Design (red and white, owner's choice 2026-12-01)
 - **The owner wants red and white only.** Brand red `--accent/--brand #D32F2F` (hover/dark `#C62828`, `#B71C1C`,
   deep `#8E1B1B`), light reds `#FDECEC`/`#FFF5F5` for tints, white cards, warm-white page `#FFF9F9`, dark ink `#231213`,
@@ -83,10 +104,12 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - Project `AK-healthcare`, ref `xpzrzumjjgelhknsayxg`, region ap-southeast-2. Auth via Supabase Auth (tokens in Flask session cookie).
 - The anon key in the code is public; data is protected by RLS on every table.
 - Tables: vitals, medicines, medicine_logs, appointments, care_team, bookings, profiles, reports (+ storage bucket `reports`),
-  feedback, app_reports, staff, health_plans, pulse_logs, doctor_chat (text/voice with doctors `anil`/`sid`), app_code*, app_secret.
+  feedback, app_reports, staff, health_plans, pulse_logs, doctor_chat (text/voice with doctors `anil`/`sid`), doctor_checks
+  (+ bucket `dental-photos`), app_code*, app_secret.
 - Migrations (in order): core_schema, care_team, feedback, app_reports, bookings_payment_first_and_staff, relax_utr_length,
   profiles_private_details, razorpay_auto_payment_confirm, bookings_contact_phone, staff_two_owners, patient_reports_and_storage,
-  reports_doctor_column, app_code_store, health_plans, pulse_logs, doctor_chat, doctor_chat_window, doctor_chat_video_too.
+  reports_doctor_column, app_code_store, health_plans, pulse_logs, doctor_chat, doctor_chat_window, doctor_chat_video_too,
+  then the 2026120109–14 files (calls, reminders, chat rules, doctor_checks).
 
 ## App features (routes in ak_app.py)
 Dashboard, vitals (incl. Bluetooth live readings), sugar log, medicines + dose tracking, visits/appointments, care team,
