@@ -59,6 +59,12 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - Logo, AI mascot, app icon (`_make_png` bytes), `theme-color` meta and manifest `theme_color` are all teal.
 - Home screen order: greeting banner → Services grid → bookings/doctor chat → Today (next visit + medicines) →
   Your vitals → Your health (score + tip) → AI guide. Section labels use `.hsec`; two-column cards use `.duo`.
+- **Page headers**: `page()` runs `page_head()`, which turns a page's opening `<h2>`/`<h1>` (plus an optional
+  `<p class="muted">` intro) or the old mascot row into one banner (`.phead`). Icons come from `PAGE_ICONS`, default
+  subtitles from `PAGE_SUBS` (both keyed by path); paths with no icon (AI pages) show the robot. New pages: just start
+  the body with `<h2>Title</h2>` and add the path to those two dicts.
+- Tick boxes are drawn by CSS (`appearance:none`), Help questions are `details.card` with an arrow, the Privacy list
+  (`.pts`) shows each point as a card with a green tick.
 - **Hindi translation** (`/lang/hi`): `LG_JS` swaps each text node using `HI_0..HI_3` in `ak_app.py`, keyed by an FNV-1a
   hash (base 36) of the English text. **If you change any English sentence, add the new hash → Hindi line to `HI_3`**, or
   Hindi users will see that sentence in English. Wording rule: short, plain English, "you" voice, no jargon.
