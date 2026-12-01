@@ -3,17 +3,15 @@
 Patient health app for Kapoor Dental Clinic / Dr. Anant Kapoor. Live at **https://akhealthcare.site**.
 Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 
-## How it is deployed (unusual: read this first)
+## How it is deployed
 - **Vercel** project `ak-healthcare` (team `team_mc8bgLjTeee8Tp2nrqrUdhEF`, project `prj_l4Gs1vuGf7D6dlU6VG6lSuovAxA4`), Python/Flask, region `syd1`.
-  Deployed files are in `vercel/` (`app.py`, `requirements.txt`, `vercel.json`); deploys were made via the Vercel API, not Git.
-- `vercel/app.py` is only a **loader**: at cold start it fetches the real source from the Supabase table
-  `public.app_code` (16 rows, `part` + `body`, joined in `part` order), checks its SHA-1 against `CODE_SHA1`, and `exec`s it.
-- **The real app is `ak_app.py`** (~3,300 lines, single file: routes, HTML, CSS, JS inline).
-- To ship a change to `ak_app.py`: split it into parts, replace the rows in `app_code`, update `CODE_SHA1` in
-  `vercel/app.py`, and redeploy to Vercel. If the hash doesn't match, the site fails with "App code does not match its fingerprint".
-  `app_code_stage` / `app_code_bak` tables exist for staging/backup of the same parts.
-- `python3 scripts/pull_app_code.py` re-downloads the live code (needs network access to the Supabase host;
-  the "AK-healthcare" cloud environment allows it).
+- **Connected to GitHub**: every push to `main` deploys to production (akhealthcare.site); pushes to other branches get preview URLs.
+- `app.py` (repo root) is the Vercel entrypoint and just imports `app` from **`ak_app.py`**, the whole app
+  (~3,300 lines, single file: routes, HTML, CSS, JS inline). Edit `ak_app.py`, push to `main`, done.
+- History: before 2026-12-01 the app was deployed via the Vercel API with a loader that fetched the code from the Supabase
+  table `public.app_code` and checked a SHA-1. That loader is kept in `legacy/supabase_loader.py`; `app_code` tables
+  are no longer used by the GitHub deploys. `python3 scripts/pull_app_code.py` can still fetch that old copy.
+- `.vercelignore` keeps `legacy/`, `scripts/` and docs out of deploys.
 
 ## Backend: Supabase
 - Project `AK-healthcare`, ref `xpzrzumjjgelhknsayxg`, region ap-southeast-2. Auth via Supabase Auth (tokens in Flask session cookie).
