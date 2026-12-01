@@ -57,8 +57,8 @@ The owner's goal: answers ChatGPT can't give. Four parts:
    auto-picked by `DENTAL`) gets a push, opens `/checks/<id>`, marks the AI answer correct or writes their own; the patient
    sees "✓ Checked by Dr. …" / "✎ Answer from Dr. …". The AI answer is HMAC-signed with the server secret, so a patient
    can't send a made-up "AI answer". DB rules: only that doctor reads/answers, the patient can't write verdict/reply
-   (column grants), the DB stamps `answered_by/at`, max 3 waiting per patient (`dc_open_count`). **Free for now** —
-   making it paid would mean a new booking kind through Cashfree.
+   (column grants), the DB stamps `answered_by/at`, max 3 waiting per patient (`dc_open_count`). **Free: the owner
+   decided on 2026-12-01 not to charge for doctor checks or teeth photo checks.** Don't add a fee unless asked.
 2. **The AI knows the patient** (`ak_ai.record_text()`): age, blood group, allergies, 30-day readings with averages and
    trends, medicines + doses taken this week, reports + doctor notes, bookings, check-ins, and the doctors' earlier
    answers (the AI must never contradict them). On by default (Ask AI page has an untick box; the bubble always uses it).
