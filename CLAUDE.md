@@ -183,3 +183,7 @@ Timezone Asia/Kolkata.
 - A few tables were made outside migrations (`anant`, `app_code_bak`, `app_code_stage`) and aren't in these files.
 - New schema changes: add a new file `supabase/migrations/<YYYYMMDDHHMMSS>_<name>.sql` and apply it to Supabase.
 - Patient data (bookings, vitals, reports, chats) is NOT stored in GitHub and must never be committed.
+- **Leaked passwords**: Supabase's own "leaked password protection" needs the Pro plan (project is on Free), so the app
+  checks new passwords itself (`pw_leaked()` on sign-up and password reset) against HaveIBeenPwned's range API
+  (k-anonymity: only the first 5 hex characters of the SHA-1 are sent). If the service can't be reached, sign-up is not
+  blocked. On Pro, also switch on Authentication → Passwords → "Prevent use of leaked passwords" in the dashboard.
