@@ -34,5 +34,5 @@ Timezone Asia/Kolkata.
 ## Payments & env vars (set on Vercel, never commit values)
 - UPI QR fallback (manual UTR confirmation by clinic).
 - Razorpay: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `APP_PAY_SECRET` (online auto-confirm when all set).
-- Cashfree flow: `/booking/<id>/cf-start`, `cf-return`, `/cf-hook`.
+- Cashfree: `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`; routes `/booking/<id>/cf-start`, `cf-return`, `/cf-hook`.
 - `GEMINI_API_KEY` for the AI helper.
