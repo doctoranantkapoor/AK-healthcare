@@ -114,6 +114,8 @@ The owner's goal: answers ChatGPT can't give. Four parts:
   `<p class="muted">` intro) or the old mascot row into one banner (`.phead`). Icons come from `PAGE_ICONS`, default
   subtitles from `PAGE_SUBS` (both keyed by path); paths with no icon (AI pages) show the robot. New pages: just start
   the body with `<h2>Title</h2>` and add the path to those two dicts.
+- Each page's browser-tab `<title>` comes from its header (`page()` → `g.page_title`, e.g. "Vitals · AK Healthcare";
+  `/account` is "My account"). Unknown addresses, wrong methods and crashes show app-styled pages (404/405/500 handlers).
 - Tick boxes are drawn by CSS (`appearance:none`), Help questions are `details.card` with an arrow, the Privacy list
   (`.pts`) shows each point as a card with a green tick.
 - **Hindi translation** (`/lang/hi`): `LG_JS` swaps each text node using `HI_0..HI_3` in `ak_app.py`, keyed by an FNV-1a
