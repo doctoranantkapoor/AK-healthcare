@@ -1,0 +1,1 @@
+alter table public.reports add column if not exists doctor text check (doctor is null or char_length(doctor) <= 80);

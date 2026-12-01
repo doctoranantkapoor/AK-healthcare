@@ -30,7 +30,18 @@ health journey/plans, pulse check-in, body map, PWA (manifest, sw.js, icons), i1
 Timezone Asia/Kolkata.
 
 ## Payments & env vars (set on Vercel, never commit values)
-- UPI QR fallback (manual UTR confirmation by clinic).
-- Razorpay: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `APP_PAY_SECRET` (online auto-confirm when all set).
-- Cashfree: `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`; routes `/booking/<id>/cf-start`, `cf-return`, `/cf-hook`.
-- `GEMINI_API_KEY` for the AI helper.
+- **Cashfree is the active payment provider.** Env: `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `APP_PAY_SECRET`.
+  Routes `/booking/<id>/cf-start`, `cf-return`, `/cf-hook` (webhook). Code is near the end of `ak_app.py` (`CF_ON`, `CF_LIVE`).
+  Live vs sandbox is chosen automatically: a secret containing `_prod_` uses api.cashfree.com.
+- **Razorpay is NOT used.** Its code is still in `ak_app.py` and its test keys are still set on Vercel, but when Cashfree is
+  configured the app forces `ONLINE = False`, so Razorpay can never confirm a booking. Don't build new features on it.
+- Bookings are confirmed by the `public.pay_confirm(...)` database function, which checks `APP_PAY_SECRET` against a hash in `app_secret`.
+- UPI QR fallback (manual UTR confirmation by clinic) when no online provider is configured.
+- `GEMINI_API_KEY` / `AI_GATEWAY_API_KEY` for the AI helper.
+
+## Database schema in this repo
+- `supabase/migrations/` holds every Supabase migration (tables, RLS policies, functions, storage buckets), exported
+  2026-12-01 and checked byte-for-byte against the database. The `app_secret` hash is redacted because the repo is public.
+- A few tables were made outside migrations (`anant`, `app_code_bak`, `app_code_stage`) and aren't in these files.
+- New schema changes: add a new file `supabase/migrations/<YYYYMMDDHHMMSS>_<name>.sql` and apply it to Supabase.
+- Patient data (bookings, vitals, reports, chats) is NOT stored in GitHub and must never be committed.
