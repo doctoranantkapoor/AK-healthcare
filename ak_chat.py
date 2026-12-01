@@ -1,9 +1,9 @@
 """Doctor chat: typed and voice messages between a patient and the doctor(s) they booked.
 
-Owner's rules: an appointment or telehealth video call with Dr. Anil Kapoor opens a chat with Dr. Anil only; with
-Dr. Siddharth Kapoor, only Dr. Siddharth; both -> both. A booking counts once it is paid online or confirmed by the
-clinic. The patient can send messages from then until the end of the booking day (India time); the chat history
-stays readable. Doctors (the owner accounts) see only their own patients. All of this is enforced in the database
+Owner's rules: the chat appears only AFTER the appointment (in-person visit or telehealth video call) has taken place
+and it is paid (online, or confirmed by the clinic). An appointment with Dr. Anil Kapoor opens a chat with Dr. Anil
+only; with Dr. Siddharth Kapoor, only Dr. Siddharth; both -> both. The patient can send messages for 7 days after
+the appointment time; the chat history stays readable and the doctor can always reply. Doctors (the owner accounts) see only their own patients. All of this is enforced in the database
 (`doctor_chat` policies, `chat_unlocked`, `chat_open`, `chat-audio` storage policies); this file is the app screens.
 
 Layout: one screen at a time on phones, two panes (chat list + conversation) on tablets and computers.
@@ -11,6 +11,7 @@ Layout: one screen at a time on phones, two panes (chat list + conversation) on 
 import json
 import re
 import secrets
+from datetime import timedelta
 
 from flask import g, request
 
@@ -25,6 +26,7 @@ EMAIL_DOC = {v[2]: k for k, v in DOCS.items()}
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 AUDIO_TYPES = {"audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/mpeg": "mp3", "audio/wav": "wav"}
 MAX_VOICE = 300  # seconds
+SEND_DAYS = 7  # the patient can send messages for this many days after the appointment (same as chat_open in SQL)
 
 
 def my_doctor():
@@ -37,18 +39,23 @@ def doc_of(b):
     return "sid" if "siddharth" in d else "anil" if "anil" in d else None
 
 
-def counts(b):
+def paid(b):
     return b.get("kind") in ("appointment", "video") and b.get("status") != "cancelled" and (b.get("paid_at") or b.get("status") == "confirmed")
+
+
+def counts(b):
+    """Paid, and the appointment time has come (mirrors chat_unlocked in SQL)."""
+    return bool(paid(b) and A.parse_ts(b["starts_at"]) <= A.now())
 
 
 def patient_access(bookings):
     """{doctor: can_send} for the doctors this patient may chat with (mirrors chat_unlocked / chat_open in SQL)."""
-    today = A.now().date()
+    n = A.now()
     out = {}
     for b in bookings:
         d = doc_of(b)
         if d and counts(b):
-            out[d] = out.get(d, False) or A.parse_ts(b["starts_at"]).date() >= today
+            out[d] = out.get(d, False) or n <= A.parse_ts(b["starts_at"]) + timedelta(days=SEND_DAYS)
     return out
 
 
@@ -162,9 +169,9 @@ CHAT_CSS = """<style>
 
 def list_html(rows, active, doctor_view):
     if not rows:
-        empty = ("No patients can chat with you yet. A chat opens when a patient books and pays for an appointment or a video call with you."
-                 if doctor_view else "Chat opens with your doctor after you book and pay for an appointment or a video call. "
-                 "You can then chat only with the doctor you booked.")
+        empty = ("No patients can chat with you yet. A chat opens after a patient's paid appointment or video call with you."
+                 if doctor_view else "Chat with your doctor opens after your appointment or video call, once it is paid. "
+                 "You can then chat only with the doctor you saw.")
         return f'<div class="muted sm" style="padding:16px">{esc(empty)}</div>' + ('' if doctor_view else '<div style="padding:0 16px 16px"><a class="btn" href="/visits">Book an appointment</a></div>')
     out = ""
     for r in rows:
@@ -270,10 +277,10 @@ def chat_with_doctor(doc):
     rows = patient_threads()
     row = next((r for r in rows if r["key"] == doc), None)
     if not row:
-        return A.go("/chat", f"You can chat with {DOCS[doc][0]} after you book and pay for an appointment or a video call with them.", True)
+        return A.go("/chat", f"Chat with {DOCS[doc][0]} opens after your paid appointment or video call with them.", True)
     api_base = f"/api/chat/d/{doc}"
     html = conv_html(api_base, DOCS[doc][0], DOCS[doc][1], "/chat", False, DOCS[doc][0], row["can"],
-                     "You can send messages until the end of your appointment day. Your messages stay here to read. "
+                     f"You could send messages for {SEND_DAYS} days after your appointment. Your messages stay here to read. "
                      "To chat again, book another appointment or video call.")
     return chat_page(rows, doc, False, html, conv_script(api_base, False))
 
@@ -445,6 +452,8 @@ def home_card():
 
 def booking_chat_button(b):
     d = doc_of(b)
-    if not d or not counts(b):
+    if not d or not paid(b):
         return ""
+    if not counts(b):
+        return f'<p class="muted sm">💬 Chat with {esc(DOCS[d][0])} opens after your appointment.</p>'
     return f'<div class="row"><a class="btn ghost" href="/chat/d/{d}">💬 Chat with {esc(DOCS[d][0])}</a></div>'

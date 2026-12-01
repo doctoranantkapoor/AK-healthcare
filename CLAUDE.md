@@ -42,9 +42,9 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - Local testing: a fake-backend harness + Playwright multi-browser test was used (fake camera flags); see git history.
 
 ## Doctor chat — code in `ak_chat.py`, rules in SQL (`doctor_chat` policies, `chat_unlocked`, `chat_open`)
-- A patient can chat only with the doctor(s) of their **paid or clinic-confirmed** appointment or video call:
-  Dr. Anil only, Dr. Siddharth only, or both. Typed messages and voice messages (≤5 min, private `chat-audio` bucket).
-- Patient can send from payment until the end of the booking day (India time); history stays readable. Doctors (owner
+- The chat appears only **after the appointment time has passed AND it is paid** (online or clinic-confirmed), and only
+  with that appointment's doctor: Dr. Anil only, Dr. Siddharth only, or both. Typed and voice messages (≤5 min, `chat-audio`).
+- Patient can send for 7 days after the appointment (`SEND_DAYS` / `chat_open`); history stays readable; doctor can always reply. Doctors (owner
   accounts, mapped by email in `DOCS`) see only their own patients. Messages are permanent (no edit/delete trigger).
 - Pages: `/chat` (list), `/chat/d/<anil|sid>` (patient), `/chat/p/<patient uuid>` (doctor). Two panes ≥860px, one pane below.
 - New-message push notifications go to the other side (doctor by account email via `push_targets`). Unread counts via `chat_reads`.
