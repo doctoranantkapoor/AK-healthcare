@@ -57,8 +57,14 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - **Red is only for emergencies and alerts**: `.btn.emergency`, SOS/112, end-call, the recording dot, warnings, and the
   body-map glow. Do not use red as the brand colour again (the old red cross logo looked like the Red Cross emblem).
 - Logo, AI mascot, app icon (`_make_png` bytes), `theme-color` meta and manifest `theme_color` are all teal.
-- Home screen order: greeting banner → Services grid → bookings/doctor chat → Today (next visit + medicines) →
-  Your vitals → Your health (score + tip) → AI guide. Section labels use `.hsec`; two-column cards use `.duo`.
+- Home screen order: greeting banner → Services grid → **Upcoming appointment** (`upcoming_card`: next booking with
+  doctor initials, date/time and one action: Start video call in the call window / Pay now / View details) or, with no
+  bookings, **Book a doctor** (`doctors_card`: both doctors, fees, buttons; no phone numbers) → doctor chat → Today
+  (next visit note or Daily check-in + medicines) → Your vitals (icon tiles, `VITAL_ICONS`) → Your health (score + tip)
+  → AI guide → Book a doctor. Section labels use `.hsec`; two-column cards use `.duo`.
+- Booking page `/booking/<id>`: `booking_summary()` (doctor, Date/Time/Type/Fee tiles, "Starts in…", progress
+  Booked → Paid → Confirmed → Video call/Visit via `booking_steps()`), then the payment / call / chat / change cards.
+  `/visits?service=anil|sid#book` preselects the doctor.
 - **Page headers**: `page()` runs `page_head()`, which turns a page's opening `<h2>`/`<h1>` (plus an optional
   `<p class="muted">` intro) or the old mascot row into one banner (`.phead`). Icons come from `PAGE_ICONS`, default
   subtitles from `PAGE_SUBS` (both keyed by path); paths with no icon (AI pages) show the robot. New pages: just start
