@@ -458,6 +458,8 @@ def page(body, tab=None, signed_in=False, script=""):
  foot = '<footer class="foot">' + FOOT_LINKS + ('<a href="/feedback">Send feedback</a>' if signed_in else '') + '<span>No ads. No tracking.</span>' + LEGAL_LINE + '</footer>'
  bub = BUBBLE if signed_in and request.path != "/helper" else ""
  rem = REMIND_JS if signed_in else ""
+ if signed_in and ((getattr(g, "user", None) or {}).get("email") or "").lower() in OWNER_EMAILS:
+  rem += ak_calls.RING_JS
  return (
  '<!doctype html><html lang="en"><head><meta charset="utf-8">'
  '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
@@ -1004,7 +1006,7 @@ def telehealth_page():
  body = (
  f"<h2>Video call with {esc(name)}</h2>"
  f'<div class="card"><div class="lbl">Telehealth video call</div><div class="big">{rupees(1200)}</div>'
- '<p class="muted sm">This is a video call, not a phone call. You choose a time and pay first. Once the payment is verified, your video link opens.</p></div>'
+ '<p class="muted sm">This is a video call inside this app, not a phone call. You choose a time and pay first. At your time, you tap Start video call and the doctor is called in the app.</p></div>'
  '<form method="post" action="/book" class="card form"><h3>Choose a time</h3><input type="hidden" name="service" value="video">'
  f'{phone_label()}<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" required></label>'
  '<button class="btn">Continue to payment</button></form>'
@@ -1013,7 +1015,7 @@ def telehealth_page():
  "<li>Choose the date and time.</li>"
  "<li>Pay the fixed amount online (UPI QR, UPI app or card).</li>"
  "<li>Your call is confirmed automatically when the payment is verified.</li>"
- "<li>At the time, open the booking and tap <b>Join video call</b>.</li></ol>"
+ "<li>At the time, open the booking and tap <b>Start video call</b>. The doctor answers inside the app.</li></ol>"
  '<div class="muted sm">You can move or cancel a booking any time from My video calls. For an emergency call 112, do not wait for a video call.</div></div>'
  )
  return page(body, "/visits", True)
@@ -1081,22 +1083,8 @@ def booking_page(bid):
  + "</details></div>"
  )
  elif st == "confirmed" and b["kind"] == "video":
-  doc = person(care, "main_doctor")
-  dname = doc["name"] if doc else "Dr. Anil Kapoor"
-  link = "https://meet.jit.si/AKHealthcare" + (b.get("room") or "")
-  who = g.user["name"] or "A patient"
-  msg = f"Hello {dname}, {who} will join the video consultation booked for {when}. Please join: {link}"
-  buttons = '<a class="btn" href="' + esc(link) + '" target="_blank" rel="noopener">Join video call</a>'
-  if doc and doc.get("phone"):
-   buttons += (
- '<a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/' + esc(tel(doc["phone"]).lstrip("+")) + "?text=" + esc(quote(msg)) + '">Send link on WhatsApp</a>'
- '<a class="btn ghost" href="sms:' + esc(tel(doc["phone"])) + "?body=" + esc(quote(msg)) + '">Send link by SMS</a>'
- )
-  main = (
- f'<div class="card"><h3>Your video call is confirmed</h3><p class="muted sm">Join at {when}. This is a video call, not a phone call. Allow the camera and microphone when asked.</p>'
- f'<div class="row">{buttons}</div><div class="muted sm mono" style="word-break:break-all">{esc(link)}</div>'
- '<div class="muted sm">The doctor is not told automatically, so send the link on WhatsApp or SMS. If nobody joins in a few minutes, call Dr. Anil. For an emergency call 112.</div></div>'
- )
+  main, call_js = ak_calls.booking_call_card(b)
+  script += call_js
  elif st == "confirmed":
   main = (
  f'<div class="card"><h3>Your appointment is confirmed</h3><p class="muted sm">{esc(b["doctor"])} on {when}. Please arrive a little early.</p>'
@@ -1246,8 +1234,8 @@ def staff_card(b):
  if b["status"] in ("awaiting_confirmation", "awaiting_payment"):
   confirm = f'<form class="inline" method="post" action="/booking/{b["id"]}/confirm"><button class="btn sm">Confirm payment received</button></form>'
  join = ""
- if b["kind"] == "video" and b["status"] == "confirmed" and b.get("room"):
-  join = f'<a class="btn ghost sm" target="_blank" rel="noopener" href="https://meet.jit.si/AKHealthcare{esc(b["room"])}">Open video room</a>'
+ if b["kind"] == "video" and b["status"] == "confirmed":
+  join = '<span class="muted sm">At this time the patient calls the owners inside the app. Keep call alerts on.</span>'
  if b["status"] == "cancelled":
   utr = ""
  elif b.get("utr"):
@@ -1373,11 +1361,12 @@ def manage():
  if owner else ""
  )
  body = (
- "<h2>Bookings</h2><a class=\"btn ghost sm\" href=\"/reports/all\">Patient reports</a><p class=\"muted\">Check each payment in GPay, then confirm. Confirmed bookings show the patient their video link or appointment.</p>"
+ (ak_calls.owner_panel() if owner else "")
+ + "<h2>Bookings</h2><a class=\"btn ghost sm\" href=\"/reports/all\">Patient reports</a><p class=\"muted\">Check each payment in GPay, then confirm. For a confirmed video call, the patient calls you inside the app at the booked time.</p>"
  + sections
  + f'<div class="card"><h3>Clinic staff</h3>{people}<div class="muted sm">People listed here can confirm payments and change any booking. They must sign in with this email.</div>{add}</div>'
  )
- return page(body, None, True)
+ return page(body, None, True, ak_calls.push_script() if owner else "")
 @app.post("/manage/staff")
 @authed
 def manage_staff():
@@ -1508,7 +1497,8 @@ def privacy():
  ("Only you can see your records.", "Readings, medicines, visits and contacts are saved under your own account. The database is set so one account cannot read another's."),
  ("No ads, no tracking, no selling.", "There are no advertising or analytics tools in this app, and your information is never sold or shared for marketing. We no longer load fonts from other companies, so your phone does not contact them when you open a page."),
  ("The AI helper sends only what you ask.", "When you ask a question, the question goes to Google Gemini to get an answer. Your readings, medicines and visits are sent only if you tick the box. Leave it off for more privacy."),
- ("Video calls run on Jitsi Meet.", "The room name is random and only people with the link can join. The app does not record calls."),
+ ("Video calls run inside this app.", "Your phone connects directly to the doctor's phone. No phone numbers or call links are shared. To connect the call, your phone briefly contacts a Google connection server."),
+ ("Video consultations are recorded.", "Every video consultation is recorded for your medical record. Only the clinic owners can watch a recording, and it is kept until they delete it."),
  ("Feedback is read by the app owner.", "A message you send on the Feedback page is saved with your name so we can fix problems and reply."),
  ("Reports are private and you choose who sees them.", "X-rays, ultrasounds and test reports you add are stored under your account in a private folder. Only you can open them. If you leave the box ticked, the doctors at AK Healthcare can also read the report and write a note on it. Untick it to keep a report only to yourself. A report is sent to Google Gemini only when you pick it in the AI helper."),
  ("Bookings are kept private.", "When you book, your name, the time and the payment ID are saved so we can confirm your payment. Card and UPI details are handled by Cashfree and never reach this app. Other patients cannot see your bookings."),
@@ -2981,6 +2971,7 @@ TERMS = [
  ("Not medical advice", "The app and its AI give general information only. They do not diagnose any illness. Always talk to a doctor about your health. In an emergency call 112."),
  ("Your account", "You are responsible for keeping your password safe and for the information you add."),
  ("Doctor visits and payments", "Fees are shown before you pay and are listed on the Pricing page. Online payments are handled by Cashfree. Cancellations and refunds follow our Refund and Cancellation Policy. If something goes wrong with a payment, send us a message from the Feedback page with your booking number."),
+ ("Video consultations", "Video calls take place inside this app at the booked time, and every video consultation is recorded for your medical record. Only the clinic owners can watch the recording."),
  ("Your privacy", "Your records are private to your account. Read our Privacy page to see what we keep and why."),
  ("Changes", "We may improve or change the app from time to time. If these terms change, the new version will be shown on this page."),
 ]
@@ -3100,7 +3091,7 @@ poll();setInterval(poll,60000);document.addEventListener('visibilitychange',func
 
 @app.get("/sw.js")
 def service_worker():
- js = "self.addEventListener('notificationclick',function(e){e.notification.close();e.waitUntil(clients.openWindow('/meds'));});"
+ js = ak_calls.SW_JS
  r = app.response_class(js, mimetype="application/javascript")
  r.headers["Cache-Control"] = "no-cache"
  return r
@@ -3396,3 +3387,6 @@ def cf_hook():
  except (ValueError, KeyError, TypeError):
   pass
  return "", 200
+
+
+import ak_calls  # noqa: E402  in-app video calls, push notifications, recordings, reminders

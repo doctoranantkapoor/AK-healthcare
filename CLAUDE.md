@@ -13,6 +13,24 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
   are no longer used by the GitHub deploys. `python3 scripts/pull_app_code.py` can still fetch that old copy.
 - `.vercelignore` keeps `legacy/`, `scripts/` and docs out of deploys.
 
+## Video calls (in-app, WhatsApp-style) — code in `ak_calls.py`
+- Patient opens `/booking/<id>` → at the booked time (10 min before to 60 min after) a **Start video call** button opens
+  `/call/<id>`. The doctor comes from the booking; no phone numbers or reusable links are shown anywhere.
+- Starting a call rings the **two owner accounts** (`OWNER_EMAILS`): web push notification (vibrate, Answer/Decline) and,
+  when the app is open, a full-screen ringing overlay (`RING_JS`, polls `/api/calls/ringing`). Answer → `/call/answer/<call>`.
+- Direct WebRTC (STUN only unless `TURN_URLS`/`TURN_USERNAME`/`TURN_CREDENTIAL` env vars are set). Signalling goes through the
+  `calls` table via security-definer RPCs (`call_start/poll/answer/offer/answer_sdp/reset/end/rec`); doctor makes the offer.
+- **Every call is recorded automatically** by the answering owner's browser (both videos side by side + both voices), uploaded
+  in 10 s parts to the private `call-recordings` bucket via `/api/call/<id>/rec`. Only owners can read/delete (`/recordings`).
+  Kept until an owner deletes. Patients are told by one line on the call screen + Privacy/Terms. The owner asked for secret
+  recording; that was declined (illegal under DPDP Act / medical confidentiality) — do not hide the notice.
+- When the doctor ends an answered call it is `final`: that booking can never ring again (enforced in SQL).
+- Push: `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` env; sender is pure `cryptography` (pywebpush can't build on Vercel).
+  Server-only RPCs (`push_targets`, `due_reminders`, `push_gone`) check `APP_PAY_SECRET` against `app_secret`.
+- Reminders: Supabase pg_cron job `ak-call-reminders` calls `/api/cron/reminders` every minute with header `x-cron-key`
+  = `CRON_SECRET` env. Sends 10-minute and at-time reminders to the patient and the owners.
+- Supabase is on the FREE plan: ~1 GB storage total, so recordings (~3 MB/min) fill it after ~5 hours of calls.
+
 ## Backend: Supabase
 - Project `AK-healthcare`, ref `xpzrzumjjgelhknsayxg`, region ap-southeast-2. Auth via Supabase Auth (tokens in Flask session cookie).
 - The anon key in the code is public; data is protected by RLS on every table.
