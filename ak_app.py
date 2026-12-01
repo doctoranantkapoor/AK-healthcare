@@ -431,17 +431,15 @@ details summary{cursor:pointer;padding:6px 0;list-style:none}details summary::-w
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 """
 LOGO = '<svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EF5350"/><stop offset="1" stop-color="#B71C1C"/></linearGradient></defs><rect width="40" height="40" rx="12" fill="url(#lg)"/><path d="M16 8h8v8h8v8h-8v8h-8v-8H8v-8h8z" fill="#fff"/><path d="M6 21h8l3-6 4 11 3-5h10" fill="none" stroke="#C62828" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M29 7c4.5 0 6 3 6 5.5-3.5 0-6-1.5-6-5.5z" fill="#fff" opacity=".95"/></svg>'
-# Business identity shown on every page (must match the Cashfree merchant account exactly)
+# Business identity shown on every page. The legal name must match the Cashfree merchant account exactly.
+# Dr. Siddharth's personal phone and email are deliberately NOT shown publicly (owner's decision): patients
+# contact the clinic through the in-app Feedback page instead.
 LEGAL_NAME = "SIDDHARTH KAPOOR"
-CONTACT_EMAIL = "doctorsiddarthkapoor@gmail.com"
-CONTACT_PHONE = "9415232231"
-EMAIL_LINK = f'<a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a>'
-PHONE_LINK = f'<a href="tel:+91{CONTACT_PHONE}">+91 {CONTACT_PHONE}</a>'
+CONTACT_HOW = 'sign in and send us a message from the <a class="link" href="/feedback">Feedback page</a>'
 FOOT_LINKS = ('<a href="/">Home</a><a href="/about">About us</a><a href="/pricing">Pricing</a><a href="/contact">Contact us</a>'
  '<a href="/privacy">Privacy policy</a><a href="/terms">Terms &amp; conditions</a><a href="/refunds">Refund &amp; cancellation</a>'
  '<a href="/delivery">Shipping &amp; delivery</a><a href="/help">Help</a>')
-LEGAL_LINE = (f'<div style="flex-basis:100%;text-align:center">AK Healthcare is operated by <b>{LEGAL_NAME}</b> · '
- f'{EMAIL_LINK} · {PHONE_LINK}</div>')
+LEGAL_LINE = f'<div style="flex-basis:100%;text-align:center">AK Healthcare is operated by <b>{LEGAL_NAME}</b></div>'
 def page(body, tab=None, signed_in=False, script=""):
  flash = request.cookies.get("flash", "")
  toast = ""
@@ -1524,7 +1522,7 @@ def privacy():
  '<p class="muted">AK Healthcare is built to be personal. This is what happens to your information, in plain words.</p>'
  f'<div class="card"><ol class="pts">{items}</ol></div>'
  '<p class="muted sm">The app is hosted on Vercel and its data is stored in Supabase. Like any website, the host keeps basic technical logs. AK Healthcare gives general information and does not diagnose.</p>'
- f'<p class="muted sm">This service is operated by {LEGAL_NAME}. For any privacy question or to delete your account, email {EMAIL_LINK} or call {PHONE_LINK}.</p>'
+ f'<p class="muted sm">This service is operated by {LEGAL_NAME}. For any privacy question or to delete your account, {CONTACT_HOW}.</p>'
  + ('<a class="btn" href="/">Back home</a>' if signed else '<a class="btn" href="/login">Sign in</a>')
  )
  return page(body, None, signed)
@@ -2972,17 +2970,17 @@ def help_page():
  items = "".join(f'<details class="card"><summary><h3>{esc(q)}</h3></summary><p class="muted">{esc(a)}</p></details>' for q, a in HELP_FAQ)
  body = ('<div class="row" style="flex-wrap:nowrap;gap:14px;align-items:center">' + MASCOT
          + '<div><h1 style="font-size:26px">Help</h1><div class="muted sm">Quick answers to common questions.</div></div></div>'
-         + items + '<div class="card"><h3>Still need help?</h3><div class="muted sm">Send us a message and we will reply, or email ' + EMAIL_LINK + ' or call ' + PHONE_LINK + '.</div>'
+         + items + '<div class="card"><h3>Still need help?</h3><div class="muted sm">Send us a message and we will reply.</div>'
          '<div class="row"><a class="btn" href="/feedback">Send feedback</a><a class="btn emergency" href="tel:112">Call 112</a></div></div>')
  return page(body, "", si)
 
 
 TERMS = [
  ("About this app", "AK Healthcare is a personal health app. It helps you keep readings, medicines and visits in one place and book doctors."),
- ("Who runs this service", f"AK Healthcare is operated by {LEGAL_NAME}. Email {CONTACT_EMAIL} or call +91 {CONTACT_PHONE}."),
+ ("Who runs this service", f"AK Healthcare is operated by {LEGAL_NAME}. To contact us, sign in and send a message from the Feedback page."),
  ("Not medical advice", "The app and its AI give general information only. They do not diagnose any illness. Always talk to a doctor about your health. In an emergency call 112."),
  ("Your account", "You are responsible for keeping your password safe and for the information you add."),
- ("Doctor visits and payments", "Fees are shown before you pay and are listed on the Pricing page. Online payments are handled by Cashfree. Cancellations and refunds follow our Refund and Cancellation Policy. If something goes wrong with a payment, email or call us with your booking number."),
+ ("Doctor visits and payments", "Fees are shown before you pay and are listed on the Pricing page. Online payments are handled by Cashfree. Cancellations and refunds follow our Refund and Cancellation Policy. If something goes wrong with a payment, send us a message from the Feedback page with your booking number."),
  ("Your privacy", "Your records are private to your account. Read our Privacy page to see what we keep and why."),
  ("Changes", "We may improve or change the app from time to time. If these terms change, the new version will be shown on this page."),
 ]
@@ -3015,10 +3013,10 @@ def price_list():
 def contact_page():
  return info_page("Contact us", "We are happy to help.", [
   ("Business", f"AK Healthcare is operated by <b>{LEGAL_NAME}</b>."),
-  ("Email", EMAIL_LINK),
-  ("Phone", PHONE_LINK),
+  ("Send us a message", f"{CONTACT_HOW[0].upper() + CONTACT_HOW[1:]}. Only the clinic reads these messages, and we usually reply within 1 to 2 working days."),
+  ("Talk to your doctor", "After you book and pay for a consultation, you can chat with your doctor inside the app, or join your video call from your booking page."),
   ("Doctors", "Dr. Anil Kapoor: appointments and video calls.<br>Dr. Siddharth Kapoor (dentist): appointments."),
-  ("Bookings, payments and refunds", f'Email or call us with your booking number. We usually reply within 1 to 2 working days. See our <a class="link" href="/refunds">Refund and Cancellation Policy</a>.'),
+  ("Bookings, payments and refunds", 'Send us a message from the Feedback page with your booking number. See our <a class="link" href="/refunds">Refund and Cancellation Policy</a>.'),
   ("Emergency", 'Do not wait for a reply. Call <a href="tel:112">112</a> for an ambulance or police.'),
  ])
 
@@ -3030,7 +3028,7 @@ def about_page():
   ("Our doctors", "Dr. Anil Kapoor sees patients in person and by video call. Dr. Siddharth Kapoor is our dentist and sees patients in person."),
   ("What you can do", "Keep your blood pressure, sugar and other readings, get medicine reminders, store your reports, ask our AI helper general health questions, and book and pay for doctor appointments and video calls online."),
   ("What it costs", 'Using the app is free. You pay only for the doctor consultations you book. See <a class="link" href="/pricing">Pricing</a>.'),
-  ("Contact", f"Email {EMAIL_LINK} or call {PHONE_LINK}. More on our <a class=\"link\" href=\"/contact\">Contact us</a> page."),
+  ("Contact", 'See our <a class="link" href="/contact">Contact us</a> page.'),
  ])
 
 
@@ -3053,7 +3051,7 @@ def refunds_page():
   ("Late cancellations and missed visits", "If you cancel less than 24 hours before your booked time, or do not attend, the fee is not refunded. You can still move the booking to another time before it starts."),
   ("If we cancel", "If the doctor or clinic has to cancel, or cannot hold your consultation, you get a full refund, or a new time if you prefer."),
   ("Payment problems", "If money left your account but your booking was not confirmed, or you were charged twice, the extra amount is refunded in full."),
-  ("How to ask for a refund", f"Cancel the booking in the app, then email {EMAIL_LINK} or call {PHONE_LINK} with your booking number."),
+  ("How to ask for a refund", f"Cancel the booking in the app, then {CONTACT_HOW} with your booking number."),
   ("When you get the money", "Approved refunds are sent back to the same UPI, card or bank account you paid with, within 5 to 7 working days. Payments are processed by Cashfree."),
   ("Who runs this service", f"AK Healthcare is operated by <b>{LEGAL_NAME}</b>."),
  ])
@@ -3067,7 +3065,7 @@ def delivery_page():
   ("Video calls", "A video consultation with Dr. Anil Kapoor happens online at the date and time you booked. The secure video link appears on your booking page in the app once payment is confirmed. You need a phone or computer with internet."),
   ("Clinic appointments", "An in-person appointment takes place at the clinic at the date and time you booked."),
   ("Changes and delays", f'If the doctor needs to change your time, we contact you on the phone number or email you gave us. If no new time suits you, you get a full refund under our <a class="link" href="/refunds">Refund and Cancellation Policy</a>.'),
-  ("Questions", f"Email {EMAIL_LINK} or call {PHONE_LINK}."),
+  ("Questions", 'See our <a class="link" href="/contact">Contact us</a> page.'),
  ])
 
 

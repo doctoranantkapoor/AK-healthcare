@@ -30,8 +30,11 @@ health journey/plans, pulse check-in, body map, PWA (manifest, sw.js, icons), i1
 Timezone Asia/Kolkata.
 
 ## Business identity & policy pages (needed for Cashfree approval)
-- Cashfree requires the website to show the merchant's legal name, email and phone exactly as on the Cashfree account:
-  `LEGAL_NAME`, `CONTACT_EMAIL`, `CONTACT_PHONE` constants just above `page()` in `ak_app.py`. They appear in every page footer.
+- Cashfree asked for the merchant's legal name, email or phone ("any of") on the website. We show ONLY the legal name
+  `LEGAL_NAME = "SIDDHARTH KAPOOR"` (constant above `page()` in `ak_app.py`), in every page footer and on `/contact`.
+- **Never show Dr. Siddharth Kapoor's personal phone or email on public pages** (owner's decision: patients would call him
+  directly). Public contact goes through the in-app Feedback page (`CONTACT_HOW`). If Cashfree insists on an email/phone,
+  use a separate clinic support email/number, not his personal ones.
 - Public pages: `/about`, `/pricing`, `/contact`, `/privacy`, `/terms`, `/refunds` (refund & cancellation), `/delivery`
   (shipping & service delivery), `/help`, plus redirect aliases like `/refund-policy`, `/contact-us`. Built with `info_page()`.
 - Refund rules on `/refunds` (defaults set 2026-12-01; owner may adjust): free reschedule; full refund if cancelled 24h+ before;
