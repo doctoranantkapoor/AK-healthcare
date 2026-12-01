@@ -2844,28 +2844,16 @@ BODY_MORE = ["Back pain", "Fever and body ache", "Skin rash", "Cough or cold"]
 @app.get("/bodymap")
 @authed
 def bodymap():
+ import ak_bodymap
  def lk(s):
   return "/check?symptom=" + quote(s)
- def shape(sym, label, tag):
-  return f'<a href="{lk(sym)}" aria-label="{esc(label)}"><title>{esc(label)}</title>{tag}</a>'
- svg = (
- '<svg viewBox="0 0 200 400" role="img" aria-label="Body map" style="width:100%;max-width:230px;margin:0 auto;display:block">'
- + shape("Headache", "Head", '<circle class="bp" cx="100" cy="38" r="30"/>')
- + shape("Sore throat", "Neck", '<rect class="bp" x="88" y="68" width="24" height="16" rx="6"/>')
- + shape("Chest pain", "Chest", '<rect class="bp" x="56" y="86" width="88" height="66" rx="20"/>')
- + shape("Stomach pain", "Stomach", '<rect class="bp" x="62" y="156" width="76" height="62" rx="18"/>')
- + shape("Arm pain", "Left arm", '<rect class="bp" x="20" y="90" width="30" height="124" rx="15"/>')
- + shape("Arm pain", "Right arm", '<rect class="bp" x="150" y="90" width="30" height="124" rx="15"/>')
- + shape("Leg pain", "Left leg", '<rect class="bp" x="62" y="224" width="36" height="164" rx="18"/>')
- + shape("Leg pain", "Right leg", '<rect class="bp" x="102" y="224" width="36" height="164" rx="18"/>')
- + "</svg>"
- )
+ html, script = ak_bodymap.render("/check?symptom=")
  chips = "".join(f'<a class="chip" style="padding:7px 14px;font-size:14px;text-decoration:none" href="{lk(s)}">{esc(s)}</a>' for s in [p[0] for p in BODY_PARTS] + BODY_MORE)
  body = (PULSE_CSS + '<div class="row" style="flex-wrap:nowrap;gap:14px;align-items:center">' + MASCOT
-         + '<div><h1 style="font-size:26px">Tap where it hurts</h1><div class="muted sm">Touch the part of the body that bothers you. We will start a Smart health check for it.</div></div></div>'
-         + '<div class="card">' + svg + '</div><div class="card"><div class="lbl">Or choose one</div><div class="row">' + chips + '</div></div>'
+         + '<div><h1 style="font-size:26px">Tap where it hurts</h1><div class="muted sm">Touch the exact part that bothers you. It lights up, then tell us what you feel there.</div></div></div>'
+         + html + '<div class="card"><div class="lbl">Or choose one</div><div class="row">' + chips + '</div></div>'
          '<p class="muted sm">General information only. It is not a diagnosis. In an emergency call 112.</p>')
- return page(body, "/", True)
+ return page(body, "/", True, script)
 
 
 
