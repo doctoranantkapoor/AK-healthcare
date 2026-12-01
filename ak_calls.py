@@ -239,7 +239,7 @@ ov.innerHTML='<div class="ringbox"><div class="ringav">📹</div><div class="lbl
 ov.querySelector('.lbl').textContent=d.invite?'Join a video call':'📞 Patient calling';ov.querySelector('h2').textContent=d.patient||'A patient';ov.querySelector('.sm').textContent=d.invite?'You are asked to join this consultation':'Video consultation · '+(d.doctor||'');
 ov.querySelector('a').href=d.url||('/call/answer/'+d.id);var dec=d.decline||('/api/call/'+d.id+'/decline');
 ov.querySelector('button').onclick=function(){fetch(dec,{method:'POST'});hide();};
-document.body.appendChild(ov);tone();tm=setInterval(tone,2600);to=setTimeout(hide,60000);}
+document.body.appendChild(ov);tone();tm=setInterval(tone,2600);to=setTimeout(hide,90000);}
 if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){});navigator.serviceWorker.addEventListener('message',function(e){var d=e.data||{};if(d.t==='call')show(d);else if(d.t==='stop'&&cur===d.id)hide();});}
 function poll(){if(document.hidden)return;fetch('/api/calls/ringing',{headers:{Accept:'application/json'}}).then(function(r){return r.ok?r.json():null;}).then(function(j){if(!j)return;var c=(j.calls||[])[0];if(c){show(c);}else if(cur){hide();}}).catch(function(){});}
 poll();setInterval(poll,5000);document.addEventListener('visibilitychange',poll);})();</script>"""
@@ -250,7 +250,7 @@ poll();setInterval(poll,5000);document.addEventListener('visibilitychange',poll)
 def api_calls_ringing():
     out = []
     if is_owner():
-        since = (A.now() - timedelta(seconds=60)).isoformat()
+        since = (A.now() - timedelta(seconds=90)).isoformat()  # calls ring for about 1 min 30 s
         rows = A.db_get("calls", status="eq.ringing", created_at=f"gte.{since}", select="id,patient_name,doctor", order="id.desc", limit="3")
         out = [{"id": r["id"], "patient": r["patient_name"] or "A patient", "doctor": DOCTOR_NAMES.get(r["doctor"], "")} for r in rows]
     for i in rpc("call_invites"):

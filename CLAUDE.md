@@ -17,7 +17,7 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - Patient opens `/booking/<id>` → at the booked time (10 min before to 60 min after) **Start video call** opens the full-screen
   call `/call/<id>`. The doctor comes from the booking. The patient only ever sees the booked doctor's name.
 - Starting a call rings the **two owner accounts** (`OWNER_EMAILS`), even with the app closed: web push "📹 Patient calling: <name>"
-  (vibrate, Answer/Decline), **repeated every ~7 s while the patient waits** (`call_ring_due`, driven by the patient's polls), and an in-app ringing
+  (vibrate, Answer/Decline), **repeated every ~7 s while the patient waits, for about 1 min 30 s (90 s) before it counts as missed** (`call_ring_due`, driven by the patient's polls), and an in-app ringing
   overlay (`RING_JS`, shown to owners and to users with the `akstaff` cookie set on /manage). Answer → `/call/answer/<call>`.
 - Owner's rules: **every consultation is exactly 10 minutes** from the first answer (auto-ends, enforced in `call_tidy`);
   **only the doctor can end** (patient has no end button; `call_end` ignores the patient once answered); doctor's End is final.
