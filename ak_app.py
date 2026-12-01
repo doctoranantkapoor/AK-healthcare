@@ -32,7 +32,7 @@ KINDS = {
  }
 ROLES = {"main_doctor": "Main doctor", "dentist": "Dentist", "reception": "Reception", "specialist": "Specialist", "other": "Other"}
 DEFAULT_CARE = [
- {"name": "Dr. Anil Kapoor", "role": "main_doctor", "phone": "9415147508"},
+ {"name": "Dr. Anil Kapoor", "role": "main_doctor", "phone": None},  # his personal number is never shown to patients
  {"name": "Dr. Siddharth Kapoor", "role": "dentist", "phone": None},  # his personal number is never shown to patients
  ]
 FEES = {"main_doctor": [("Appointment", 1000), ("Telehealth video call", 1200)], "dentist": [("Appointment", 900)]}
@@ -209,11 +209,15 @@ def video_btn(c):
  if not c:
   return ""
  return '<a class="btn" href="/telehealth">Video call Dr. Anil · ' + rupees(1200) + "</a>"
-PRIVATE_PHONES = {"9415232231"}  # Dr. Siddharth Kapoor's personal number: never shown to patients (owner's decision)
+PRIVATE_PHONES = {"9415232231", "9415147508"}  # Dr. Siddharth's and Dr. Anil's personal numbers: never shown to patients (owner's decision)
 def call_btn(c, label=None):
  if not c or not c.get("phone"):
   return ""
  if digits(c["phone"])[-10:] in PRIVATE_PHONES:
+  if "book" in (label or "").lower():
+   return ""  # the booking form is already on this page
+  if label and label != "Call":
+   return '<a class="btn ghost" href="/feedback">Message the clinic</a>'
   return '<a class="btn ghost" href="/visits">Book an appointment</a>'
  return f'<a class="btn" href="tel:{esc(tel(c["phone"]))}">{esc(label or "Call " + c["name"])}</a><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/{esc(tel(c["phone"]).lstrip("+"))}">WhatsApp</a>'
 def gpay_btn(note):
@@ -546,7 +550,7 @@ FEATURES = [
  ("Vitals", "Log heart rate, blood pressure, oxygen, glucose, temperature and weight. Connect a Bluetooth monitor or type the reading in."),
  ("Medicines", "A daily checklist of every dose. Tap each one when you take it."),
  ("Visits", "Book and pay for appointments and video calls online, and keep all your visits in one list."),
- ("Care team", "Dr. Anil Kapoor and Dr. Siddharth Kapoor, call or WhatsApp."),
+ ("Care team", "Dr. Anil Kapoor and Dr. Siddharth Kapoor. Book a visit or a video call in the app."),
  ("Ask AI", "Ask about a reading or a symptom and get a plain, general answer. Your own numbers are used only if you allow it."),
  ]
 def landing():
@@ -1095,7 +1099,7 @@ def booking_page(bid):
  )
  else:
   main = (
- '<div class="card"><h3>This booking is cancelled</h3><p class="muted sm">If you already paid, call Dr. Anil to sort out your payment.</p>'
+ '<div class="card"><h3>This booking is cancelled</h3><p class="muted sm">If you already paid, send the clinic a message and we will sort out your payment.</p>'
  f'<div class="row">{call_btn(reception, "Call Dr. Anil")}<a class="btn ghost" href="/visits">Back to visits</a></div></div>'
  )
  change = ""

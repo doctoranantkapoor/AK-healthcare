@@ -236,7 +236,7 @@ if(navigator.vibrate)navigator.vibrate([800,300,800]);}
 function hide(){if(tm){clearInterval(tm);tm=null;}if(to){clearTimeout(to);to=null;}if(ov){ov.remove();ov=null;}cur=null;if(navigator.vibrate)navigator.vibrate(0);}
 function show(d){if(location.pathname.indexOf('/call/')===0||cur===d.id)return;hide();cur=d.id;ov=document.createElement('div');ov.className='ring';
 ov.innerHTML='<div class="ringbox"><div class="ringav">📹</div><div class="lbl"></div><h2></h2><div class="muted sm"></div><div class="ringbtns"><button class="btn emergency" type="button">Decline</button><a class="btn" style="background:#2E7D32">Answer</a></div></div>';
-ov.querySelector('.lbl').textContent=d.invite?'Join a video call':'Incoming video call';ov.querySelector('h2').textContent=d.patient||'A patient';ov.querySelector('.sm').textContent=d.invite?'You are asked to join this consultation':'Video consultation · '+(d.doctor||'');
+ov.querySelector('.lbl').textContent=d.invite?'Join a video call':'📞 Patient calling';ov.querySelector('h2').textContent=d.patient||'A patient';ov.querySelector('.sm').textContent=d.invite?'You are asked to join this consultation':'Video consultation · '+(d.doctor||'');
 ov.querySelector('a').href=d.url||('/call/answer/'+d.id);var dec=d.decline||('/api/call/'+d.id+'/decline');
 ov.querySelector('button').onclick=function(){fetch(dec,{method:'POST'});hide();};
 document.body.appendChild(ov);tone();tm=setInterval(tone,2600);to=setTimeout(hide,60000);}
@@ -261,8 +261,10 @@ def api_calls_ringing():
 
 def ring_payload(c):
     who = c.get("patient") or c.get("patient_name") or "A patient"
-    return {"t": "call", "id": c["id"], "tag": f"call-{c['id']}", "title": "📹 Incoming video call",
-            "body": f"{who} is calling for a video consultation. Tap to answer.", "url": f"/call/answer/{c['id']}",
+    doc = DOCTOR_NAMES.get(c.get("doctor"), "")
+    return {"t": "call", "id": c["id"], "tag": f"call-{c['id']}", "title": f"📹 Patient calling: {who}",
+            "body": f"Patient {who} is calling for a video consultation" + (f" with {doc}" if doc else "") + ". Tap to answer.",
+            "url": f"/call/answer/{c['id']}",
             "decline": f"/api/call/{c['id']}/decline", "patient": who, "doctor": DOCTOR_NAMES.get(c.get("doctor"), "")}
 
 
@@ -492,15 +494,22 @@ def api_call_start():
         raise A.Fail("Bad booking")
     res = rpc("call_start", p_booking=bid, p_consent=True)  # the recording notice is shown on the call screen
     if res.get("status") == "ringing":
-        info = rpc("call_poll", p_call=res["id"])
-        push_to("owners", ring_payload(info), ttl=60)
+        ring_owners(res["id"], rpc("call_poll", p_call=res["id"]).get("doctor"))
     return res
+
+
+def ring_owners(cid, doctor):
+    """Send (or repeat) the ringing notification to the owners' phones. Works when the app is closed."""
+    push_to("owners", ring_payload({"id": cid, "patient": g.user.get("name") or "A patient", "doctor": doctor}), ttl=30)
 
 
 @app.get("/api/call/<int:cid>/poll")
 @api
 def api_call_poll(cid):
-    return rpc("call_poll", p_call=cid)
+    res = rpc("call_poll", p_call=cid)
+    if res.get("status") == "ringing" and res.get("role") == "patient" and rpc("call_ring_due", p_call=cid):
+        ring_owners(cid, res.get("doctor"))  # ring again, so the doctor's phone keeps ringing like a phone call
+    return res
 
 
 @app.post("/api/call/<int:cid>/answer-sdp")

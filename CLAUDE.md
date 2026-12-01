@@ -16,7 +16,8 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 ## Video calls (in-app, WhatsApp-style) — code in `ak_calls.py`, rules in SQL (`supabase/migrations/202612010*`)
 - Patient opens `/booking/<id>` → at the booked time (10 min before to 60 min after) **Start video call** opens the full-screen
   call `/call/<id>`. The doctor comes from the booking. The patient only ever sees the booked doctor's name.
-- Starting a call rings the **two owner accounts** (`OWNER_EMAILS`): web push (vibrate, Answer/Decline) and an in-app ringing
+- Starting a call rings the **two owner accounts** (`OWNER_EMAILS`), even with the app closed: web push "📹 Patient calling: <name>"
+  (vibrate, Answer/Decline), **repeated every ~7 s while the patient waits** (`call_ring_due`, driven by the patient's polls), and an in-app ringing
   overlay (`RING_JS`, shown to owners and to users with the `akstaff` cookie set on /manage). Answer → `/call/answer/<call>`.
 - Owner's rules: **every consultation is exactly 10 minutes** from the first answer (auto-ends, enforced in `call_tidy`);
   **only the doctor can end** (patient has no end button; `call_end` ignores the patient once answered); doctor's End is final.
@@ -59,8 +60,8 @@ Timezone Asia/Kolkata.
 ## Business identity & policy pages (needed for Cashfree approval)
 - Cashfree asked for the merchant's legal name, email or phone ("any of") on the website. We show ONLY the legal name
   `LEGAL_NAME = "SIDDHARTH KAPOOR"` (constant above `page()` in `ak_app.py`), in every page footer and on `/contact`.
-- **Never show Dr. Siddharth Kapoor's personal phone or email to patients, in the app or on public pages** (`PRIVATE_PHONES`
-  blocks Call/WhatsApp buttons for it; his care-team rows have no phone) (owner's decision: patients would call him
+- **Never show Dr. Siddharth's or Dr. Anil's personal phone numbers (or Dr. Siddharth's email) to patients, in the app or on
+  public pages** (`PRIVATE_PHONES` replaces Call/WhatsApp buttons with in-app actions; their care-team rows have no phone) (owner's decision: patients would call him
   directly). Public contact goes through the in-app Feedback page (`CONTACT_HOW`). If Cashfree insists on an email/phone,
   use a separate clinic support email/number, not his personal ones.
 - Public pages: `/about`, `/pricing`, `/contact`, `/privacy`, `/terms`, `/refunds` (refund & cancellation), `/delivery`
