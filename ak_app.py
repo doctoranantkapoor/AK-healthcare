@@ -565,7 +565,7 @@ PAGE_SUBS = {
  "/telehealth": "See the doctor on video, inside this app.",
  "/manage": "Bookings, payments, video calls and patient chats.",
  "/booking/": "Your appointment details, payment and next steps.",
- "/dose": "Children's doses by weight and age, and the usual medicines for common illnesses. For the clinic's doctors.",
+ "/dose": "Children's doses by weight and age, and the usual medicines for common illnesses. Only for the owner accounts.",
  "/teeth": "Photograph your teeth. The AI looks for possible problems and Dr. Siddharth Kapoor can check it.",
  "/checks": "Your questions, checked by a real doctor.",
  "/checks/": "A real doctor checks what the AI said.",
@@ -771,8 +771,7 @@ def dashboard():
  extra = upcoming_card(mine) if mine else doctors_card()
  extra += ak_chat.home_card()
  extra += ak_checks.home_card()
- me = (g.user.get("email") or "").lower()
- if me in OWNER_EMAILS or any((r.get("email") or "").lower() == me for r in staff_rows):
+ if (g.user.get("email") or "").lower() in OWNER_EMAILS:
   extra += ('<a class="card rowlink" href="/dose"><b>💊 Child dose calculator</b>'
             '<span class="muted sm">Doses by weight and age, and medicines for common illnesses (fever, infections, TB …).</span></a>')
  if staff_rows:

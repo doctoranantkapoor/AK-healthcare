@@ -71,11 +71,17 @@ The owner's goal: answers ChatGPT can't give. Four parts:
    (not a diagnosis); *Send to Dr. Siddharth Kapoor* uploads them to the private `dental-photos` bucket and makes a
    `kind='teeth'` doctor check. Photos are stored only when sent; a doctor can open only photos sent to them.
 
-## Child dose calculator (2026-12-01) — `ak_dose.py`, `/dose`, doctors only
-- Only the owner accounts and `staff` emails can open it (`allowed()`); patients are sent home. Links: owner panel,
-  doctors' dashboard card. Nothing is stored: child name/age/sex/weight stay in the browser and on the printed slip.
-- Pick an **illness** (`CONDS`: fever, toothache, dental infection, ear, strep throat, pneumonia, allergy, cough/cold,
-  diarrhoea, TB, bone & joint TB, TB meningitis) → its usual medicines appear with doses for this child; or add any
+## Child dose calculator (2026-12-01) — `ak_dose.py`, `/dose`, owner accounts only
+- **Only the two owner accounts** (`OWNER_EMAILS`) can open it (`allowed()`; owner's decision — not staff, never
+  patients, who are sent home). Links: owner panel, owners' dashboard card. Nothing is stored: child name/age/sex/
+  weight stay in the browser and on the printed slip.
+- **Areas** (`CATS`: fever, headache, joints, heart, chest, stomach, skin, ENT, teeth, urine, TB) list their illnesses
+  (`COND_CATS`; one illness can be in several areas). 40 illnesses in `CONDS`, 20 medicines in `MEDS`. Emergencies
+  (`"emergency": True`: heart attack/MI, heart failure, Kawasaki, SVT, septic arthritis, headache danger signs) give
+  **no home doses**, only hospital notes (MI also has adult first aid: aspirin 300 mg chewed). Text-only items
+  (`txt()`: ORS, salbutamol inhaler, benzathine penicillin, permethrin …) print as written. Single doses use
+  `once_en/once_hi` (endocarditis prevention, croup dexamethasone, albendazole).
+- Pick an **illness** → its usual medicines appear with doses for this child; or add any
   **medicine** (`MEDS`). Both boxes accept typing: known names and `syn` words ("bukhar", "bone tb") load the preset;
   anything else becomes the doctor's own illness ("For: …" on the slip) or own medicine (strength + mg/kg, or the dose
   written by hand, which the slip prints as typed). A condition can change a medicine's settings (`set`: mg/kg, doses,
