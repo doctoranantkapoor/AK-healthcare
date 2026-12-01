@@ -33,7 +33,7 @@ KINDS = {
 ROLES = {"main_doctor": "Main doctor", "dentist": "Dentist", "reception": "Reception", "specialist": "Specialist", "other": "Other"}
 DEFAULT_CARE = [
  {"name": "Dr. Anil Kapoor", "role": "main_doctor", "phone": "9415147508"},
- {"name": "Dr. Siddharth Kapoor", "role": "dentist", "phone": "9415232231"},
+ {"name": "Dr. Siddharth Kapoor", "role": "dentist", "phone": None},  # his personal number is never shown to patients
  ]
 FEES = {"main_doctor": [("Appointment", 1000), ("Telehealth video call", 1200)], "dentist": [("Appointment", 900)]}
 DELETABLE = {"vitals", "medicines", "appointments"}
@@ -209,9 +209,12 @@ def video_btn(c):
  if not c:
   return ""
  return '<a class="btn" href="/telehealth">Video call Dr. Anil · ' + rupees(1200) + "</a>"
+PRIVATE_PHONES = {"9415232231"}  # Dr. Siddharth Kapoor's personal number: never shown to patients (owner's decision)
 def call_btn(c, label=None):
  if not c or not c.get("phone"):
   return ""
+ if digits(c["phone"])[-10:] in PRIVATE_PHONES:
+  return '<a class="btn ghost" href="/visits">Book an appointment</a>'
  return f'<a class="btn" href="tel:{esc(tel(c["phone"]))}">{esc(label or "Call " + c["name"])}</a><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/{esc(tel(c["phone"]).lstrip("+"))}">WhatsApp</a>'
 def gpay_btn(note):
  g = PAY_QR[note][1].replace("upi://pay?", "intent://upi/pay?", 1) + "#Intent;scheme=upi;package=com.google.android.apps.nbu.paisa.user;end"

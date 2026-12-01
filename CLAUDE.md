@@ -59,7 +59,8 @@ Timezone Asia/Kolkata.
 ## Business identity & policy pages (needed for Cashfree approval)
 - Cashfree asked for the merchant's legal name, email or phone ("any of") on the website. We show ONLY the legal name
   `LEGAL_NAME = "SIDDHARTH KAPOOR"` (constant above `page()` in `ak_app.py`), in every page footer and on `/contact`.
-- **Never show Dr. Siddharth Kapoor's personal phone or email on public pages** (owner's decision: patients would call him
+- **Never show Dr. Siddharth Kapoor's personal phone or email to patients, in the app or on public pages** (`PRIVATE_PHONES`
+  blocks Call/WhatsApp buttons for it; his care-team rows have no phone) (owner's decision: patients would call him
   directly). Public contact goes through the in-app Feedback page (`CONTACT_HOW`). If Cashfree insists on an email/phone,
   use a separate clinic support email/number, not his personal ones.
 - Public pages: `/about`, `/pricing`, `/contact`, `/privacy`, `/terms`, `/refunds` (refund & cancellation), `/delivery`
