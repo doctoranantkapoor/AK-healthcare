@@ -113,7 +113,8 @@ The owner's goal: answers ChatGPT can't give. Four parts:
 
 ## App features (routes in ak_app.py)
 Dashboard, vitals (incl. Bluetooth live readings), sugar log, medicines + dose tracking, visits/appointments, care team,
-telehealth + paid bookings (`/booking/*`, fees ₹900 dentist / ₹1000 appointment / ₹1200 video), account/profile,
+telehealth + paid bookings (`/booking/*`, fees ₹900 dentist / ₹1000 appointment / ₹1200 video / **₹2500 international
+video call**), account/profile,
 staff manage page (owners: OWNER_EMAILS), reports upload + doctor notes, AI helper `/api/ask` (Gemini), insights,
 health journey/plans, pulse check-in, body map (`/bodymap`, code in `ak_bodymap.py`: front and back body shown side by side + detailed
 face and back of head, 89 small tappable parts, only the touched part glows, then part-specific symptoms open `/check?symptom=...`), PWA (manifest, sw.js, icons), i18n (`/lang`, `/i18n`), export, password reset.
@@ -130,6 +131,17 @@ Timezone Asia/Kolkata.
   (shipping & service delivery), `/help`, plus redirect aliases like `/refund-policy`, `/contact-us`. Built with `info_page()`.
 - Refund rules on `/refunds` (defaults set 2026-12-01; owner may adjust): free reschedule; full refund if cancelled 24h+ before;
   no refund for later cancellation or no-show; full refund if the clinic cancels; refunds in 5 to 7 working days.
+
+## International video calls (owner's rule, 2026-12-01)
+- A video call costs **₹2,500** (`INTL_FEE`, service `video_intl`) instead of ₹1,200 when it is booked from outside India
+  (`abroad()`: Vercel's `x-vercel-ip-country` header is not IN) **or** the patient's mobile number is foreign
+  (`parse_phone()`: `+countrycode…`, kept as `+14155552671`). The server picks the fee in `book()`; the patient can't.
+  Clinic appointments are not affected. Location can be hidden with a VPN; that is accepted.
+- DB (`20261201150000_international_video_calls`): each amount is tied to its service (video 1200/2500, Dr. Anil
+  appointment 1000, Dr. Siddharth 900) — this also closed an old gap where a booking could be inserted at a lower price;
+  foreign phone numbers allowed in `contact_phone`.
+- Cashfree: foreign numbers are sent as `+…`; if Cashfree refuses, `cf_start` retries without the `+`. Paying with a
+  foreign card needs **International payments** switched on in the Cashfree dashboard.
 
 ## Payments & env vars (set on Vercel, never commit values)
 - **Cashfree is the active payment provider.** Env: `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `APP_PAY_SECRET`.
