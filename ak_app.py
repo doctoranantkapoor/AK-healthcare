@@ -3327,6 +3327,17 @@ function u8(s){var p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+')
 try{if(K&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&Notification.permission==='granted'){var dk='akps'+new Date().toDateString();
 if(!localStorage.getItem(dk)){navigator.serviceWorker.register('/sw.js').then(function(){return navigator.serviceWorker.ready;}).then(function(r){return r.pushManager.getSubscription().then(function(s){return s||r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(K)});});})
 .then(function(s){return fetch('/api/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(s.toJSON())});}).then(function(r){if(r.ok)localStorage.setItem(dk,'1');}).catch(function(){});}}}catch(e){}
+/* Saving a medicine or booking a visit asks once for notifications (the tap counts as permission to ask), so
+reminders reach the phone without hunting for a "Turn on reminders" button. The form is always sent afterwards. */
+var OK=!!(K&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window),RX=/^\\/(meds\\/(add|\\d+\\/edit)|notes\\/\\d+\\/to-meds|book|booking\\/\\d+\\/(cf-start|intake))$/;
+function sub(){return navigator.serviceWorker.register('/sw.js').then(function(){return navigator.serviceWorker.ready;}).then(function(r){return r.pushManager.getSubscription().then(function(s){return s||r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(K)});});})
+.then(function(s){return fetch('/api/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(s.toJSON())});});}
+document.addEventListener('submit',function(e){var f=e.target,a;try{if(!OK||Notification.permission!=='default'||f.getAttribute('data-asked'))return;a=new URL(f.getAttribute('action')||location.pathname,location.href).pathname;}catch(x){return;}
+if(!RX.test(a))return;e.preventDefault();f.setAttribute('data-asked','1');
+var n=document.createElement('div');n.id='allow-note';n.setAttribute('role','status');n.style.cssText='position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:20;max-width:520px;margin:0 auto;background:#B71C1C;color:#fff;border-radius:16px;padding:14px 16px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.25)';
+n.textContent='🔔 Tap Allow so your reminders reach this phone, even when the app is closed. · रिमाइंडर इस फ़ोन पर आएँ, इसके लिए Allow दबाएँ।';document.body.appendChild(n);
+var done=false;function go(){if(done)return;done=true;n.remove();HTMLFormElement.prototype.submit.call(f);}setTimeout(go,25000);
+Promise.resolve(Notification.requestPermission()).then(function(p){if(p==='granted')return Promise.race([sub(),new Promise(function(r){setTimeout(r,6000);})]);}).catch(function(){}).then(go,go);},true);
 function banner(list){var b=document.getElementById('dose-bn');if(!list.length){if(b){b.remove();}return;}
 if(!b){b=document.createElement('a');b.id='dose-bn';b.href='/meds';b.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:8;max-width:520px;margin:0 auto;background:#231213;color:#fff;border-radius:16px;padding:12px 16px;text-decoration:none;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.25)';document.body.appendChild(b);}
 b.textContent='💊 '+list[0].name+' · '+(list[0].label||list[0].slot)+(list.length>1?' (+'+(list.length-1)+')':'')+'  ·  दवा का समय / Medicine time';}

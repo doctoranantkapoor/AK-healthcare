@@ -58,7 +58,10 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
   `dose_reminders`, RLS on with no policies) returns doses due now (within 15 min, IST) and a second "Did you take it?"
   30–45 min later if no `medicine_logs` row today; each (medicine, slot, day, kind) is sent once; only users with push subs.
 - The notification has **✓ Taken** (SW posts `/api/dose/taken`, which checks the slot is one of that medicine's times).
-- `REMIND_JS` silently re-subscribes the phone once a day when permission is already granted. `reminder_card()` (on
+- `REMIND_JS` silently re-subscribes the phone once a day when permission is already granted. Saving a medicine,
+  booking, paying or sending the pre-visit form asks for notification permission first when the phone hasn't been asked
+  (`RX` in `REMIND_JS`, red "Tap Allow" note, the form is always sent after); tested live 2026-12-02 (a dose push
+  reached the owner's phones at the exact minute; an expired phone was removed by `push_gone`). `reminder_card()` (on
   /meds and Me) has *Turn on reminders on this phone* + *Send me a test notification* (`/push/test`) + the iPhone note
   (add to Home Screen first, open from there).
 - **Times always ask AM or PM**: `time_rows()`/`picked_times()` (hour + minutes + AM/PM selects, plus Morning/Afternoon/
