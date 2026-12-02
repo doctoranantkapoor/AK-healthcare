@@ -37,6 +37,11 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
   Vercel env vars `CF_TURN_KEY_ID` + `CF_TURN_API_TOKEN` are set (`cloudflare_ice()` asks Cloudflare for 3-hour passwords,
   cached 1 h, port 53 dropped; free up to 1,000 GB/month, then $0.05/GB). Plus optional fixed `TURN_URLS`/`TURN_USERNAME`/
   `TURN_CREDENTIAL`. With none set, calls use STUN only. Owners can check `/api/call/relay-status` (`"relay": true`).
+  **Set up 2026-12-02**: TURN key `ak-healthcare` in the owner's Cloudflare account (Realtime → TURN); both env vars are on
+  Vercel Production (the token as a sensitive var). Cloudflare is used for nothing else (not DNS, not hosting).
+- Vercel's default bot protection shows a "Security Checkpoint" (403) to some cloud/datacenter addresses, including Claude's
+  cloud container; phones and browsers pass it, and the Supabase cron calls still get through. Check live pages with
+  `web_fetch_vercel_url` or the runtime logs instead of curl.
 - Push: `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` env; sender is pure `cryptography` (pywebpush can't build on Vercel).
   Server-only RPCs (`push_targets`, `due_reminders`, `push_gone`) check `APP_PAY_SECRET` against `app_secret`.
 - Reminders: Supabase pg_cron job `ak-call-reminders` calls `/api/cron/reminders` every minute with header `x-cron-key`
