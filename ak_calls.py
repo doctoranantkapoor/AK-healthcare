@@ -162,12 +162,56 @@ def booking_done(bid):
     return bool(A.db_get("calls", booking_id=f"eq.{int(bid)}", final="eq.true", select="id", limit="1"))
 
 
+CF_TURN_URL = "https://rtc.live.cloudflare.com/v1/turn/keys/{}/credentials/generate-ice-servers"
+CF_TURN_TTL = 3 * 3600  # each set of relay passwords works for 3 hours …
+_CF_ICE = {}            # … and one set is reused for 1 hour, so a call never starts with a nearly expired one
+
+
+def cloudflare_ice():
+    """Relay (TURN) servers from Cloudflare, so calls connect on mobile networks that block direct connections.
+    Needs CF_TURN_KEY_ID and CF_TURN_API_TOKEN on Vercel; the API token never reaches the browser."""
+    kid, tok = os.environ.get("CF_TURN_KEY_ID", "").strip(), os.environ.get("CF_TURN_API_TOKEN", "").strip()
+    if not (kid and tok):
+        return []
+    hit = _CF_ICE.get("v")
+    if hit and hit[0] > time.time():
+        return hit[1]
+    try:
+        r = requests.post(CF_TURN_URL.format(kid), headers={"Authorization": f"Bearer {tok}"}, json={"ttl": CF_TURN_TTL}, timeout=(4, 6))
+        ice = r.json().get("iceServers") if r.ok else None
+    except (requests.RequestException, ValueError):
+        ice = None
+    out = []
+    for s in ([ice] if isinstance(ice, dict) else ice or []):
+        urls = s.get("urls") if isinstance(s, dict) else None
+        urls = [urls] if isinstance(urls, str) else [u for u in (urls or []) if isinstance(u, str)]
+        urls = [u for u in urls if not re.search(r":53(\?|$)", u)]  # browsers block port 53, which only slows the call setup
+        if urls:
+            out.append({k: v for k, v in s.items() if k in ("username", "credential")} | {"urls": urls})
+    if out:
+        _CF_ICE["v"] = (time.time() + 3600, out)
+    return out
+
+
 def ice_servers():
     servers = [{"urls": ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"]}]
+    servers += cloudflare_ice()
     turn = [u.strip() for u in os.environ.get("TURN_URLS", "").split(",") if u.strip()]
     if turn:
         servers.append({"urls": turn, "username": os.environ.get("TURN_USERNAME", ""), "credential": os.environ.get("TURN_CREDENTIAL", "")})
     return json.dumps(servers)
+
+
+@app.get("/api/call/relay-status")
+@A.authed
+def relay_status():
+    """Owners only: is the relay for mobile networks working? (no passwords are shown)"""
+    if (g.user.get("email") or "").lower() not in A.OWNER_EMAILS:
+        return jresp({"error": "not allowed"}, 403)
+    ice = json.loads(ice_servers())
+    relays = [u for s in ice for u in s["urls"] if u.startswith(("turn:", "turns:"))]
+    return jresp({"relay": bool(relays), "cloudflare_keys_set": bool(os.environ.get("CF_TURN_KEY_ID") and os.environ.get("CF_TURN_API_TOKEN")),
+                  "relay_addresses": relays})
 
 
 def hhmm(d):

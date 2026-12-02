@@ -13,7 +13,6 @@ from flask import g
 
 import ak_app as A
 import ak_chat
-import ak_checks
 
 app = A.app
 esc = A.esc
@@ -115,7 +114,8 @@ def clinic_tools(staff_rows):
         items += [("/chat", I_CHAT, "Patient chats", "Messages from your patients", chip(new, "new")),
                   ("/checks", I_SHIELD, "AI answers to check", "Patients ask you to check an AI answer or their teeth photos.", chip(waiting, "waiting"))]
     if owner:
-        items += [("/recordings", I_VIDEO, "Call recordings", "Watch or delete recorded calls"),
+        items += [("/doctors", I_DOCTOR, "Doctor profiles", "Qualifications and experience that patients see"),
+                  ("/recordings", I_VIDEO, "Call recordings", "Watch or delete recorded calls"),
                   ("/dose", I_PILL, "Child dose calculator", "Doses by weight and age, and medicines for common illnesses")]
     return sec("Clinic") + rows(items)
 
@@ -268,5 +268,101 @@ HI_PAIRS = (
     ("Pay to confirm", "भुगतान करके पक्का करें"),
     ("Appointment with Dr. Anil Kapoor", "डॉ. अनिल कपूर से अपॉइंटमेंट"),
     ("Appointment with Dr. Siddharth Kapoor", "डॉ. सिद्धार्थ कपूर से अपॉइंटमेंट"),
+    # Tidied pages (Ask AI, readings, medicines, sugar, video call), 2026-12-02
+    ("More options", "और विकल्प"),
+    ("When do you take it?", "आप इसे कब लेते हैं?"),
+    ("Morning", "सुबह"),
+    ("Afternoon", "दोपहर"),
+    ("Evening", "शाम"),
+    ("Night", "रात"),
+    ("Other times (optional)", "दूसरे समय (वैकल्पिक)"),
+    ("Add a name and pick when you take it, or type times like 08:00, 20:00.",
+     "नाम लिखें और चुनें कि आप इसे कब लेते हैं, या समय ऐसे लिखें: 08:00, 20:00।"),
+    ("10-minute video consultation", "10 मिनट की वीडियो सलाह"),
+    ("International", "अंतरराष्ट्रीय"),
+    ("The call happens inside this app, not on your phone line.", "कॉल इसी ऐप के अंदर होती है, आपकी फ़ोन लाइन पर नहीं।"),
+    ("This is low.", "यह कम है।"),
+    ("If you feel shaky, sweaty, confused or faint, act as Dr. Anil Kapoor has advised and call him, "
+     "or call 112 if you cannot stay awake or think clearly.",
+     "अगर आपको कंपकंपी, पसीना, उलझन या बेहोशी जैसा लगे, तो डॉ. अनिल कपूर की दी हुई सलाह मानें और उन्हें कॉल करें, "
+     "या अगर आप जागे नहीं रह पा रहे या साफ़ सोच नहीं पा रहे, तो 112 पर कॉल करें।"),
+    ("The top layer soaks up the drop. A filter layer holds back red blood cells so the liquid part with the sugar reaches "
+     "the reaction chamber. There an enzyme (glucose oxidase or glucose dehydrogenase) reacts with the glucose, and a mediator "
+     "such as ferricyanide passes the freed electrons on. That makes a tiny electric current, which gold or palladium tracks on "
+     "the strip carry into the meter. The more glucose there is, the stronger the current. The meter turns its strength into "
+     "the number on the screen, in mg/dL or mmol/L.",
+     "ऊपर की परत खून की बूँद सोख लेती है। एक फ़िल्टर परत लाल रक्त कोशिकाओं को रोक लेती है, ताकि शुगर वाला तरल हिस्सा "
+     "जाँच वाले खाने तक पहुँचे। वहाँ एक एंज़ाइम (ग्लूकोज़ ऑक्सीडेज़ या ग्लूकोज़ डिहाइड्रोजिनेज़) ग्लूकोज़ से प्रतिक्रिया करता है, "
+     "और फ़ेरीसायनाइड जैसा एक माध्यम निकले हुए इलेक्ट्रॉन आगे भेजता है। इससे बहुत छोटा बिजली का करंट बनता है, जिसे पट्टी की "
+     "सोने या पैलेडियम की लाइनें मीटर तक ले जाती हैं। जितना ज़्यादा ग्लूकोज़, उतना तेज़ करंट। मीटर इस करंट को स्क्रीन पर "
+     "mg/dL या mmol/L में नंबर के रूप में दिखाता है।"),
+    # Doctor profiles (/doctors), 2026-12-02
+    ("Our doctors", "हमारे डॉक्टर"),
+    ("Meet the doctors who look after you.", "उन डॉक्टरों से मिलिए जो आपकी देखभाल करते हैं।"),
+    ("About our doctors", "हमारे डॉक्टरों के बारे में"),
+    ("Meet our doctors", "हमारे डॉक्टरों से मिलिए"),
+    ("All our doctors", "हमारे सभी डॉक्टर"),
+    ("Qualifications", "योग्यता"),
+    ("Experience", "अनुभव"),
+    ("Languages", "भाषाएँ"),
+    ("Medical registration", "मेडिकल रजिस्ट्रेशन"),
+    ("Main areas of care", "मुख्य इलाज के क्षेत्र"),
+    ("About", "परिचय"),
+    ("Book", "बुक करें"),
+    ("Edit profile", "प्रोफ़ाइल बदलें"),
+    ("years of experience", "साल का अनुभव"),
+    ("year of experience", "साल का अनुभव"),
+    ("years", "साल"),
+    ("year", "साल"),
+    ("Doctor profiles", "डॉक्टर प्रोफ़ाइल"),
+    ("Qualifications and experience that patients see", "योग्यता और अनुभव जो मरीज़ देखते हैं"),
+    ("Add your qualifications and experience so patients know who they are booking.",
+     "अपनी योग्यता और अनुभव जोड़ें, ताकि मरीज़ जानें कि वे किसे बुक कर रहे हैं।"),
+    ("Languages spoken", "बोली जाने वाली भाषाएँ"),
+    ("About you", "आपके बारे में"),
+    ("Years of experience", "अनुभव के साल"),
+    ("Save profile", "प्रोफ़ाइल सेव करें"),
+    ("Edit Dr. Anil Kapoor's profile", "डॉ. अनिल कपूर की प्रोफ़ाइल बदलें"),
+    ("Edit Dr. Siddharth Kapoor's profile", "डॉ. सिद्धार्थ कपूर की प्रोफ़ाइल बदलें"),
+    ("Patients see this on the doctor's profile and when they book. Leave a box empty to hide it. Do not add phone numbers or emails.",
+     "मरीज़ इसे डॉक्टर की प्रोफ़ाइल पर और बुकिंग के समय देखते हैं। जो बॉक्स खाली छोड़ेंगे, वह नहीं दिखेगा। फ़ोन नंबर या ईमेल न लिखें।"),
+    ("See the profile as patients see it", "प्रोफ़ाइल वैसे देखें जैसे मरीज़ देखते हैं"),
+    ("Profile saved.", "प्रोफ़ाइल सेव हो गई।"),
+    ("Only the clinic's owner accounts can change doctor profiles.", "डॉक्टर प्रोफ़ाइल सिर्फ़ क्लिनिक के मालिक वाले अकाउंट बदल सकते हैं।"),
+    ("Years of experience must be a number from 0 to 70.", "अनुभव के साल 0 से 70 के बीच की संख्या होनी चाहिए।"),
+    ("This profile could not be saved. Sign in with an owner account and try again.",
+     "यह प्रोफ़ाइल सेव नहीं हो सकी। मालिक वाले अकाउंट से साइन इन करके फिर कोशिश करें।"),
+    ("more", "और"),
+    # Text size (Me page)
+    ("Text size", "अक्षरों का आकार"),
+    ("Normal", "सामान्य"),
+    ("Large", "बड़ा"),
+    ("Extra large", "बहुत बड़ा"),
+    # About page
+    ("Who we are and what we do.", "हम कौन हैं और क्या करते हैं।"),
+    ("Who we are", "हम कौन हैं"),
+    ("AK Healthcare is a personal health app and online doctor booking service, operated by",
+     "AK Healthcare एक निजी हेल्थ ऐप और ऑनलाइन डॉक्टर बुकिंग सेवा है, जिसका संचालन करते हैं"),
+    ("Dr. Anil Kapoor sees patients in person and by video call. Dr. Siddharth Kapoor is our dentist and sees patients in person.",
+     "डॉ. अनिल कपूर मरीज़ों को क्लिनिक में और वीडियो कॉल पर देखते हैं। डॉ. सिद्धार्थ कपूर हमारे दाँतों के डॉक्टर हैं और मरीज़ों को क्लिनिक में देखते हैं।"),
+    ("Keep your blood pressure, sugar and other readings, get medicine reminders, store your reports, ask our AI helper general "
+     "health questions, and book and pay for doctor appointments and video calls online.",
+     "अपना ब्लड प्रेशर, शुगर और दूसरी रीडिंग रखें, दवा की याद पाएँ, अपनी रिपोर्ट सँभालें, हमारे AI सहायक से सेहत के आम सवाल पूछें, "
+     "और डॉक्टर अपॉइंटमेंट व वीडियो कॉल ऑनलाइन बुक करें और भुगतान करें।"),
+    ("What it costs", "इसकी क़ीमत"),
+    ("Using the app is free. You pay only for the doctor consultations you book. See",
+     "ऐप इस्तेमाल करना मुफ़्त है। आप सिर्फ़ उन्हीं डॉक्टर सलाहों का भुगतान करते हैं जो आप बुक करते हैं। देखें:"),
+    ("Contact", "संपर्क"),
+    ("See our", "देखें:"),
+    ("page.", "पेज।"),
+    # Page footer
+    ("About us", "हमारे बारे में"),
+    ("Contact us", "संपर्क करें"),
+    ("Pricing", "फ़ीस"),
+    ("Privacy policy", "गोपनीयता नीति"),
+    ("Refund & cancellation", "रिफ़ंड और रद्द करना"),
+    ("Shipping & delivery", "शिपिंग और डिलीवरी"),
+    ("Terms & conditions", "नियम और शर्तें"),
+    ("AK Healthcare is operated by", "AK Healthcare का संचालन करते हैं"),
 )
 HI = json.dumps({_hash(en): hi for en, hi in HI_PAIRS}, ensure_ascii=False, separators=(",", ":"))

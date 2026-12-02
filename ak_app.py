@@ -46,7 +46,7 @@ TABS = [
  ("/account", "Me", "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"),
  ]
 TAB_GROUPS = {
- "/doctor": ("doctor", "visits", "telehealth", "booking", "chat", "checks", "care", "call"),
+ "/doctor": ("doctor", "doctors", "visits", "telehealth", "booking", "chat", "checks", "care", "call"),
  "/health": ("health", "vitals", "sugar", "meds", "reports", "pulse", "journey", "plans", "plan", "insights", "check", "bodymap", "teeth", "shops", "export"),
  "/helper": ("helper",),
  "/account": ("account", "feedback", "help", "privacy"),
@@ -220,7 +220,9 @@ def starts_in(b):
  return f"{days} day" + ("s" if days > 1 else "")
 def doc_head(b):
  ini, name, role = doc_info(b)
- return (f'<div class="bk-top"><span class="dav" aria-hidden="true">{ini}</span><div class="bk-who"><b>{esc(name)}</b>'
+ key = ak_doctors.key_of(name)
+ av = ak_doctors.avatar(key) if key else f'<span class="dav" aria-hidden="true">{ini}</span>'
+ return (f'<div class="bk-top">{av}<div class="bk-who"><b>{esc(name)}</b>'
          f'<span class="muted sm"><span>{role}</span> · <span>{kind_line(b)}</span></span></div>{booking_chip(b)}</div>')
 def booking_steps(b, finished):
  st = b["status"]
@@ -455,27 +457,27 @@ def on_fail(e):
   resp = go("/login", "Please sign in again.", True)
   clear_session(resp)
   return resp
- return make_response(page(f'<div class="card"><h2>That did not work</h2><p>{esc(e.msg)}</p><div class="row"><a class="btn" href="/">Back home</a><a class="btn ghost" href="/feedback?kind=problem">Tell us what went wrong</a></div></div>'), 400)
+ return make_response(page(f'<div class="card"><h1>That did not work</h1><p>{esc(e.msg)}</p><div class="row"><a class="btn" href="/">Back home</a><a class="btn ghost" href="/feedback?kind=problem">Tell us what went wrong</a></div></div>'), 400)
 def _signed_in():
  return bool(request.cookies.get("at") or request.cookies.get("rt"))
 @app.errorhandler(404)
 def on_404(e):
- return make_response(page('<div class="card"><h2>Page not found</h2><p class="muted">This page does not exist or has moved.</p>'
+ return make_response(page('<div class="card"><h1>Page not found</h1><p class="muted">This page does not exist or has moved.</p>'
   '<div class="row"><a class="btn" href="/">Back home</a><a class="btn ghost" href="/help">Help</a></div></div>', "", _signed_in()), 404)
 @app.errorhandler(405)
 def on_405(e):
- return make_response(page('<div class="card"><h2>That did not work</h2><p class="muted">Please go back and try again.</p>'
+ return make_response(page('<div class="card"><h1>That did not work</h1><p class="muted">Please go back and try again.</p>'
   '<div class="row"><a class="btn" href="/">Back home</a></div></div>', "", _signed_in()), 405)
 @app.errorhandler(500)
 def on_500(e):
  try:
-  return make_response(page('<div class="card"><h2>Something went wrong</h2><p class="muted">Sorry, this page had a problem. Please try again in a minute.</p>'
+  return make_response(page('<div class="card"><h1>Something went wrong</h1><p class="muted">Sorry, this page had a problem. Please try again in a minute.</p>'
    '<div class="row"><a class="btn" href="/">Back home</a><a class="btn ghost" href="/feedback?kind=problem">Tell us what went wrong</a></div></div>', "", _signed_in()), 500)
  except Exception:
   return make_response("Something went wrong. Please try again in a minute.", 500)
 @app.errorhandler(requests.RequestException)
 def on_net(e):
- return make_response(page('<div class="card"><h2>Cannot reach the database</h2><p class="muted">Check your connection and try again.</p><a class="btn" href="/">Back home</a></div>'), 503)
+ return make_response(page('<div class="card"><h1>Cannot reach the database</h1><p class="muted">Check your connection and try again.</p><a class="btn" href="/">Back home</a></div>'), 503)
 @app.after_request
 def drop_flash(resp):
  if request.cookies.get("flash") and resp.status_code < 300:
@@ -509,7 +511,7 @@ a.card{transition:transform .15s ease,box-shadow .15s ease}a.card:active{transfo
 .btn.ghost{background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:none}.btn.sm{min-height:36px;padding:6px 12px;font-size:14px;border-radius:11px}
 .btn.emergency{background:var(--bad);color:#fff}
 .btn:disabled{opacity:.6;cursor:wait}
-:focus-visible{outline:3px solid #F4A3A3;outline-offset:2px}
+:focus-visible{outline:3px solid #B71C1C;outline-offset:2px}
 label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:700;color:var(--muted)}
 input,select,textarea{font:16px var(--body);color:var(--ink);background:#FFFBFB;border:1px solid var(--line);border-radius:12px;padding:11px 13px;width:100%;min-width:0}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(211,47,47,.15)}
@@ -538,7 +540,7 @@ nav.tabs a[aria-current=page]{color:var(--accent);background:var(--tint)}nav.tab
 .seg input{position:absolute;opacity:0;width:1px;height:1px}
 .seg span{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:8px 14px;cursor:pointer;font-weight:700}
 .seg input:checked+span{background:var(--accent);border-color:var(--accent);color:#fff}
-.seg input:focus-visible+span{outline:3px solid #F4A3A3;outline-offset:2px}
+.seg input:focus-visible+span{outline:3px solid #B71C1C;outline-offset:2px}
 .pts{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
 details summary{cursor:pointer;padding:6px 0;list-style:none}details summary::-webkit-details-marker{display:none}
 .rowlink{text-decoration:none;color:inherit}
@@ -630,7 +632,7 @@ def page(body, tab=None, signed_in=False, script=""):
  flash = request.cookies.get("flash", "")
  toast = ""
  if flash[:2] in ("o:", "e:"):
-  toast = f'<div class="toast{" err" if flash[0] == "e" else ""}">{esc(flash[2:])}</div>'
+  toast = f'<div class="toast{" err" if flash[0] == "e" else ""}" role="{"alert" if flash[0] == "e" else "status"}">{esc(flash[2:])}</div>'
  nav = ""
  out = ""
  if signed_in:
@@ -645,13 +647,13 @@ def page(body, tab=None, signed_in=False, script=""):
  if signed_in and (request.cookies.get("akstaff") or ((getattr(g, "user", None) or {}).get("email") or "").lower() in OWNER_EMAILS):
   rem += ak_calls.RING_JS  # owners and clinic doctors: incoming calls ring on any page
  return (
- '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+ '<!doctype html><html lang="en"' + (f' class="{TEXT_SIZES[text_size()][1]}"' if text_size() != "normal" else "") + '><head><meta charset="utf-8">'
  '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
  '<meta name="theme-color" content="#D32F2F">' f'<title>{esc(g.get("page_title") or "AK Healthcare")}</title>' '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" type="image/png" href="/icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="AK Health">'
  '<meta name="referrer" content="no-referrer"><meta name="description" content="AK Healthcare: your private health companion.">'
  f"<style>{CSS}{CSS2}</style></head><body>"
  f'<header class="bar"><div class="wrap"><a class="brand" href="/">{LOGO}<span>AK Healthcare<small>Private. Simple. Yours.</small></span></a>{out}</div></header>'
- f'<div class="wrap"><main>{body}</main>{foot}</div>{nav}{toast}{rem}'
+ f'<div class="wrap"><main>{body}{toast}</main>{foot}</div>{nav}{rem}'
  "<script>document.querySelectorAll('.toast').forEach(function(t){setTimeout(function(){t.remove()},3500)});</script>"
  '<script>if(location.hash.indexOf("type=recovery")>0&&location.pathname!=="/reset"){location.replace("/reset"+location.hash)}</script>'
  f"{script}</body></html>"
@@ -802,18 +804,18 @@ def upcoming_card(mine):
   opens, closes = ak_calls.call_window(b)
   if opens <= now() <= closes and not ak_calls.booking_done(b["id"]):
    act = f'<a class="btn" href="/call/{b["id"]}">📹 Start video call</a>'
- more = f'<a class="link" href="/visits">+{len(mine) - 1} more</a>' if len(mine) > 1 else '<a class="link" href="/visits">See all</a>'
+ more = f'<a class="link" href="/visits">+{len(mine) - 1} <span>more</span></a>' if len(mine) > 1 else '<a class="link" href="/visits">See all</a>'
  return (f'<div class="card upc"><div class="between"><h3>Upcoming appointment</h3>{more}</div>{doc_head(b)}'
          f'<div class="upc-when"><span>{ico(I_CAL)}{date}</span><span>{ico(I_CLOCK)}{time}</span></div><div class="row">{act}</div></div>')
 def doctors_card():
- """Dashboard: the clinic's doctors, fees and booking buttons (no phone numbers)."""
- rows = (("AK", "Dr. Anil Kapoor", "Doctor", (("Video call", video_fee(), "/telehealth"), ("Clinic visit", SERVICES["anil"][3], "/visits?service=anil#book"))),
-         ("SK", "Dr. Siddharth Kapoor", "Dentist", (("Clinic visit", SERVICES["sid"][3], "/visits?service=sid#book"),)))
+ """/doctor hub: the clinic's doctors (photo or initials, qualifications from their profile), fees and booking buttons. No phone numbers."""
+ D = ak_doctors
  items = ""
- for ini, name, role, opts in rows:
-  btns = "".join(f'<a class="btn sm{" ghost" if i else ""}" href="{h}"><span>{lab}</span>&nbsp;· {rupees(fee)}</a>' for i, (lab, fee, h) in enumerate(opts))
-  items += f'<div class="docrow"><span class="dav" aria-hidden="true">{ini}</span><div class="bk-who"><b>{name}</b><span class="muted sm">{role}</span></div><div class="docbtns">{btns}</div></div>'
- return f'<div class="card docs"><div class="between"><h3>Book a doctor</h3><a class="link" href="/pricing">Fees</a></div>{items}</div>'
+ for key, (name, role, _, _) in D.DOCS.items():
+  items += (f'<div class="docrow"><a class="docwho" href="/doctors/{key}">{D.avatar(key)}<div class="bk-who"><b>{name}</b>'
+            f'<span class="muted sm"><span>{role}</span></span>' + (f'<span class="muted sm">{D.facts_line(key)}</span>' if D.facts_line(key) else "") + '</div></a>'
+            f'<div class="docbtns">{D.book_btns(key)}</div></div>')
+ return f'<div class="card docs"><div class="between"><h3>Book a doctor</h3><a class="link" href="/doctors">About our doctors</a></div>{items}</div>'
 BT_JS = r"""<script>
 (function(){
 var UNIT={heart_rate:'bpm',blood_pressure:'mmHg'};
@@ -851,50 +853,49 @@ document.querySelectorAll('[data-bt]').forEach(function(b){b.addEventListener('c
 @authed
 def vitals_page():
  vitals = load_vitals()
- cards = ""
+ full, empty = "", ""
  for k, (label, unit) in KINDS.items():
   l = latest(vitals, k)
-  st = status(k, l["value"], l.get("value2")) if l else None
+  # each tile opens the form below with this reading picked (sugar has its own page)
+  href = "/sugar" if k == "glucose" else f"/vitals?kind={k}#add"
+  if not l:
+   empty += (f'<a class="card rd empty" href="{href}"><div class="lbl">{label}</div>'
+             '<div class="muted sm">No readings yet</div><span class="link">Tap to add</span></a>')
+   continue
+  st = status(k, l["value"], l.get("value2"))
   chip = '<span class="chip ' + st[1] + '">' + st[0] + "</span>" if st else ""
-  when = ""
-  if l:
-   when = fmt_dt(l["measured_at"]) + (" · " + esc(l["source"]) if l["source"] != "manual" else "")
-  val = fmt_v(l) if l else "—"
-  shown_unit = unit if l else ""
-  cards += (
- f'<div class="card"><div class="between"><div><div class="lbl">{label}</div>'
- f'<div class="big">{val}<span class="unit">{shown_unit}</span></div></div>{spark(series(vitals, k))}</div>'
- f'{chip}<div class="muted sm">{when or "No readings yet"}</div>'
- f'<a class="link" href="/vitals?kind={k}#add">Add {label[0].lower() + label[1:]} by hand</a></div>'
+  full += (
+ f'<a class="card rd" href="{href}"><div class="lbl">{label}</div>'
+ f'<div class="big">{fmt_v(l)}<span class="unit">{unit}</span></div>{chip}'
+ f'<div class="muted sm">{fmt_dt(l["measured_at"])}</div>{spark(series(vitals, k))}</a>'
  )
+ # readings you take come first; the kinds you have never added sit below in small tiles
+ cards = full + empty
  hist = "".join(
  f'<div class="item"><div><b>{kind_info(v["kind"])[0]}</b> <span class="mono">{fmt_v(v)} {kind_info(v["kind"])[1]}</span>'
  f'<div class="muted sm">{fmt_dt(v["measured_at"])}{" · " + esc(v["source"]) if v["source"] != "manual" else ""}</div></div>{del_form("vitals", v["id"])}</div>'
  for v in vitals[:15]
  ) or '<p class="muted">Your readings will show here.</p>'
  sel = request.args.get("kind", "")
- sel = sel if sel in KINDS else "heart_rate"
+ sel = sel if sel in KINDS else "blood_pressure"  # the reading people add most
  bp = sel == "blood_pressure"
  options = "".join(f'<option value="{k}"{" selected" if k == sel else ""}>{l[:-1] + ", " + u + ")" if l.endswith(")") else l + " (" + u + ")"}</option>' for k, (l, u) in KINDS.items())
- quick = "".join(
- f'<a class="chip{" good" if k == sel else ""}" href="/vitals?kind={k}#add" style="text-decoration:none;font-size:13px;padding:6px 12px">{l}</a>'
- for k, (l, u) in KINDS.items()
- )
+ # Order: your latest readings, add one, recent list; the Bluetooth device part is folded away.
  body = (
- "<h2>Vitals</h2>"
+ "<h2>My readings</h2>"
+ f'<div class="grid rds">{cards}</div>'
  '<form id="add" method="post" action="/vitals/add" class="card form" style="scroll-margin-top:76px"><h3>Add a reading by hand</h3>'
  '<div class="muted sm">No device needed. Pick what you measured and type the number.</div>'
- f'<div class="row">{quick}</div>'
  f'<label>Type<select id="vk" name="kind">{options}</select></label>'
  f'<div class="two"><label><span id="v1l">{"Systolic (top)" if bp else "Value"}</span><input name="value" type="number" step="any" inputmode="decimal" required></label>'
  f'<label id="v2w"{"" if bp else " hidden"}>Diastolic (bottom)<input id="v2" name="value2" type="number" step="any" inputmode="decimal"{" required" if bp else ""}></label></div>'
  f'<label>When<input name="at" type="datetime-local" value="{to_local_input(now())}" required></label>'
  '<button class="btn">Save reading</button></form>'
- '<div class="card"><h3>Connect a device (optional)</h3>'
+ f'<div class="card"><h3>Recent readings</h3>{hist}</div>'
+ '<details class="card"><summary><h3>Connect a device (optional)</h3></summary>'
  '<div class="row" id="btrow"><button class="btn ghost" data-bt="hr">Heart rate monitor</button><button class="btn ghost" data-bt="bp">Blood pressure monitor</button></div>'
  '<div class="muted sm">Works with devices that use the standard Bluetooth health profiles. Needs Chrome on Android or desktop. Turn the device on and put it in pairing mode first. If it does not appear, add the reading by hand above.</div>'
- '<div id="live"></div><a class="link" href="/sugar">Check your sugar with a glucose meter</a></div>'
- f'<div class="vgrid">{cards}</div><div class="card"><h3>Recent readings</h3>{hist}</div>'
+ '<div id="live"></div><a class="link" href="/sugar">Check your sugar with a glucose meter</a></details>'
  )
  return page(body, "/vitals", True, BT_JS)
 def valid_reading(kind, value, value2):
@@ -989,34 +990,34 @@ def sugar_page():
  for v in gl[:10]
  )
  hist_card = '<div class="card"><h3>Recent sugar readings</h3>' + hist + "</div>" if hist else ""
+ # Order: latest sugar, add a reading, recent list; the meter, how-to and background are folded away.
  body = (
  "<h2>Check your sugar</h2>"
- '<div class="card" style="border-color:var(--accent)"><b>How sugar is checked</b>'
- '<p class="muted sm">A phone camera or screen cannot read sugar through your skin, so this app does not pretend to scan your finger. '
- "Sugar is measured from a small drop of blood on a test strip inside a glucose meter. "
- "This page connects to that meter, or you can type in the number it shows.</p></div>"
- '<div class="card"><h3>Connect a glucose meter</h3>'
- '<div class="row"><button class="btn" id="gbt">Connect meter</button></div>'
- '<div class="muted sm">Works with Bluetooth meters that use the standard glucose profile. Needs Chrome on Android or desktop. Switch the meter on and turn on its Bluetooth first. If it does not appear, type the reading below.</div>'
- '<div id="live"></div></div>'
- '<form method="post" action="/vitals/add" class="card form"><h3>Add a reading by hand</h3>'
+ + latest_card
+ + '<form method="post" action="/vitals/add" class="card form"><h3>Add a reading by hand</h3>'
  '<input type="hidden" name="kind" value="glucose">'
  '<label>Sugar (mg/dL)<input name="value" type="number" step="any" inputmode="decimal" required></label>'
  f'<label>When<input name="at" type="datetime-local" value="{to_local_input(now())}" required></label>'
  '<button class="btn">Save reading</button></form>'
- + latest_card
  + hist_card
- + '<div class="card"><h3>Taking a reading</h3><ol class="muted" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">'
+ + '<details class="card"><summary><h3>Connect a glucose meter</h3></summary>'
+ '<div class="row"><button class="btn" id="gbt">Connect meter</button></div>'
+ '<div class="muted sm">Works with Bluetooth meters that use the standard glucose profile. Needs Chrome on Android or desktop. Switch the meter on and turn on its Bluetooth first. If it does not appear, type the reading below.</div>'
+ '<div id="live"></div></details>'
+ '<details class="card"><summary><h3>Taking a reading</h3></summary><ol class="muted" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">'
  "<li>Wash your hands with warm water and dry them well.</li>"
  "<li>Put a new strip into the meter. Use strips that are in date and were kept closed and dry.</li>"
  "<li>Prick the side of a fingertip with the lancet.</li>"
  "<li>Touch the tip of the strip to the drop of blood. It draws the blood in by itself.</li>"
- "<li>Read the number after a few seconds, then save it here.</li></ol></div>"
- '<div class="card"><h3>What happens inside the strip</h3>'
+ "<li>Read the number after a few seconds, then save it here.</li></ol></details>"
+ '<details class="card"><summary><h3>How sugar is checked</h3></summary>'
+ '<p class="muted sm">A phone camera or screen cannot read sugar through your skin, so this app does not pretend to scan your finger. '
+ "Sugar is measured from a small drop of blood on a test strip inside a glucose meter. "
+ "This page connects to that meter, or you can type in the number it shows.</p>"
  '<p class="muted sm">The top layer soaks up the drop. A filter layer holds back red blood cells so the liquid part with the sugar reaches the reaction chamber. '
  "There an enzyme (glucose oxidase or glucose dehydrogenase) reacts with the glucose, and a mediator such as ferricyanide passes the freed electrons on. "
  "That makes a tiny electric current, which gold or palladium tracks on the strip carry into the meter. "
- "The more glucose there is, the stronger the current. The meter turns its strength into the number on the screen, in mg/dL or mmol/L.</p></div>"
+ "The more glucose there is, the stronger the current. The meter turns its strength into the number on the screen, in mg/dL or mmol/L.</p></details>"
  '<p class="muted sm">General information only. It is not a diagnosis. Check the meter\'s and strips\' instructions, and ask Dr. Anil Kapoor about your own targets.</p>'
  )
  return page(body, "/vitals", True, SUGAR_JS)
@@ -1047,22 +1048,28 @@ def meds_page():
  f'<div class="row"><form class="inline" method="post" action="/meds/toggle"><input type="hidden" name="id" value="{m["id"]}"><button class="btn ghost sm">{toggle_label}</button></form>{del_form("medicines", m["id"])}</div></div>'
  )
  all_card = '<div class="card"><h3>All medicines</h3>' + allm + "</div>" if allm else ""
+ picks = "".join(f'<label><input type="checkbox" name="t" value="{t}" style="width:auto">{w} <small>{t}</small></label>' for w, t in MED_TIMES)
+ # Order: today's doses, reminders, add a medicine (open only when there are none yet), the full list.
  body = (
- "<h2>Medicines</h2>"
+ "<h2>My medicines</h2>"
+ f'<div class="card"><h3>Today</h3>{rows}</div>'
  '<div class="card" id="rem-card"><h3>Medicine reminders</h3>'
  '<div class="muted sm" data-s="def">Get an alert when a dose is due. It works while the app is open on your phone.</div>'
  '<div class="muted sm" data-s="on" hidden>Reminders are on. You will get an alert when a dose is due, while the app is open.</div>'
  '<div class="muted sm" data-s="off" hidden>Reminders are blocked. Allow notifications for this site in your browser settings.</div>'
  '<div class="muted sm" data-s="na" hidden>This browser cannot show reminders.</div>'
  '<div class="row"><button class="btn sm" type="button" id="rem-btn">Turn on reminders</button></div></div>'
- f'<div class="card"><h3>Today</h3>{rows}</div>'
- '<form method="post" action="/meds/add" class="card form"><h3>Add a medicine</h3>'
+ f'<details class="card" id="addmed"{"" if meds else " open"}><summary><h3>Add a medicine</h3></summary>'
+ '<form method="post" action="/meds/add" class="form">'
  '<label>Name<input name="name" required></label>'
- '<div class="two"><label>Dose<input name="dose" placeholder="500 mg"></label><label>Times<input name="times" placeholder="08:00, 20:00" required></label></div>'
- '<label>Notes<input name="notes" placeholder="After food"></label><button class="btn">Add medicine</button></form>'
+ '<label>Dose<input name="dose" placeholder="500 mg"></label>'
+ f'<div class="lbl">When do you take it?</div><div class="timepick">{picks}</div>'
+ '<label>Other times (optional)<input name="times" placeholder="06:30, 13:00"></label>'
+ '<label>Notes<input name="notes" placeholder="After food"></label><button class="btn">Add medicine</button></form></details>'
  + all_card
  )
  return page(body, "/meds", True)
+MED_TIMES = (("Morning", "08:00"), ("Afternoon", "14:00"), ("Evening", "20:00"), ("Night", "22:00"))
 def parse_times(s):
  out = set()
  for part in s.replace(",", " ").split():
@@ -1079,10 +1086,10 @@ def parse_times(s):
 @authed
 def meds_add():
  f = request.form
- times = parse_times(f.get("times", ""))
+ times = parse_times(" ".join(t for t in f.getlist("t") if t in dict(MED_TIMES).values()) + " " + f.get("times", ""))
  name = f.get("name", "").strip()
  if not name or not times:
-  return go("/meds", "Add a name and times like 08:00, 20:00.", True)
+  return go("/meds", "Add a name and pick when you take it, or type times like 08:00, 20:00.", True)
  db_insert("medicines", {"name": name, "dose": f.get("dose", "").strip() or None, "times": times, "notes": f.get("notes", "").strip() or None})
  return go("/meds", "Medicine added")
 @app.post("/meds/dose")
@@ -1179,18 +1186,24 @@ def telehealth_page():
   mine_card = '<div class="card"><h3>My video calls</h3>' + "".join(
  f'<a class="item rowlink" href="/booking/{b["id"]}"><div><b>{fmt_dt(b["starts_at"])}</b><div class="muted sm">{rupees(b["amount"])}</div></div>{booking_chip(b)}</a>' for b in mine
  ) + "</div>"
+ intl = abroad()
+ # Order: my calls (if any), then one booking card (doctor, fee, time, pay), then how it works.
  body = (
  f"<h2>Video call with {esc(name)}</h2>"
- + (f'<div class="card"><div class="lbl">International video call</div><div class="big">{rupees(INTL_FEE)}</div>'
-    '<p class="muted sm">You are booking from outside India, so the international fee applies.</p>' if abroad() else
-    f'<div class="card"><div class="lbl">Telehealth video call</div><div class="big">{rupees(1200)}</div>')
- + '<p class="muted sm">The call happens inside this app, not on your phone line. Choose a time and pay. At that time, tap Start video call and the doctor is called in the app.</p>'
- + ("" if abroad() else f'<p class="muted sm">Calling from outside India? The international video call fee is {rupees(INTL_FEE)}.</p>') + '</div>'
- '<form method="post" action="/book" class="card form"><h3>Choose a time</h3><input type="hidden" name="service" value="video">'
- f'{phone_label()}<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" required></label>'
- '<button class="btn">Continue to payment</button></form>'
  + mine_card
+ + '<form method="post" action="/book" class="card form"><input type="hidden" name="service" value="video">'
+ f'<div class="dochead"><a class="docwho" href="/doctors/anil">{ak_doctors.avatar("anil")}<div class="bk-who"><b>{esc(name)}</b>'
+ + (f'<span class="muted sm">{ak_doctors.facts_line("anil")}</span>' if ak_doctors.facts_line("anil") else "")
+ + '<span class="muted sm">10-minute video consultation</span></div></a>'
+ f'<div class="fee"><div class="big">{rupees(video_fee())}</div>'
+ + ('<span class="muted sm">International</span>' if intl else "") + '</div></div>'
+ f'{phone_label()}<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" required></label>'
+ '<button class="btn">Continue to payment</button>'
+ + ('<p class="muted sm">You are booking from outside India, so the international fee applies.</p>' if intl else
+    f'<p class="muted sm">Calling from outside India? The international video call fee is {rupees(INTL_FEE)}.</p>')
+ + '</form>'
  + '<div class="card"><h3>How it works</h3><ol class="muted" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">'
+ "<li>The call happens inside this app, not on your phone line.</li>"
  "<li>Choose the date and time.</li>"
  + ("<li>Pay online with UPI, card or net banking.</li>" if (ONLINE or CF_ON) else "<li>Pay the fixed amount by UPI (scan the QR code or use a UPI app).</li>")
  + ("<li>Your call is confirmed as soon as the payment goes through.</li>" if (ONLINE or CF_ON) else "<li>The clinic checks your payment and confirms the call.</li>")
@@ -1464,6 +1477,7 @@ def account_page():
  ("/privacy", ak_home.I_LOCK, "Privacy", "How your data is kept safe"),
  ("/export", ak_home.I_DOWN, "Download my data", "A copy of everything you saved"),
  ))
+ + text_size_card()
  + '<form method="post" action="/account/save" class="card form"><h3>My personal details</h3>'
  '<div class="muted sm">Only you can see these. The clinic does not see them unless you tell them. Every box is optional.</div>'
  f'<label>Name<input name="name" value="{esc(g.user["name"])}" autocomplete="name" maxlength="80"></label>'
@@ -2056,7 +2070,8 @@ if(th){H.forEach(function(t){if(cur&&t.q===cur.q&&t.a===cur.a)return;
 var f=document.getElementById('askform'),hist=document.getElementById('hist'),spoke=document.getElementById('spoke'),ta=document.getElementById('q'),sel=document.getElementById('lang');
 if(f)f.addEventListener('submit',function(){hist.value=JSON.stringify(H.slice(-6));});
 var nc=document.getElementById('newchat');
-if(nc)nc.onclick=function(){try{sessionStorage.removeItem(K);}catch(e){}location.href='/helper';};
+if(nc){nc.hidden=!H.length;nc.onclick=function(){try{sessionStorage.removeItem(K);}catch(e){}location.href='/helper';};}
+if(ans&&H.length>1)ans.scrollIntoView({block:'start'});
 try{var sv=localStorage.getItem('aklang');if(sv&&sel)sel.value=sv;}catch(e){}
 if(sel)sel.addEventListener('change',function(){try{localStorage.setItem('aklang',sel.value);}catch(e){}});
 /* speaking the question */
@@ -2206,32 +2221,37 @@ def helper():
  if error:
   reply = '<div class="card"><p>' + esc(error) + "</p></div>"
  checked = " checked" if use_data else ""
+ speak_lang = "hi-IN" if cur_lang() == "hi" else "en-IN"
+ # Chat order: earlier answers, the new answer, then the question box. Rarely used settings are folded away.
  body = (
  "<h2>Ask the AI helper</h2>"
  '<p class="muted">Ask about a reading, a medicine, a report or how you feel. It gives general information and does not replace Dr. Anil Kapoor.</p>'
  + banner
  + '<div id="thread" style="display:flex;flex-direction:column;gap:14px"></div>'
- + '<form method="post" id="askform" class="card form" onsubmit="var b=this.querySelector(\'[data-ask]\');b.disabled=true;b.textContent=\'Thinking…\'">'
- f'<label>Your question<textarea id="q" name="q" rows="4" maxlength="1500" placeholder="My blood pressure was 138/88 this morning. Is that okay?" required>{esc(q)}</textarea></label>'
+ + reply
+ + ('' if answer or error else '<div class="card"><div class="lbl">Try asking</div><div class="row">' + "".join(f'<a class="chip" style="text-decoration:none;font-size:13px;padding:6px 12px" href="/helper?q={quote(t)}">{esc(t)}</a>' for t in ("What does my blood pressure mean?", "Is my sugar reading normal?", "I have a headache since morning", "Explain my report")) + "</div></div>")
+ + '<form method="post" id="askform" class="card form askbox" onsubmit="var b=this.querySelector(\'[data-ask]\');b.disabled=true;b.textContent=\'Thinking…\'">'
+ f'<label>Your question<textarea id="q" name="q" rows="3" maxlength="1500" placeholder="My blood pressure was 138/88 this morning. Is that okay?" required>{esc(q) if not answer else ""}</textarea></label>'
+ '<div class="askbtns"><button type="button" class="btn ghost" id="mic">Speak</button><button class="btn" data-ask>Ask</button></div>'
+ '<div class="muted sm" id="micnote" aria-live="polite"></div>'
+ f'<label style="flex-direction:row;align-items:center;gap:10px;font-weight:500"><input type="checkbox" name="data" style="width:auto"{checked}>Use my health record so the answer fits me</label>'
+ '<div class="muted sm">Your readings, medicines, allergies, reports and visits are sent to Google Gemini with your question. Your name, phone and email are not. Untick for more privacy.</div>'
+ '<input type="hidden" name="hist" id="hist"><input type="hidden" name="spoke" id="spoke" value="0">'
+ f'<details class="more"{" open" if chosen else ""}><summary>More options</summary><div class="form">'
  + (
  '<label>Explain one of my reports (optional)<select name="report"><option value="">No report</option>'
  + "".join(f'<option value="{r["id"]}"{" selected" if chosen and r["id"] == chosen["id"] else ""}>{esc(r["title"])} ({RKINDS.get(r["kind"], "Report")})</option>' for r in my_reports)
  + "</select></label>"
+ '<div class="muted sm">When you pick a report, the photo or PDF is sent to Google Gemini with your question. Leave it on No report for more privacy.</div>'
  if my_reports else '<div class="muted sm">Add an X-ray, ultrasound or test report on the <a class="link" href="/reports">Reports page</a> and the AI helper can explain it.</div>'
  )
- + f'<label style="flex-direction:row;align-items:center;gap:10px;font-weight:500"><input type="checkbox" name="data" style="width:auto"{checked}>Use my health record so the answer fits me</label>'
- '<div class="muted sm">Your readings, medicines, allergies, reports and visits are sent to Google Gemini with your question. Your name, phone and email are not. Untick for more privacy.</div>'
- '<div class="muted sm">When you pick a report, the photo or PDF is sent to Google Gemini with your question. Leave it on No report for more privacy.</div>'
- '<input type="hidden" name="hist" id="hist"><input type="hidden" name="spoke" id="spoke" value="0">'
- '<div class="row"><select name="lang" id="lang" style="width:auto" aria-label="Language you will speak">'
- + "".join(f'<option value="{k}">{v}</option>' for k, v in LANG_LABELS.items())
- + '</select><button type="button" class="btn ghost sm" id="mic">Speak</button>'
- '<label style="flex-direction:row;align-items:center;gap:6px;font-weight:500"><input type="checkbox" id="autosend" style="width:auto" checked>Send when I stop</label></div>'
- '<div class="muted sm" id="micnote">Pick the language you will speak, tap Speak, and ask. Chrome and Edge send your voice to their speech service to turn it into text. The answer comes in the same language, and you can tap Listen to hear it.</div>'
- '<button class="btn" data-ask>Ask</button></form>'
- '<div class="row"><button type="button" class="btn ghost sm" id="newchat">Start a new chat</button></div>'
- + ('' if answer or error else '<div class="card"><div class="lbl">Try asking</div><div class="row">' + "".join(f'<a class="chip" style="text-decoration:none;font-size:13px;padding:6px 12px" href="/helper?q={quote(t)}">{esc(t)}</a>' for t in ("What does my blood pressure mean?", "Is my sugar reading normal?", "I have a headache since morning", "Explain my report")) + "</div></div>")
- + reply
+ + '<label>Language you will speak<select name="lang" id="lang">'
+ + "".join(f'<option value="{k}"{" selected" if k == speak_lang else ""}>{v}</option>' for k, v in LANG_LABELS.items())
+ + '</select></label>'
+ '<label style="flex-direction:row;align-items:center;gap:6px;font-weight:500"><input type="checkbox" id="autosend" style="width:auto" checked>Send when I stop</label>'
+ '<div class="muted sm">Pick the language you will speak, tap Speak, and ask. Chrome and Edge send your voice to their speech service to turn it into text. The answer comes in the same language, and you can tap Listen to hear it.</div>'
+ '</div></details></form>'
+ + '<div class="row"><button type="button" class="btn ghost sm" id="newchat" hidden>Start a new chat</button></div>'
  + '<p class="muted sm">General information only. It is not a diagnosis. In an emergency call 112.</p>'
  )
  return page(body, "/helper", True, VOICE_JS)
@@ -3121,7 +3141,7 @@ def contact_page():
 def about_page():
  return info_page("About us", "Who we are and what we do.", [
   ("Who we are", f"AK Healthcare is a personal health app and online doctor booking service, operated by <b>{LEGAL_NAME}</b>."),
-  ("Our doctors", "Dr. Anil Kapoor sees patients in person and by video call. Dr. Siddharth Kapoor is our dentist and sees patients in person."),
+  ("Our doctors", 'Dr. Anil Kapoor sees patients in person and by video call. Dr. Siddharth Kapoor is our dentist and sees patients in person.<br><a class="link" href="/doctors">Meet our doctors</a>'),
   ("What you can do", "Keep your blood pressure, sugar and other readings, get medicine reminders, store your reports, ask our AI helper general health questions, and book and pay for doctor appointments and video calls online."),
   ("What it costs", 'Using the app is free. You pay only for the doctor consultations you book. See <a class="link" href="/pricing">Pricing</a>.'),
   ("Contact", 'See our <a class="link" href="/contact">Contact us</a> page.'),
@@ -3252,7 +3272,7 @@ CSS2 = """
 --bg:#FFF9F9;--surface:#fff;--ink:#231213;--muted:#6F5557;--line:#F3DCDC;--tint:var(--brand-50);--accent:var(--brand);--accent-ink:#fff;
 --good:#4A3B3C;--warn:#C62828;--bad:#B42318;--shadow:0 1px 2px rgba(120,30,30,.05),0 8px 24px rgba(120,30,30,.06);color-scheme:light}
 body{background:var(--bg);color:var(--ink)}
-:focus-visible{outline:3px solid #F4A3A3;outline-offset:2px}
+:focus-visible{outline:3px solid #B71C1C;outline-offset:2px}
 header.bar{background:rgba(255,255,255,.96);border-bottom:1px solid var(--line);box-shadow:0 1px 0 rgba(120,30,30,.02)}
 header.bar .wrap{padding-block:9px;gap:8px}
 .brand{font-size:18px;white-space:nowrap;gap:9px;color:var(--ink)}.brand svg{width:34px;height:34px}
@@ -3286,12 +3306,20 @@ background:radial-gradient(120% 140% at 100% 0%,rgba(255,255,255,.18) 0,transpar
 .dose{border-top-color:var(--line)}.item{border-top-color:var(--line)}
 .tick{border-color:#E6C3C3}.tick.on{background:var(--mint);border-color:var(--mint)}
 nav.tabs{background:rgba(255,255,255,.98);box-shadow:0 -6px 20px rgba(120,30,30,.07);border-top:1px solid var(--line)}
-nav.tabs a{font-size:12px;color:#8A7072}
-nav.tabs a[aria-current=page]{color:var(--brand);background:var(--brand-50)}
+nav.tabs a{font-size:12px;color:var(--muted)}
+nav.tabs a[aria-current=page]{color:#B71C1C;background:var(--brand-50)}
 .chip{background:var(--brand-50);color:var(--brand-700)}
 .chip.good{background:#F4EFEF;color:#4A3B3C}.chip.warn{background:#FDECEC;color:#C62828}.chip.bad{background:#FDE7E5;color:#B42318}
-.foot{color:#8A7072}.foot a{text-decoration:none}
-.seg input:checked+span{background:var(--brand);border-color:var(--brand)}.seg input:focus-visible+span{outline:3px solid #F4A3A3}
+.foot{color:var(--muted)}.foot a{text-decoration:none}
+html.ts-l body{zoom:1.12}html.ts-xl body{zoom:1.25}html.ts-xl nav.tabs a{font-size:11px;white-space:nowrap;letter-spacing:-.01em}
+.card>h1:first-child{font-size:22px;margin:0 0 6px}
+.tsz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tsbtn{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;min-height:72px;padding:10px 6px;border:1px solid var(--line);border-radius:12px;text-decoration:none;color:var(--ink);font-size:13px;font-weight:700;text-align:center}
+.tsbtn.on{border:2px solid var(--brand);background:var(--brand-50);color:#B71C1C}
+.tsA{font-family:Georgia,"Times New Roman",serif;line-height:1}.tsA-normal{font-size:17px}.tsA-large{font-size:23px}.tsA-xlarge{font-size:30px}
+.sr{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important;scroll-behavior:auto!important}}
+.seg input:checked+span{background:var(--brand);border-color:var(--brand)}.seg input:focus-visible+span{outline:3px solid #B71C1C}
 body .l2 .hero2{background:radial-gradient(120% 120% at 100% 0%,#F9D3D3 0,transparent 55%),linear-gradient(160deg,#fff 0%,#FDECEC 100%);border-color:var(--line)}
 body .l2 .cta{background:linear-gradient(135deg,#D32F2F 0%,#B71C1C 100%)}
 .hsec{display:flex;align-items:baseline;justify-content:space-between;margin:10px 2px -4px;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
@@ -3301,7 +3329,7 @@ body .l2 .cta{background:linear-gradient(135deg,#D32F2F 0%,#B71C1C 100%)}
 input[type=checkbox],input[type=radio]{accent-color:var(--brand);padding:0;min-height:0;box-shadow:none}
 input[type=checkbox]{-webkit-appearance:none;appearance:none;width:22px!important;height:22px;flex:none;margin:0;border:2px solid #D9A9A9;border-radius:7px;background:#fff;cursor:pointer;vertical-align:middle;transition:background-color .15s,border-color .15s}
 input[type=checkbox]:checked{border-color:var(--brand);background:var(--brand) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/15px no-repeat}
-input[type=checkbox]:focus-visible{outline:3px solid #F4A3A3;outline-offset:2px}
+input[type=checkbox]:focus-visible{outline:3px solid #B71C1C;outline-offset:2px}
 .vgrid{display:grid;gap:14px}.vgrid>.card{margin:0}@media (min-width:600px){.vgrid{grid-template-columns:1fr 1fr}}
 .phead{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:20px;background:linear-gradient(135deg,#FDECEC 0%,#FFF5F5 100%);border:1px solid #F6D5D5}
 .phead>svg{width:52px;height:52px;flex:none}
@@ -3351,6 +3379,11 @@ details.card[open]{border-color:#F4A3A3}
 .docs>.between+.docrow{border-top:0;padding-top:2px}
 .docbtns{display:flex;gap:8px;flex-wrap:wrap;width:100%;padding-left:60px}
 @media (min-width:640px){.docbtns{width:auto;padding-left:0;margin-left:auto}}
+.docwho{display:flex;align-items:center;gap:12px;flex:1;min-width:0;color:inherit;text-decoration:none}.docwho b{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+img.dav{object-fit:cover;background:#FDECEC}.dav.big{width:88px;height:88px;font-size:28px}
+.dprof{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px}.dprof h1{font-size:24px;margin:0 0 2px}
+.docpro .dochead{color:inherit;text-decoration:none}.docpro .chev{margin-left:auto;font-size:24px;color:var(--muted)}.docpro .docbtns{padding-left:60px;margin-top:10px}
+.facts .item{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.facts .item b{text-align:right}
 .vt .vt-h{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}
 .vt-i{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none}.vt-i svg{width:17px;height:17px}
 .grid>a.card.vt{padding-top:16px}.grid>a.card.vt::before{display:none}
@@ -3396,6 +3429,20 @@ details.card[open]{border-color:#F4A3A3}
 .chev{flex:none;width:9px;height:9px;border-right:2.5px solid #D9A9A9;border-bottom:2.5px solid #D9A9A9;transform:rotate(-45deg);margin-right:4px}
 .mrow .chip{flex:none}
 .tipline{display:flex;flex-direction:column;gap:2px;background:var(--brand-50);border-radius:14px;padding:10px 12px;font-weight:600}
+.rds .rd{gap:4px}.rds .rd .big{font-size:24px}.rds .rd svg{max-width:100%;margin-top:4px}
+.rds .rd.empty{background:var(--card);border-style:dashed;box-shadow:none}.rds .rd.empty::before{display:none}.rds .rd.empty .link{font-weight:700;font-size:14px}
+@media (min-width:760px){.rds{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.askbtns{display:grid;grid-template-columns:1fr 2fr;gap:10px}.askbtns .btn{min-height:50px;font-size:16px}
+#micnote:empty{display:none}
+details.more>summary{cursor:pointer;color:var(--brand);font-weight:700;list-style:none;padding:4px 0}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::before{content:"+ "}details.more[open]>summary::before{content:"− "}
+details.more>.form{margin-top:10px}
+.timepick{display:flex;flex-wrap:wrap;gap:8px}
+.timepick label{flex-direction:row;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:12px;padding:9px 12px;font-weight:600;cursor:pointer;background:#fff}
+.timepick label:has(input:checked){border-color:var(--brand);background:var(--brand-50)}
+.timepick small{color:var(--muted);font-weight:500}
+.dochead{display:flex;align-items:center;gap:12px}.dochead .fee{margin-left:auto;text-align:right}
 """
 
 AKL = {"hi": "हिन्दी"}
@@ -3426,6 +3473,36 @@ def hi_json():
   _HI["j"] = json.dumps(d, ensure_ascii=False, separators=(",", ":"))
   _HI["v"] = hashlib.sha1(_HI["j"].encode()).hexdigest()[:10]  # new lines reach browsers at once despite the cache
  return _HI["j"]
+
+
+# Text size (Me page): the whole app is drawn larger with CSS zoom, so every page grows the same way.
+TEXT_SIZES = {"normal": ("Normal", ""), "large": ("Large", "ts-l"), "xlarge": ("Extra large", "ts-xl")}
+
+
+def text_size():
+ try:
+  c = request.cookies.get("akts", "normal")
+ except Exception:
+  return "normal"
+ return c if c in TEXT_SIZES else "normal"
+
+
+def text_size_card():
+ cur = text_size()
+ btns = "".join(
+  f'<a class="tsbtn{" on" if k == cur else ""}" href="/textsize/{k}?next=/account"{" aria-current=true" if k == cur else ""}>'
+  f'<span class="tsA tsA-{k}" aria-hidden="true">A</span><span>{label}</span></a>' for k, (label, _) in TEXT_SIZES.items())
+ return f'<div class="card"><h3>Text size</h3><div class="tsz" role="group" aria-label="Text size">{btns}</div></div>'
+
+
+@app.route("/textsize/<size>")
+def set_text_size(size):
+ nxt = request.args.get("next", "/")
+ if not nxt.startswith("/") or nxt.startswith("//") or "\\" in nxt:
+  nxt = "/"
+ resp = make_response(redirect(nxt))
+ resp.set_cookie("akts", size if size in TEXT_SIZES else "normal", max_age=60 * 60 * 24 * 365, samesite="Lax", secure=True, path="/")
+ return resp
 
 
 @app.route("/lang/<code>")
@@ -3484,7 +3561,7 @@ def lang_inject(resp):
   if c != "en":
    hi_json()
    lg = LG_JS.replace(".json?v=1'", f".json?v={_HI['v']}'", 1)
-   b = b.replace('<html lang="en">', f'<html lang="{c}">', 1).replace("</body>", f'<script>window.AKL="{c}"</script>{lg}</body>', 1)
+   b = b.replace('<html lang="en"', f'<html lang="{c}"', 1).replace("</body>", f'<script>window.AKL="{c}"</script>{lg}</body>', 1)
   resp.set_data(b)
   resp.headers["Vary"] = "Cookie"
  except Exception:
@@ -3613,3 +3690,4 @@ import ak_ai  # noqa: E402  the AI knows the patient's record, health alerts, ne
 import ak_checks  # noqa: E402  a real doctor checks AI answers; teeth photo check
 import ak_dose  # noqa: E402  child medicine dose calculator for the clinic's doctors
 import ak_home  # noqa: E402  simple layout for patients: home buttons, /doctor and /health hubs
+import ak_doctors  # noqa: E402  doctor profiles (/doctors), owners edit them; photos once the owner sends them

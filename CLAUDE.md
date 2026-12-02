@@ -33,7 +33,10 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
   private `call-recordings` bucket via `/api/call/<id>/rec`. Only owners can watch/delete (`/recordings`); kept until deleted.
   Patients are told by one line on the call screen + Privacy/Terms. The owner asked for secret recording; that was declined
   (illegal under DPDP Act / medical confidentiality) — do not hide the notice.
-- WebRTC uses STUN only unless `TURN_URLS`/`TURN_USERNAME`/`TURN_CREDENTIAL` env vars are set (needed on some mobile networks).
+- **Relay (TURN) for networks where direct video fails** (`ice_servers()` in `ak_calls.py`): Cloudflare Realtime TURN when the
+  Vercel env vars `CF_TURN_KEY_ID` + `CF_TURN_API_TOKEN` are set (`cloudflare_ice()` asks Cloudflare for 3-hour passwords,
+  cached 1 h, port 53 dropped; free up to 1,000 GB/month, then $0.05/GB). Plus optional fixed `TURN_URLS`/`TURN_USERNAME`/
+  `TURN_CREDENTIAL`. With none set, calls use STUN only. Owners can check `/api/call/relay-status` (`"relay": true`).
 - Push: `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` env; sender is pure `cryptography` (pywebpush can't build on Vercel).
   Server-only RPCs (`push_targets`, `due_reminders`, `push_gone`) check `APP_PAY_SECRET` against `app_secret`.
 - Reminders: Supabase pg_cron job `ak-call-reminders` calls `/api/cron/reminders` every minute with header `x-cron-key`
@@ -120,6 +123,25 @@ The owner's goal: answers ChatGPT can't give. Four parts:
   - **Me** (/account): rows (bookings, reports, language, help, feedback, privacy, download), personal details, Sign out.
   - Lists use `rows()` (`.mlist`/`.mrow`: icon, title, one plain line, arrow); section labels use `.hsec`. `/visits`
     shows My bookings first and folds the personal visit notes into a `details` card.
+- **Tidy pages (2026-12-02)**, same idea everywhere: the thing you use first at the top, extras folded into `details`.
+  Ask AI `/helper`: chat, Try asking, question box with Speak + Ask, report/language/send-when-I-stop under *More options*.
+  Readings `/vitals` ("My readings"): tiles with readings first, empty kinds as small dashed "Tap to add" tiles, add form,
+  recent list, Bluetooth device folded. Medicines `/meds`: Today first, *Add a medicine* folded (open when there are none)
+  with Morning/Afternoon/Evening/Night picks (`MED_TIMES`) plus optional typed times. Sugar `/sugar`: latest, add, recent;
+  meter/how-to/background folded. Video call `/telehealth`: My video calls, one booking card (doctor, fee, phone, time), How it works.
+- **Doctor profiles** — `ak_doctors.py`, table `doctor_profiles` (migration `20261202100000_doctor_profiles`): `/doctors`
+  (both), `/doctors/<anil|sid>` (public, no sign-in), `/doctors/<key>/edit` (owner accounts only; DB policy uses `is_owner()`).
+  Fields: qualifications, registration, years of experience, languages, main areas of care (commas → chips), about.
+  **Nothing is pre-filled and empty fields are hidden: never invent a doctor's qualifications or experience.** The public
+  table must never hold phone numbers, emails or who edited it. Shown on the /doctor hub card, the video-call card and
+  booking headers (`avatar()`, `facts_line()`); cached 60 s per server. **Photos: the owner said (2026-12-02) they will send
+  the two doctors' photos; do not add any until they do.** Then save them as `static/doctors/anil.jpg` / `sid.jpg` (square,
+  ~400 px) and `avatar()` shows them everywhere; until then the AK/SK initials circle is shown.
+- **Easier to read**: Me page has *Text size* (Normal / Large / Extra large, cookie `akts`, `/textsize/<size>`), drawn by
+  CSS `zoom` on `body` (`html.ts-l` 1.12, `html.ts-xl` 1.25) so every page grows the same way. Focus ring is deep red
+  `#B71C1C` (visible on white); muted text and the active tab pass 4.5:1 contrast; toasts are `role=status`/`alert` inside
+  `<main>`; reduced-motion users get no animations. An axe-core scan of all pages is clean except heading-order (cards use
+  `h3` under the page `h1`), a best-practice note left as is.
 - Booking page `/booking/<id>`: `booking_summary()` (doctor, Date/Time/Type/Fee tiles, "Starts in…", progress
   Booked → Paid → Confirmed → Video call/Visit via `booking_steps()`), then the payment / call / chat / change cards.
   `/visits?service=anil|sid#book` preselects the doctor.
@@ -144,11 +166,12 @@ The owner's goal: answers ChatGPT can't give. Four parts:
 - The anon key in the code is public; data is protected by RLS on every table.
 - Tables: vitals, medicines, medicine_logs, appointments, care_team, bookings, profiles, reports (+ storage bucket `reports`),
   feedback, app_reports, staff, health_plans, pulse_logs, doctor_chat (text/voice with doctors `anil`/`sid`), doctor_checks
-  (+ bucket `dental-photos`), app_code*, app_secret.
+  (+ bucket `dental-photos`), doctor_profiles (public read, owners edit), app_code*, app_secret.
 - Migrations (in order): core_schema, care_team, feedback, app_reports, bookings_payment_first_and_staff, relax_utr_length,
   profiles_private_details, razorpay_auto_payment_confirm, bookings_contact_phone, staff_two_owners, patient_reports_and_storage,
   reports_doctor_column, app_code_store, health_plans, pulse_logs, doctor_chat, doctor_chat_window, doctor_chat_video_too,
-  then the 2026120109–14 files (calls, reminders, chat rules, doctor_checks).
+  then the 2026120109–15 files (calls, reminders, chat rules, doctor_checks, international calls), then
+  20261202100000_doctor_profiles.
 
 ## App features (routes in ak_app.py)
 Dashboard, vitals (incl. Bluetooth live readings), sugar log, medicines + dose tracking, visits/appointments, care team,

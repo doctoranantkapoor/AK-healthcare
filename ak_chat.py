@@ -135,7 +135,7 @@ CHAT_CSS = """<style>
 @media (min-width:860px){.chatwrap{grid-template-columns:minmax(260px,330px) 1fr}}
 @media (max-width:859px){.chatwrap.inconv .chatlist{display:none}.chatwrap:not(.inconv) .conv{display:none}}
 .chatlist{border-right:1px solid var(--line);overflow-y:auto;display:flex;flex-direction:column;min-height:0}
-.chatlist h2{padding:14px 16px 8px;font-size:20px}.chatlist .muted{padding:0 16px 12px}
+.chatlist h1{padding:14px 16px 8px;font-size:20px;margin:0}.chatlist .muted{padding:0 16px 12px}
 .ci{display:flex;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid var(--line);text-decoration:none;color:inherit}
 .ci:hover{background:#FFFAFA}.ci.on{background:var(--tint)}
 .av{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#EF5350,#B71C1C);color:#fff;display:grid;place-items:center;font:800 16px var(--display);flex:none}
@@ -188,7 +188,7 @@ def list_html(rows, active, doctor_view):
 
 
 def chat_page(rows, active, doctor_view, conv_html="", script=""):
-    head = '<h2>Patient chats</h2>' if doctor_view else '<h2>Chat with your doctor</h2>'
+    head = '<h1>Patient chats</h1>' if doctor_view else '<h1>Chat with your doctor</h1>'
     sub = ('<div class="muted sm">Only your own patients appear here.</div>' if doctor_view
            else '<div class="muted sm">You can chat only with the doctor you booked.</div>')
     body = (CHAT_CSS + f'<div class="chatwrap{" inconv" if conv_html else ""}" id="chatwrap"><aside class="chatlist">{head}{sub}{list_html(rows, active, doctor_view)}</aside>'
