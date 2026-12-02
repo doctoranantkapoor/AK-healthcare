@@ -257,13 +257,16 @@ def api_push_subscribe():
 SW_JS = r"""self.addEventListener('install',function(){self.skipWaiting();});
 self.addEventListener('activate',function(e){e.waitUntil(self.clients.claim());});
 self.addEventListener('push',function(e){var d={};try{d=e.data.json();}catch(x){}
-var o={body:d.body||'',tag:d.tag||'ak',icon:'/icon-192.png',badge:'/icon-192.png',data:{url:d.url||'/',decline:d.decline||''},renotify:true};
+var o={body:d.body||'',tag:d.tag||'ak',icon:'/icon-192.png',badge:'/icon-192.png',data:{url:d.url||'/',decline:d.decline||'',dose:d.dose||null},renotify:true};
 if(d.t==='call'){o.requireInteraction=true;o.vibrate=[900,400,900,400,900,400,900,400,900,400,900];o.actions=[{action:'answer',title:'Answer'},{action:'decline',title:'Decline'}];}
+else if(d.t==='dose'){o.requireInteraction=true;o.vibrate=[400,200,400,200,400];o.actions=[{action:'taken',title:'✓ Taken'},{action:'open',title:'Open'}];}
 else if(d.t==='stop'){o.silent=true;o.renotify=false;}
 else{o.vibrate=[300,150,300];}
 e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(function(cs){cs.forEach(function(c){c.postMessage(d);});return self.registration.showNotification(d.title||'AK Healthcare',o);}));});
 self.addEventListener('notificationclick',function(e){var n=e.notification,d=n.data||{};n.close();
 if(e.action==='decline'&&d.decline){e.waitUntil(fetch(d.decline,{method:'POST',credentials:'include'}).catch(function(){}));return;}
+if(e.action==='taken'&&d.dose){e.waitUntil(fetch('/api/dose/taken',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify(d.dose)})
+.then(function(r){return self.registration.showNotification(r.ok?'✓ Marked as taken':'Could not mark it. Open the app.',{body:r.ok?'Well done. · बहुत अच्छे।':'',tag:'dose-ok',icon:'/icon-192.png',silent:true});}).catch(function(){}));return;}
 var u=d.url||'/meds';
 e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(function(cs){for(var i=0;i<cs.length;i++){var c=cs[i];if('focus' in c){return c.focus().then(function(w){return w.navigate?w.navigate(u):self.clients.openWindow(u);});}}return self.clients.openWindow(u);}));});
 """
@@ -327,7 +330,7 @@ def booking_call_card(b):
     if booking_done(b["id"]):
         action = '<p class="muted sm">Your consultation is complete. To talk to the doctor again, please book a new video call.</p><div class="row"><a class="btn ghost" href="/telehealth">Book another video call</a></div>'
     elif n < opens:
-        action = f'<div class="row"><button class="btn" type="button" disabled>Start video call</button></div><p class="muted sm">The button turns on at {hhmm(opens)} on the day, 10 minutes before your time. We will also remind you.</p>'
+        action = f'<div class="row"><button class="btn" type="button" disabled>Start video call</button></div><p class="muted sm"><span>The button turns on at</span> {hhmm(opens)} <span>on the day, 10 minutes before your time. We will also remind you.</span></p>'
         wait = (opens - n).total_seconds()
         if wait < 6 * 3600:
             script = f"<script>setTimeout(function(){{location.reload();}},{int(wait * 1000) + 1500});</script>"
@@ -938,9 +941,16 @@ def recording_delete(cid):
 def cron_reminders():
     if not CRON_SECRET or not hmac.compare_digest(request.headers.get("x-cron-key", ""), CRON_SECRET):
         return jresp({"error": "forbidden"}, 403)
+    # medicine doses and follow-ups first, so a problem with call reminders never stops them
+    doses = A.send_dose_reminders()
+    try:
+        import ak_visit
+        follow = ak_visit.send_followups() + ak_visit.send_visit_reminders()
+    except Exception:
+        follow = 0
     r = A.http("POST", "/rest/v1/rpc/due_reminders", None, data=json.dumps({"p_secret": server_secret()}))
     if not r.ok:
-        return jresp({"error": A.err_msg(r)}, 502)
+        return jresp({"error": A.err_msg(r), "doses": doses, "followups": follow}, 502)
     sent = 0
     for it in r.json():
         doc, who, at = it.get("doctor") or "the doctor", it.get("patient") or "A patient", hhmm(A.parse_ts(it["starts_at"]))
@@ -955,4 +965,4 @@ def cron_reminders():
             theirs = {"t": "remind", "tag": f"remind-{it['booking']}", "title": "Video consultation at " + at,
                       "body": f"{who} has a video call with {doc} at {at}.", "url": "/manage"}
         sent += push_to(it["user"], mine, ttl=900) + push_to("owners", theirs, ttl=900)
-    return jresp({"due": len(r.json()), "sent": sent})
+    return jresp({"due": len(r.json()), "sent": sent, "doses": doses, "followups": follow})

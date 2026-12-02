@@ -46,10 +46,10 @@ TABS = [
  ("/account", "Me", "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"),
  ]
 TAB_GROUPS = {
- "/doctor": ("doctor", "doctors", "visits", "telehealth", "booking", "chat", "checks", "care", "call"),
- "/health": ("health", "vitals", "sugar", "meds", "reports", "pulse", "journey", "plans", "plan", "insights", "check", "bodymap", "teeth", "shops", "export"),
+ "/doctor": ("doctor", "doctors", "visits", "telehealth", "booking", "chat", "checks", "care", "call", "notes", "call-test"),
+ "/health": ("health", "vitals", "sugar", "meds", "reports", "pulse", "journey", "plans", "plan", "insights", "check", "bodymap", "teeth", "shops", "export", "emergency-card", "bmi"),
  "/helper": ("helper",),
- "/account": ("account", "feedback", "help", "privacy"),
+ "/account": ("account", "feedback", "help", "privacy", "family", "payments", "share"),
  "/": ("manage", "recordings", "dose"),
  }
 def tab_of(path):
@@ -584,6 +584,14 @@ PAGE_ICONS = {
  "/shops": "M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
  "/doctor": "M6 3H5v6a4 4 0 0 0 8 0V3h-1M9 13v2a6 6 0 0 0 12 0v-3M19 10a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
  "/health": "M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z",
+ "/notes": "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
+ "/notes/": "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
+ "/payments": "M7 4h10M7 8h10M8 4c4.5 0 6 2 6 4s-1.5 4-6 4h-1l7 8",
+ "/family": "M16 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM21 20v-2a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8",
+ "/emergency-card": "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM12 8v6M9 11h6",
+ "/bmi": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 12l4-4M7.5 16.5h9",
+ "/call-test": "M15 10l5-3v10l-5-3M4 6h11a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z",
+ "/share": "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4",
 }
 PAGE_SUBS = {
  "/vitals": "Your readings: blood pressure, sugar, heart rate and more.",
@@ -602,6 +610,12 @@ PAGE_SUBS = {
  "/checks/": "A real doctor checks what the AI said.",
  "/doctor": "Book a video call or a clinic visit, and talk to your doctor.",
  "/health": "Your readings, medicines and reports, all in one place.",
+ "/notes": "Notes and prescriptions from your consultations.",
+ "/notes/": "Written by your doctor after your consultation.",
+ "/payments": "Every payment, with a receipt to download.",
+ "/emergency-card": "Show this to a doctor or helper in an emergency.",
+ "/bmi": "Is your weight healthy for your height?",
+ "/share": "Send the app to family and friends.",
 }
 _MASCOT_ROW = '<div class="row" style="flex-wrap:nowrap;gap:14px;align-items:center">'
 def head_icon():
@@ -644,7 +658,9 @@ def page(body, tab=None, signed_in=False, script=""):
  )
   nav = f'<nav class="tabs" aria-label="Main menu"><div class="wrap">{links}</div></nav>'
  foot = '<footer class="foot">' + FOOT_LINKS + ('<a href="/feedback">Send feedback</a>' if signed_in else '') + '<span>No ads. No tracking.</span>' + LEGAL_LINE + '</footer>'
- rem = REMIND_JS if signed_in else ""
+ rem = REMIND_JS.replace("__VAPID__", ak_calls.VAPID_PUBLIC) if signed_in else ""
+ if 'type="datetime-local"' in body:
+  rem += WHEN_JS
  if signed_in and (request.cookies.get("akstaff") or ((getattr(g, "user", None) or {}).get("email") or "").lower() in OWNER_EMAILS):
   rem += ak_calls.RING_JS  # owners and clinic doctors: incoming calls ring on any page
  return (
@@ -705,12 +721,13 @@ def login():
  '<p class="muted">Your readings, medicines and visits stay private to your account.</p>'
  f'<form method="post" class="form"><input type="hidden" name="mode" value="{"up" if up else "in"}">{name_field}'
  '<label>Email<input name="email" type="email" autocomplete="email" required></label>'
- f'<label>Password<input name="password" type="password" minlength="6" autocomplete="{"new-password" if up else "current-password"}" required></label>'
+ f'<label>Password<input name="password" id="pw" type="password" minlength="6" autocomplete="{"new-password" if up else "current-password"}" required></label>'
+ '<label class="tick-row" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="pwshow" style="width:auto"><span>Show password</span></label>'
  f'<button class="btn">{"Create account" if up else "Sign in"}</button></form>'
  f'{"" if up else "<a class=link href=/forgot>Forgot password?</a>"}'
  f'<a class="link" href="/login{"" if up else "?mode=up"}">{"I already have an account" if up else "Create a new account"}</a></div>'
  )
- return page(body)
+ return page(body, script="<script>(function(){var c=document.getElementById('pwshow'),p=document.getElementById('pw');if(c&&p)c.onchange=function(){p.type=c.checked?'text':'password';};})();</script>")
 @app.post("/logout")
 def logout():
  at = request.cookies.get("at")
@@ -1033,44 +1050,111 @@ def meds_page():
   on = any(l["medicine_id"] == m["id"] and l["slot"] == t for l in logs)
   rows += (
  f'<div class="dose"><form class="inline" method="post" action="/meds/dose"><input type="hidden" name="id" value="{m["id"]}"><input type="hidden" name="slot" value="{t}">'
- f'<button class="tick{" on" if on else ""}" aria-label="{"Mark not taken" if on else "Mark taken"}: {esc(m["name"])} {t}">{"✓" if on else ""}</button></form>'
- f'<span class="time">{t}</span><div style="min-width:0"><b>{esc(m["name"])}</b><div class="muted sm">{esc(m["dose"] or "")}</div></div></div>'
+ f'<button class="tick{" on" if on else ""}" aria-label="{"Mark not taken" if on else "Mark taken"}: {esc(m["name"])} {t12(t)}">{"✓" if on else ""}</button></form>'
+ f'<span class="time">{t12(t)}</span><div style="min-width:0"><b>{esc(m["name"])}</b><div class="muted sm">{esc(m["dose"] or "")}</div></div></div>'
  )
  rows = rows or '<p class="muted">Add a medicine below and its doses appear here each day.</p>'
  allm = ""
  for m in meds:
   paused = "" if m["active"] else '<span class="chip warn">Paused</span>'
   extra = " · " + esc(m["notes"]) if m["notes"] else ""
-  times_txt = ", ".join(m["times"]) or "no times"
+  times_txt = ", ".join(t12(t) for t in m["times"]) or "only when needed"
   toggle_label = "Pause" if m["active"] else "Resume"
   allm += (
- f'<div class="item"><div><b>{esc(m["name"])}</b> {paused}'
+ f'<div class="item" style="flex-wrap:wrap"><div><b>{esc(m["name"])}</b> {paused}'
  f'<div class="muted sm">{esc(m["dose"] or "")} · {times_txt}{extra}</div></div>'
- f'<div class="row"><form class="inline" method="post" action="/meds/toggle"><input type="hidden" name="id" value="{m["id"]}"><button class="btn ghost sm">{toggle_label}</button></form>{del_form("medicines", m["id"])}</div></div>'
+ f'<div class="row"><form class="inline" method="post" action="/meds/toggle"><input type="hidden" name="id" value="{m["id"]}"><button class="btn ghost sm">{toggle_label}</button></form>{del_form("medicines", m["id"])}</div>'
+ f'<details style="flex-basis:100%"><summary class="link sm">Change name, dose or times</summary>{med_form(m)}</details></div>'
  )
  all_card = '<div class="card"><h3>All medicines</h3>' + allm + "</div>" if allm else ""
- picks = "".join(f'<label><input type="checkbox" name="t" value="{t}" style="width:auto">{w} <small>{t}</small></label>' for w, t in MED_TIMES)
  # Order: today's doses, reminders, add a medicine (open only when there are none yet), the full list.
  body = (
  "<h2>My medicines</h2>"
  f'<div class="card"><h3>Today</h3>{rows}</div>'
- '<div class="card" id="rem-card"><h3>Medicine reminders</h3>'
- '<div class="muted sm" data-s="def">Get an alert when a dose is due. It works while the app is open on your phone.</div>'
- '<div class="muted sm" data-s="on" hidden>Reminders are on. You will get an alert when a dose is due, while the app is open.</div>'
- '<div class="muted sm" data-s="off" hidden>Reminders are blocked. Allow notifications for this site in your browser settings.</div>'
- '<div class="muted sm" data-s="na" hidden>This browser cannot show reminders.</div>'
- '<div class="row"><button class="btn sm" type="button" id="rem-btn">Turn on reminders</button></div></div>'
- f'<details class="card" id="addmed"{"" if meds else " open"}><summary><h3>Add a medicine</h3></summary>'
- '<form method="post" action="/meds/add" class="form">'
- '<label>Name<input name="name" required></label>'
- '<label>Dose<input name="dose" placeholder="500 mg"></label>'
- f'<div class="lbl">When do you take it?</div><div class="timepick">{picks}</div>'
- '<label>Other times (optional)<input name="times" placeholder="06:30, 13:00"></label>'
- '<label>Notes<input name="notes" placeholder="After food"></label><button class="btn">Add medicine</button></form></details>'
+ + reminder_card("Medicine reminders", "Your phone gets a reminder at each dose time, even when the app is closed. If you have not ticked the dose, it reminds you again 30 minutes later.")
+ + f'<details class="card" id="addmed"{"" if meds else " open"}><summary><h3>Add a medicine</h3></summary>{med_form()}</details>'
  + all_card
  )
- return page(body, "/meds", True)
+ return page(TIME_CSS + body, "/meds", True, ak_calls.push_script() + TIME_JS)
 MED_TIMES = (("Morning", "08:00"), ("Afternoon", "14:00"), ("Evening", "20:00"), ("Night", "22:00"))
+def t12(t):
+ """'20:30' -> '8:30 PM' (times are kept as 24-hour HH:MM, shown with AM or PM)."""
+ try:
+  h, m = (int(x) for x in str(t).split(":"))
+ except ValueError:
+  return str(t)
+ return f"{(h % 12) or 12}:{m:02d} {'AM' if h < 12 else 'PM'}"
+EXTRA_TIMES = 6
+TIME_CSS = """<style>
+.tp{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.tp select{width:auto;min-width:78px}
+.ampm{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.ampm label{display:block!important;margin:0;position:relative}
+.ampm input{appearance:none;-webkit-appearance:none;position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.ampm span{display:block;padding:9px 15px;font-weight:700;cursor:pointer;min-width:52px;text-align:center}
+.ampm input:checked+span{background:var(--brand);color:#fff}
+.ampm input:focus-visible+span{outline:3px solid #B71C1C;outline-offset:-3px}
+</style>"""
+TIME_JS = """<script>document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-moretime]');if(!b)return;
+var f=b.closest('form'),h=f&&f.querySelector('.tp[hidden]');if(h){h.hidden=false;var s=h.querySelector('select');if(s)s.focus();}
+if(!f.querySelector('.tp[hidden]'))b.hidden=true;});</script>"""
+def time_rows(extra=()):
+ """Hour, minutes and AM/PM for times that are not one of the four quick picks."""
+ out = ""
+ for i in range(EXTRA_TIMES):
+  t = extra[i] if i < len(extra) else None
+  h24, mm = (int(x) for x in t.split(":")) if t else (None, None)
+  hsel = "".join(f'<option value="{h}"{" selected" if h24 is not None and (h24 % 12 or 12) == h else ""}>{h}</option>' for h in range(1, 13))
+  mins = sorted(set(range(0, 60, 5)) | ({mm} if mm is not None else set()))
+  msel = "".join(f'<option value="{m:02d}"{" selected" if mm == m else ""}>{m:02d}</option>' for m in mins)
+  ap = lambda v: " checked" if h24 is not None and ("AM" if h24 < 12 else "PM") == v else ""
+  out += (f'<div class="tp"{"" if i <= len(extra) else " hidden"}>'
+          f'<select name="th{i}" aria-label="Hour"><option value="">Hour</option>{hsel}</select><b>:</b>'
+          f'<select name="tm{i}" aria-label="Minutes">{msel}</select>'
+          f'<span class="ampm" role="radiogroup" aria-label="AM or PM"><label><input type="radio" name="ta{i}" value="AM"{ap("AM")}><span>AM</span></label>'
+          f'<label><input type="radio" name="ta{i}" value="PM"{ap("PM")}><span>PM</span></label></span></div>')
+ return out
+def med_form(m=None):
+ """Add a medicine, or change one (m): name, dose, the four quick times, any other times with AM or PM, notes."""
+ times = (m or {}).get("times") or []
+ quick = dict(MED_TIMES).values()
+ picks = "".join(f'<label><input type="checkbox" name="t" value="{t}" style="width:auto"{" checked" if t in times else ""}>{w} <small>{t12(t)}</small></label>' for w, t in MED_TIMES)
+ extra = [t for t in times if t not in quick][:EXTRA_TIMES]
+ action = f'/meds/{m["id"]}/edit' if m else "/meds/add"
+ return (
+ f'<form method="post" action="{action}" class="form">'
+ f'<label>Name<input name="name" required maxlength="80" value="{esc((m or {}).get("name") or "")}"></label>'
+ f'<label>Dose<input name="dose" placeholder="500 mg" maxlength="60" value="{esc((m or {}).get("dose") or "")}"></label>'
+ f'<div class="lbl">When do you take it?</div><div class="timepick">{picks}</div>'
+ '<div class="lbl">Another time? Pick the hour, minutes and AM or PM</div>'
+ + time_rows(extra)
+ + ('<button type="button" class="btn ghost sm" data-moretime>Add another time</button>' if len(extra) + 1 < EXTRA_TIMES else "")
+ + f'<label>Notes<input name="notes" placeholder="After food" maxlength="300" value="{esc((m or {}).get("notes") or "")}"></label>'
+ f'<button class="btn">{"Save changes" if m else "Add medicine"}</button></form>'
+ )
+def picked_times(f):
+ """(sorted 24-hour times, error) from the quick picks and the hour / minutes / AM-PM rows."""
+ out = {t for t in f.getlist("t") if t in dict(MED_TIMES).values()}
+ for i in range(EXTRA_TIMES):
+  h, m, ap = f.get(f"th{i}", ""), f.get(f"tm{i}", "00") or "00", f.get(f"ta{i}", "")
+  if not h:
+   continue
+  if ap not in ("AM", "PM"):
+   return None, "Choose AM or PM for each time."
+  try:
+   h, m = int(h), int(m)
+  except ValueError:
+   return None, "That time is not valid."
+  if not (1 <= h <= 12 and 0 <= m < 60):
+   return None, "That time is not valid."
+  out.add(f"{h % 12 + (12 if ap == 'PM' else 0):02d}:{m:02d}")
+ return sorted(out), None
+def reminder_card(title, text):
+ """Turn on push alerts for this phone (reminders arrive even when the app is closed), and send a test."""
+ return (f'<div class="card" id="rem-card"><h3>{title}</h3><div class="muted sm">{text}</div>'
+ '<div class="row"><button class="btn" id="push-btn" type="button">Turn on reminders on this phone</button></div>'
+ '<div class="sm" id="push-msg"></div>'
+ '<form method="post" action="/push/test" class="inline"><button class="btn ghost sm">Send me a test notification</button></form>'
+ '<div class="muted sm">Turn this on for every phone you use. On iPhone, first add this app to your Home Screen (Share, then Add to Home Screen) and open it from there.</div></div>')
 def parse_times(s):
  out = set()
  for part in s.replace(",", " ").split():
@@ -1087,12 +1171,27 @@ def parse_times(s):
 @authed
 def meds_add():
  f = request.form
- times = parse_times(" ".join(t for t in f.getlist("t") if t in dict(MED_TIMES).values()) + " " + f.get("times", ""))
- name = f.get("name", "").strip()
+ times, err = picked_times(f)
+ name = f.get("name", "").strip()[:80]
+ if err:
+  return go("/meds", err, True)
  if not name or not times:
-  return go("/meds", "Add a name and pick when you take it, or type times like 08:00, 20:00.", True)
- db_insert("medicines", {"name": name, "dose": f.get("dose", "").strip() or None, "times": times, "notes": f.get("notes", "").strip() or None})
+  return go("/meds", "Add a name and pick when you take it.", True)
+ db_insert("medicines", {"name": name, "dose": f.get("dose", "").strip()[:60] or None, "times": times, "notes": f.get("notes", "").strip()[:300] or None})
  return go("/meds", "Medicine added")
+@app.post("/meds/<int:mid>/edit")
+@authed
+def meds_edit(mid):
+ f = request.form
+ times, err = picked_times(f)
+ name = f.get("name", "").strip()[:80]
+ if err:
+  return go("/meds", err, True)
+ if not name or not times:
+  return go("/meds", "Add a name and pick when you take it.", True)
+ db("PATCH", "medicines", {"id": f"eq.{mid}", "user_id": f"eq.{g.user['id']}"},
+    {"name": name, "dose": f.get("dose", "").strip()[:60] or None, "times": times, "notes": f.get("notes", "").strip()[:300] or None}, "return=minimal")
+ return go("/meds", "Changes saved")
 @app.post("/meds/dose")
 @authed
 def meds_dose():
@@ -1143,7 +1242,7 @@ def visits_page():
  '<form method="post" action="/book" class="card form" id="book" style="scroll-margin-top:76px"><h3>Book an appointment</h3>'
  '<div class="muted sm">Choose the doctor and time, then pay. ' + ("It is confirmed automatically once the payment goes through. " if (ONLINE or CF_ON) else "The clinic then confirms it. ") + 'You can change the time later without paying again.</div>'
  f'<label>Doctor<select name="service">{opts}</select></label>'
- f'{phone_label()}<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" required></label>'
+ f'{ak_tools.who_field("/visits")}{phone_label()}<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" required></label>'
  '<button class="btn">Continue to payment</button></form>'
  )
  mine_card = ""
@@ -1198,7 +1297,7 @@ def telehealth_page():
  + '<span class="muted sm">10-minute video consultation</span></div></a>'
  f'<div class="fee"><div class="big">{rupees(video_fee())}</div>'
  + ('<span class="muted sm">International</span>' if intl else "") + '</div></div>'
- f'{phone_label()}<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" required></label>'
+ f'{ak_tools.who_field("/telehealth")}{phone_label()}<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" required></label>'
  '<button class="btn">Continue to payment</button>'
  + ('<p class="muted sm">You are booking from outside India, so the international fee applies.</p>' if intl else
     f'<p class="muted sm">Calling from outside India? The international video call fee is {rupees(INTL_FEE)}.</p>')
@@ -1233,7 +1332,8 @@ def booking_page(bid):
  finished = False
  if st == "confirmed":
   finished = ak_calls.booking_done(b["id"]) if b["kind"] == "video" else parse_ts(b["starts_at"]) + timedelta(hours=1) < now()
- head = '<h2>Your booking</h2>' + booking_summary(b, finished)
+ top, extra = ak_visit.booking_extras(b, finished)  # calendar, receipt, pre-visit form, doctor's notes, rating
+ head = '<h2>Your booking</h2>' + booking_summary(b, finished) + top
  care = load_care()
  reception = person(care, "main_doctor")
  if st == "awaiting_payment":
@@ -1293,7 +1393,7 @@ def booking_page(bid):
  change = ""
  if st != "cancelled":
   change = '<div class="card"><h3>Need a different time?</h3><div class="muted sm">You can move or cancel this booking. If you have already paid, your payment moves with the booking to the new time.</div>' + change_controls(b) + "</div>"
- return page(head + main + change, "/visits", True, script)
+ return page(head + main + extra + change, "/visits", True, script)
 @app.post("/book")
 @authed
 def book():
@@ -1308,9 +1408,12 @@ def book():
   return go(back, "Choose a time from 10 minutes from now up to 90 days ahead.", True)
  if sv[0] == "video":
   sv = SERVICES["video_intl"] if video_fee(foreign) == INTL_FEE else SERVICES["video"]
+ for_name, err = ak_tools.who_name(request.form)  # a family member, or None for the account holder
+ if err:
+  return go(back, err, True)
  rows = db("POST", "bookings", body={
  "kind": sv[0], "doctor": sv[1], "starts_at": d.isoformat(), "amount": sv[3],
- "patient_name": g.user["name"] or None, "contact_phone": ph, "room": secrets.token_urlsafe(9) if sv[0] == "video" else None,
+ "patient_name": for_name or g.user["name"] or None, "contact_phone": ph, "room": secrets.token_urlsafe(9) if sv[0] == "video" else None,
  }, prefer="return=representation")
  return go(f"/booking/{rows[0]['id']}", "Booking started. Pay to confirm it.")
 def next_url(bid):
@@ -1424,7 +1527,7 @@ def booking_cancel(bid):
 def booking_confirm(bid):
  db_update("bookings", bid, {"status": "confirmed"})
  return go("/manage", "Payment confirmed")
-def staff_card(b):
+def staff_card(b, bits=None):
  s = svc_of(b)
  confirm = ""
  if b["status"] in ("awaiting_confirmation", "awaiting_payment"):
@@ -1450,7 +1553,7 @@ def staff_card(b):
  return (
  f'<div class="card"><div class="between"><div><b>{esc(b.get("patient_name") or "Patient")}</b>'
  f'<div class="muted sm">{esc(s[2])}</div></div>{booking_chip(b)}</div>'
- f'<div><b>{fmt_dt(b["starts_at"])}</b> · {rupees(b["amount"])}</div>{reach}{utr}'
+ f'<div><b>{fmt_dt(b["starts_at"])}</b> · {rupees(b["amount"])}</div>{reach}{utr}{ak_visit.staff_extra(b, bits)}'
  f'<div class="row">{confirm}{join}</div>{change_controls(b, "/manage")}</div>'
  )
 BLOOD = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]
@@ -1471,13 +1574,18 @@ def account_page():
  f'<p>{esc(g.user["email"])}</p></div><div class="date" style="background:rgba(255,255,255,.2);color:#fff">{initial}</div></div></div>'
  + ak_home.rows((
  ("/visits", ak_home.I_CAL, "My bookings", "Your appointments, past and upcoming"),
+ ("/family", ak_home.I_TEAM, "My family", "Book for your children, parents or partner"),
+ ("/payments", I_RUPEE, "Payments and receipts", "Every payment, with a receipt to download"),
  ("/reports", ak_home.I_DOC, "My reports", "X-rays, scans and test reports"),
+ ("/emergency-card", ak_home.I_SHIELD, "Emergency card", "Blood group, allergies and who to call"),
  ("/lang/" + ("en" if hi else "hi") + "?next=/account", ak_home.I_GLOBE, "Language: " + ("हिन्दी" if hi else "English"), "Tap to change to " + ("English" if hi else "हिन्दी")),
  ("/help", ak_home.I_HELP, "Help", "Answers to common questions"),
  ("/feedback", ak_home.I_MAIL, "Send feedback", "Tell the clinic what to fix or add"),
+ ("/share", ak_home.I_HEART, "Share AK Healthcare", "Send the app to family and friends"),
  ("/privacy", ak_home.I_LOCK, "Privacy", "How your data is kept safe"),
  ("/export", ak_home.I_DOWN, "Download my data", "A copy of everything you saved"),
  ))
+ + reminder_card("Reminders and alerts", "Medicine reminders, appointment reminders and messages from your doctor arrive on this phone, even when the app is closed.")
  + text_size_card()
  + '<form method="post" action="/account/save" class="card form"><h3>My personal details</h3>'
  '<div class="muted sm">Only you can see these. The clinic does not see them unless you tell them. Every box is optional.</div>'
@@ -1492,7 +1600,7 @@ def account_page():
  '<button class="btn">Save my details</button></form>'
  '<form method="post" action="/logout"><button class="btn ghost" style="width:100%">Sign out</button></form>'
  )
- return page(body, None, True)
+ return page(body, None, True, ak_calls.push_script())
 @app.post("/account/save")
 @authed
 def account_save():
@@ -1540,8 +1648,9 @@ def manage():
  ("Confirmed", [b for b in rows if b["status"] == "confirmed" and parse_ts(b["starts_at"]) >= recent]),
  ("Past and cancelled", [b for b in rows if b["status"] == "cancelled" or (b["status"] == "confirmed" and parse_ts(b["starts_at"]) < recent)][::-1][:20]),
  ]
+ bits = ak_visit.staff_bits([b for _, items in groups for b in items])  # owners: pre-visit forms, notes, ratings
  sections = "".join(
- f'<h3>{t} ({len(items)})</h3>' + ("".join(staff_card(b) for b in items) if items else '<p class="muted sm">None.</p>') for t, items in groups
+ f'<h3>{t} ({len(items)})</h3>' + ("".join(staff_card(b, bits) for b in items) if items else '<p class="muted sm">None.</p>') for t, items in groups
  )
  owner = (g.user.get("email") or "").lower() in OWNER_EMAILS
  people = "".join(f'<div class="sm mono">{esc(r["email"])}</div>' for r in staff)
@@ -1552,7 +1661,8 @@ def manage():
  body = (
  "<h2>Clinic dashboard</h2>"
  + (ak_calls.owner_panel() if owner else "")
- + "<h2>Bookings</h2><a class=\"btn ghost sm\" href=\"/reports/all\">Patient reports</a><p class=\"muted\">Check each payment in GPay, then confirm. For a confirmed video call, the patient calls you inside the app at the booked time.</p>"
+ + "<h2>Bookings</h2><div class=\"row\"><a class=\"btn ghost sm\" href=\"/reports/all\">Patient reports</a>" + ('<a class="btn ghost sm" href="/notes">Visit notes you wrote</a>' if owner else "") + "</div><p class=\"muted\">Check each payment in GPay, then confirm. For a confirmed video call, the patient calls you inside the app at the booked time. After a consultation, tap <b>Write visit notes</b> to send the patient your notes and prescription.</p>"
+ + ak_visit.ratings_summary(bits)
  + sections
  + f'<div class="card"><h3>Clinic staff</h3>{people}<div class="muted sm">People listed here can confirm payments and change any booking. They must sign in with this email.</div>{add}</div>'
  )
@@ -3208,25 +3318,77 @@ for _alias, _target in {"/contact-us": "/contact", "/about-us": "/about", "/refu
 
 
 
+# Every signed-in page: (1) if this phone already allows notifications, make sure it is registered for push (once a day),
+# so medicine, call and follow-up reminders reach it even when the app is closed (the server sends them, see
+# send_dose_reminders); (2) while the app is open, a banner shows doses that are due and not yet ticked.
 REMIND_JS = """<script>(function(){
-var rc=document.getElementById('rem-card'),T='💊 Medicine time · दवा का समय';
-function st(){return !('Notification' in window)?'na':Notification.permission==='granted'?'on':Notification.permission==='denied'?'off':'def';}
-function paint(){if(!rc)return;var s=st(),i,e=rc.querySelectorAll('[data-s]'),b=document.getElementById('rem-btn');for(i=0;i<e.length;i++){e[i].hidden=e[i].getAttribute('data-s')!==s;}if(b)b.hidden=s!=='def';}
-function key(){return 'akrem'+new Date().toDateString();}
-function seen(){try{return JSON.parse(localStorage.getItem(key())||'[]');}catch(e){return [];}}
-function mark(k){try{var s=seen();s.push(k);localStorage.setItem(key(),JSON.stringify(s));}catch(e){}}
+var K='__VAPID__';
+function u8(s){var p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/')),a=new Uint8Array(r.length);for(var i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a;}
+try{if(K&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&Notification.permission==='granted'){var dk='akps'+new Date().toDateString();
+if(!localStorage.getItem(dk)){navigator.serviceWorker.register('/sw.js').then(function(){return navigator.serviceWorker.ready;}).then(function(r){return r.pushManager.getSubscription().then(function(s){return s||r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(K)});});})
+.then(function(s){return fetch('/api/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(s.toJSON())});}).then(function(r){if(r.ok)localStorage.setItem(dk,'1');}).catch(function(){});}}}catch(e){}
 function banner(list){var b=document.getElementById('dose-bn');if(!list.length){if(b){b.remove();}return;}
 if(!b){b=document.createElement('a');b.id='dose-bn';b.href='/meds';b.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:8;max-width:520px;margin:0 auto;background:#231213;color:#fff;border-radius:16px;padding:12px 16px;text-decoration:none;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.25)';document.body.appendChild(b);}
-b.textContent='💊 '+list[0].name+' · '+list[0].slot+(list.length>1?' (+'+(list.length-1)+')':'')+'  ·  दवा का समय / Medicine time';}
-function show(d){var o={body:d.name+(d.dose?' · '+d.dose:'')+' · '+d.slot,tag:'dose-'+d.id+'-'+d.slot,icon:'/icon-192.png'};
-function fb(){try{new Notification(T,o);}catch(e){}}
-if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').then(function(){return navigator.serviceWorker.ready;}).then(function(r){r.showNotification(T,o);}).catch(fb);}else{fb();}}
-function poll(){if(!window.fetch)return;
-fetch('/api/doses',{credentials:'same-origin',headers:{Accept:'application/json'}}).then(function(r){var c=r.headers.get('content-type')||'';return r.ok&&c.indexOf('json')>-1?r.json():null;}).then(function(j){if(!j)return;var due=j.due||[];banner(location.pathname==='/meds'?[]:due);
-if(st()==='on'){due.forEach(function(d){var k=d.id+'@'+d.slot;if(seen().indexOf(k)<0){mark(k);show(d);}});}}).catch(function(){});}
-if(rc){var bt=document.getElementById('rem-btn');if(bt){bt.onclick=function(){try{var r=Notification.requestPermission(function(){paint();poll();});if(r&&r.then){r.then(function(){paint();poll();});}}catch(e){}};}paint();}
+b.textContent='💊 '+list[0].name+' · '+(list[0].label||list[0].slot)+(list.length>1?' (+'+(list.length-1)+')':'')+'  ·  दवा का समय / Medicine time';}
+function poll(){if(!window.fetch||document.hidden)return;
+fetch('/api/doses',{credentials:'same-origin',headers:{Accept:'application/json'}}).then(function(r){var c=r.headers.get('content-type')||'';return r.ok&&c.indexOf('json')>-1?r.json():null;}).then(function(j){if(!j)return;banner(location.pathname==='/meds'?[]:(j.due||[]));}).catch(function(){});}
 poll();setInterval(poll,60000);document.addEventListener('visibilitychange',function(){if(!document.hidden){poll();}});
 })();</script>"""
+# Under every date-and-time box: the chosen time in words with AM or PM, so nobody books 8 PM meaning 8 AM.
+WHEN_JS = """<script>(function(){document.querySelectorAll('input[type="datetime-local"]').forEach(function(i){
+var d=document.createElement('div');d.className='muted sm';d.setAttribute('aria-live','polite');var a=document.createElement('span');a.textContent='You picked:';var b=document.createElement('b');d.appendChild(a);d.appendChild(document.createTextNode(' '));d.appendChild(b);
+function upd(){var v=i.value?new Date(i.value):null;if(!v||isNaN(v)){d.hidden=true;return;}d.hidden=false;
+var h=v.getHours(),m=v.getMinutes();b.textContent=v.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})+', '+((h%12)||12)+':'+(m<10?'0':'')+m+' '+(h<12?'AM':'PM');}
+(i.closest('label')||i).insertAdjacentElement('afterend',d);i.addEventListener('input',upd);i.addEventListener('change',upd);upd();});})();</script>"""
+def send_dose_reminders():
+ """Called every minute by /api/cron/reminders: push each due dose to the patient's phones (at the time, and again
+ 30 minutes later if it is still not ticked). due_doses() in SQL picks them and remembers what was sent."""
+ try:
+  r = http("POST", "/rest/v1/rpc/due_doses", None, data=json.dumps({"p_secret": ak_calls.server_secret()}))
+  due = r.json() if r.ok else []
+ except Exception:
+  return 0
+ def one(d):
+  again = d.get("kind") == "again"
+  body = d["name"] + (f' · {d["dose"]}' if d.get("dose") else "") + f' · {t12(d["slot"])}'
+  return ak_calls.push_to(d["user"], {
+   "t": "dose", "tag": f"dose-{d['id']}-{d['slot']}", "url": "/meds", "dose": {"id": d["id"], "slot": d["slot"]},
+   "title": "💊 Did you take it? · दवा ली?" if again else "💊 Medicine time · दवा का समय",
+   "body": body + (" · Tap ✓ Taken once you have." if again else ""),
+  }, ttl=1800)
+ if not due:
+  return 0
+ with ThreadPoolExecutor(min(8, len(due))) as ex:
+  return sum(ex.map(one, due))
+@app.post("/api/dose/taken")
+def api_dose_taken():
+ """The ✓ Taken button on a medicine notification (sent by the service worker with the patient's own cookies)."""
+ u = session()
+ if not u:
+  return app.response_class('{"error":"sign in"}', status=401, mimetype="application/json")
+ g.user = u
+ d = request.get_json(silent=True) or {}
+ try:
+  mid, slot = int(d.get("id")), str(d.get("slot") or "")
+ except (TypeError, ValueError):
+  return app.response_class('{"error":"bad request"}', status=400, mimetype="application/json")
+ rows = db_get("medicines", id=f"eq.{mid}", user_id=f"eq.{u['id']}", select="id,times")
+ if not rows or slot not in (rows[0].get("times") or []):
+  return app.response_class('{"error":"not found"}', status=404, mimetype="application/json")
+ if not db_get("medicine_logs", medicine_id=f"eq.{mid}", slot=f"eq.{slot}", taken_on=f"eq.{today()}", select="id"):
+  db_insert("medicine_logs", {"medicine_id": mid, "slot": slot, "taken_on": today()})
+ resp = app.response_class('{"ok":true}', mimetype="application/json")
+ if u["new"]:
+  set_session(resp, u["new"])
+ return resp
+@app.post("/push/test")
+@authed
+def push_test():
+ n = ak_calls.push_to(g.user["id"], {"t": "test", "tag": "ak-test", "title": "✓ AK Healthcare", "url": "/meds",
+                                      "body": "Notifications work on this phone. Your reminders will look like this."}, ttl=300)
+ if n:
+  return go(request.referrer if (request.referrer or "").startswith(request.host_url) else "/meds", "Test sent. It should arrive in a few seconds.")
+ return go(request.referrer if (request.referrer or "").startswith(request.host_url) else "/meds", "This phone is not set up yet. Tap Turn on reminders on this phone first.", True)
 
 
 @app.get("/sw.js")
@@ -3249,7 +3411,7 @@ def api_doses():
  for m in meds:
   for t in m.get("times") or []:
    if lo <= t <= hm and not any(l["medicine_id"] == m["id"] and l["slot"] == t for l in logs):
-    due.append({"id": m["id"], "slot": t, "name": m["name"], "dose": m.get("dose") or ""})
+    due.append({"id": m["id"], "slot": t, "label": t12(t), "name": m["name"], "dose": m.get("dose") or ""})
  due.sort(key=lambda d: d["slot"])
  r = app.response_class(json.dumps({"due": due}), mimetype="application/json")
  r.headers["Cache-Control"] = "no-store"
@@ -3259,7 +3421,9 @@ def api_doses():
 EXPORT_TABLES = [("profile", "profiles", None), ("vitals", "vitals", "measured_at.desc"), ("medicines", "medicines", "created_at"),
                  ("medicine_doses_taken", "medicine_logs", "taken_on.desc"), ("appointments", "appointments", "starts_at.desc"),
                  ("bookings", "bookings", "starts_at.desc"), ("reports", "reports", "report_date.desc"),
-                 ("health_plans", "health_plans", "created_at.desc"), ("daily_checkins", "pulse_logs", "day.desc"), ("care_team", "care_team", "id")]
+                 ("health_plans", "health_plans", "created_at.desc"), ("daily_checkins", "pulse_logs", "day.desc"), ("care_team", "care_team", "id"),
+                 ("doctor_visit_notes", "visit_notes", "created_at.desc"), ("pre_visit_forms", "visit_intake", "updated_at.desc"),
+                 ("my_ratings", "visit_ratings", "created_at.desc"), ("family_members", "family_members", "created_at")]
 
 
 @app.get("/export")
@@ -3706,3 +3870,5 @@ import ak_checks  # noqa: E402  a real doctor checks AI answers; teeth photo che
 import ak_dose  # noqa: E402  child medicine dose calculator for the clinic's doctors
 import ak_home  # noqa: E402  simple layout for patients: home buttons, /doctor and /health hubs
 import ak_doctors  # noqa: E402  doctor profiles (/doctors), owners edit them; photos once the owner sends them
+import ak_visit  # noqa: E402  doctor's notes and prescription, receipts, calendar, pre-visit form, ratings, follow-ups
+import ak_tools  # noqa: E402  family members, emergency card, BMI, camera and microphone test, share the app

@@ -1,0 +1,702 @@
+"""Around a consultation: the doctor's notes and prescription, receipts, calendar files, the pre-visit form, private
+ratings and follow-up reminders. Added 2026-12-02 after comparing the app with Apollo 24|7, Practo, MyChart and Eka Care.
+
+Tables (supabase/migrations/20261202160000_visit_notes_family_ratings.sql):
+- visit_notes: only the clinic doctors (owner accounts) write them, at /notes/<booking>/write. The database stamps the
+  patient (from the booking), the doctor (from the signed-in account) and the times; only the doctor who wrote them can
+  change them; the patient reads their own. This is the doctor's own prescription, not AI: the no-blame filter does not
+  touch it, and the AI reads it (ak_ai.record_text) and never contradicts it.
+- visit_intake: the patient's pre-visit form for a booking (why they come, since when, allergies, current medicines).
+  Allergies and medicines are filled from the patient's own data and sent only if the patient sends the form.
+  Only the clinic doctors read it (not reception).
+- visit_ratings: one private 1 to 5 star rating per finished consultation; only the owners read them.
+- due_followups(): the cron (/api/cron/reminders) sends a push on the follow-up date the doctor wrote.
+"""
+import json
+from datetime import datetime, timedelta, timezone
+from urllib.parse import quote
+
+from flask import g, request
+
+import ak_app as A
+import ak_doctors
+from ak_app import app, esc
+from ak_calls import push_to, server_secret
+
+DOC_NAMES = {k: v[0] for k, v in ak_doctors.DOCS.items()}
+SLOTS = (("morning", "Morning", "08:00"), ("afternoon", "Afternoon", "14:00"), ("evening", "Evening", "20:00"),
+         ("night", "Night", "22:00"), ("sos", "Only when needed", None))
+FOOD = (("", "Any time"), ("after", "After food"), ("before", "Before food"), ("empty", "Empty stomach"))
+SINCE = (("today", "Today"), ("days", "2 to 3 days"), ("week", "About a week"), ("month", "About a month"), ("longer", "Longer"))
+MAX_MEDS = 12
+
+VCSS = """<style>
+.rx{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:14px;box-shadow:var(--shadow)}
+.rx-head{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;border-bottom:2px solid var(--brand);padding-bottom:12px}
+.rx-brand{display:flex;gap:10px;align-items:center}.rx-brand svg{width:40px;height:40px;flex:none}
+.rx-brand b,.rx-doc b{display:block;font-size:17px}.rx-brand small,.rx-doc small{display:block;color:var(--muted);font-size:12.5px}
+.rx-doc{text-align:right}
+.rx-pt{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.rx-pt small,.rx-sec small{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.rx-sec p{margin:2px 0 0;white-space:pre-line}
+.rx-meds{margin:6px 0 0;padding-left:22px;display:flex;flex-direction:column;gap:10px}
+.rx-meds li b{font-size:16px}
+.rxsym{font:700 24px/1 Georgia,serif;color:var(--brand);margin-right:6px}
+.rx-sig{text-align:right;border-top:1px dashed var(--line);padding-top:10px}.rx-sig small{display:block;color:var(--muted)}
+.rcpt{display:flex;flex-direction:column}.rcpt .item{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.rcpt .item span:first-child{color:var(--muted)}.rcpt .item b{text-align:right}
+.rcpt .total b{font-size:20px;color:var(--brand)}
+.paid-stamp{display:inline-block;border:2px solid var(--brand);color:var(--brand);border-radius:8px;padding:2px 10px;font-weight:800;letter-spacing:.12em;transform:rotate(-4deg)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}.acts details{position:relative}
+.acts details>summary{list-style:none}.acts details>summary::-webkit-details-marker{display:none}
+.acts .pop{position:absolute;z-index:5;top:calc(100% + 6px);left:0;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px;display:flex;flex-direction:column;min-width:220px}
+.acts .pop a{padding:10px 12px;border-radius:10px;font-weight:600}.acts .pop a:hover{background:var(--brand-50)}
+.medrow{border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.medrow .slots{display:flex;flex-wrap:wrap;gap:6px 14px}.medrow .slots label{flex-direction:row;align-items:center;gap:6px;font-weight:600}
+.stars{display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:2px}
+.stars input{position:absolute;opacity:0;width:1px;height:1px}
+.stars label{display:inline-block!important;font-size:36px;line-height:1;color:#E9CFCF;cursor:pointer;padding:2px}
+.stars input:checked~label,.stars label:hover,.stars label:hover~label{color:var(--brand)}
+.stars input:focus-visible+label{outline:3px solid #B71C1C;border-radius:6px}
+.starline{color:var(--brand);letter-spacing:2px;font-size:18px}
+@media print{header.bar,nav.tabs,.foot,.noprint,.toast,#akb,#akp{display:none!important}body{background:#fff!important}main{padding:0!important}
+.rx{border:0;box-shadow:none;padding:0}.card{box-shadow:none}}
+</style>"""
+
+
+def _t(v, n):
+    """One tidy piece of typed text, at most n characters (line breaks kept, extra blank lines dropped)."""
+    rows = [" ".join(r.split()) for r in str(v or "").replace("\r", "").split("\n")]
+    return "\n".join(r for r in rows if r).strip()[:n]
+
+
+def is_owner():
+    return (g.user.get("email") or "").lower() in A.OWNER_EMAILS
+
+
+def my_doc():
+    import ak_chat
+    return ak_chat.my_doctor()
+
+
+def doc_key_of(b):
+    d = (b.get("doctor") or "").lower()
+    return "sid" if "siddharth" in d else "anil"
+
+
+def book_again_url(b):
+    if b["kind"] == "video":
+        return "/telehealth"
+    return f"/visits?service={doc_key_of(b)}#book"
+
+
+def paid(b):
+    return b["status"] != "cancelled" and bool(b.get("paid_at") or b["status"] == "confirmed")
+
+
+def date_word(iso):
+    try:
+        d = datetime.fromisoformat(str(iso)[:10])
+    except ValueError:
+        return esc(iso)
+    return d.strftime("%a %d %b %Y").replace(" 0", " ")
+
+
+def one(table, **params):
+    rows = A.db_get(table, **params)
+    return rows[0] if rows else None
+
+
+def stars_txt(n):
+    n = int(n or 0)
+    return f'<span class="starline" aria-label="{n} of 5 stars">{"★" * n}{"☆" * (5 - n)}</span>'
+
+
+def when_line(m, html=False):
+    """'Morning · Night · After food · 5 days'. html=True wraps each word in its own span so Hindi can swap it."""
+    w = (lambda t: f"<span>{t}</span>") if html else (lambda t: t)
+    bits = [w(lab) for key, lab, _ in SLOTS if key in (m.get("when") or [])]
+    if m.get("food"):
+        bits.append(w(dict(FOOD).get(m["food"], "")))
+    if m.get("days"):
+        bits.append(f'{m["days"]} ' + w("day" if int(m["days"]) == 1 else "days"))
+    return " · ".join(bits)
+
+
+# ------------------------------------------------------------------ the booking page and the clinic's bookings list
+def booking_extras(b, finished):
+    """Patient's booking page: (actions under the summary, cards below the main card)."""
+    bid = b["id"]
+    notes, intake, rating, prof, meds = A.par(
+        lambda: one("visit_notes", booking_id=f"eq.{bid}"),
+        lambda: one("visit_intake", booking_id=f"eq.{bid}"),
+        lambda: one("visit_ratings", booking_id=f"eq.{bid}"),
+        lambda: one("profiles", user_id=f"eq.{g.user['id']}", select="allergies"),
+        lambda: A.db_get("medicines", user_id=f"eq.{g.user['id']}", active="is.true", select="name,dose", limit="30"),
+    )
+    live = b["status"] != "cancelled"
+    future = A.parse_ts(b["starts_at"]) > A.now()
+    acts = []
+    if live and future:
+        acts.append(cal_menu(b))
+    if paid(b):
+        acts.append(f'<a class="btn ghost sm" href="/booking/{bid}/receipt">Receipt</a>')
+    if live and b["kind"] == "video" and not finished:
+        acts.append('<a class="btn ghost sm" href="/call-test">Test camera and microphone</a>')
+    if finished or not live:
+        acts.append(f'<a class="btn ghost sm" href="{book_again_url(b)}">Book again</a>')
+    top = f'<div class="acts noprint">{"".join(acts)}</div>' if acts else ""
+    cards = ""
+    if notes:
+        cards += notes_card(notes)
+    elif finished:
+        cards += ('<div class="card"><h3>Doctor\'s notes</h3><p class="muted sm">If the doctor writes notes or a prescription '
+                  'for this consultation, they appear here and on the Doctor\'s notes page.</p></div>')
+    if live and not finished:
+        cards += intake_card(b, intake, prof, meds)
+    if finished and paid(b):
+        cards += rating_card(b, rating)
+    return top, VCSS + cards
+
+
+def cal_menu(b):
+    start = A.parse_ts(b["starts_at"]).astimezone(timezone.utc)
+    end = start + timedelta(minutes=10 if b["kind"] == "video" else 30)
+    title = ("Video call with " if b["kind"] == "video" else "Appointment with ") + (b.get("doctor") or "the doctor")
+    link = request.host_url.rstrip("/") + f"/booking/{b['id']}"
+    gcal = ("https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + quote(title + " (AK Healthcare)")
+            + "&dates=" + start.strftime("%Y%m%dT%H%M%SZ") + "/" + end.strftime("%Y%m%dT%H%M%SZ")
+            + "&details=" + quote("Open AK Healthcare at the booked time: " + link))
+    return ('<details><summary class="btn ghost sm">Add to calendar</summary><div class="pop">'
+            f'<a href="{esc(gcal)}" target="_blank" rel="noopener">Google Calendar</a>'
+            f'<a href="/booking/{b["id"]}/calendar.ics">iPhone, Outlook or other (.ics)</a></div></details>')
+
+
+def notes_card(n):
+    meds = n.get("medicines") or []
+    bits = []
+    if n.get("diagnosis"):
+        bits.append(f'<p class="sm">{esc(n["diagnosis"][:160])}{"…" if len(n["diagnosis"]) > 160 else ""}</p>')
+    small = []
+    if meds:
+        small.append(f'{len(meds)} <span>{"medicine" if len(meds) == 1 else "medicines"}</span>')
+    if n.get("follow_up"):
+        small.append(f'<span>Follow-up</span> {date_word(n["follow_up"])}')
+    line = f'<div class="muted sm">{" · ".join(small)}</div>' if small else ""
+    return (f'<div class="card"><h3>Your doctor\'s notes</h3><div class="muted sm">{DOC_NAMES.get(n["doctor"], "Your doctor")}</div>'
+            f'{"".join(bits)}{line}<div class="row"><a class="btn" href="/notes/{n["booking_id"]}">Open notes and prescription</a></div></div>')
+
+
+def intake_card(b, it, prof, meds):
+    bid = b["id"]
+    allergies = (it or {}).get("allergies") if it else ((prof or {}).get("allergies") or "")
+    cur = (it or {}).get("current_meds") if it else ", ".join(
+        (m["name"] + (f' {m["dose"]}' if m.get("dose") else "")) for m in meds)
+    since = "".join(f'<option value="{k}"{" selected" if (it or {}).get("since") == k else ""}>{lab}</option>' for k, lab in SINCE)
+    form = (
+        f'<form method="post" action="/booking/{bid}/intake" class="form" style="margin-top:8px">'
+        f'<label>Why are you seeing the doctor?<input name="reason" maxlength="300" required value="{esc((it or {}).get("reason") or "")}" placeholder="For example: tooth pain on the left side"></label>'
+        f'<label>Since when?<select name="since"><option value="">Not sure</option>{since}</select></label>'
+        f'<label>Anything else the doctor should know<textarea name="details" maxlength="1500" rows="3" placeholder="Other problems, earlier treatment, questions you want to ask">{esc((it or {}).get("details") or "")}</textarea></label>'
+        f'<label>Allergies<input name="allergies" maxlength="500" value="{esc(allergies or "")}" placeholder="None"></label>'
+        f'<label>Medicines you take now<textarea name="current_meds" maxlength="1000" rows="2" placeholder="None">{esc(cur or "")}</textarea></label>'
+        '<div class="muted sm">Only the clinic\'s doctors see this. Check the allergies and medicines before you send.</div>'
+        f'<button class="btn">{"Save changes" if it else "Send to the doctor"}</button></form>'
+    )
+    if it:
+        since_w = dict(SINCE).get(it.get("since") or "", "")
+        return ('<div class="card"><h3>Before your visit ✓</h3>'
+                f'<p class="sm"><span>You told the doctor:</span> <b>{esc(it["reason"])}</b>' + (f' · <span>{since_w}</span>' if since_w else "") + '</p>'
+                f'<details><summary class="link">Change what you sent</summary>{form}</details></div>')
+    return ('<div class="card"><h3>Before your visit</h3><p class="muted sm">Tell the doctor why you are coming. '
+            'It takes a minute and saves time in your consultation.</p>' + form + '</div>')
+
+
+def rating_card(b, r):
+    if r:
+        return (f'<div class="card"><h3>Your rating</h3><p>{stars_txt(r["stars"])}</p>'
+                '<p class="muted sm">Thank you. Only the clinic sees your rating.</p></div>')
+    radios = "".join(f'<input type="radio" name="stars" value="{i}" id="st{i}" aria-label="{i} of 5"{" required" if i == 5 else ""}>'
+                     f'<label for="st{i}" title="{i} of 5">★</label>' for i in range(5, 0, -1))
+    return (f'<form method="post" action="/booking/{b["id"]}/rate" class="card form"><h3>How was your consultation?</h3>'
+            f'<div class="stars" role="radiogroup" aria-label="Rating">{radios}</div>'
+            '<label>Anything to tell the clinic? (optional)<textarea name="comment" maxlength="1000" rows="2"></textarea></label>'
+            '<div class="muted sm">Only the clinic sees your rating. It helps the doctors improve.</div>'
+            '<button class="btn">Send rating</button></form>')
+
+
+def staff_bits(bookings):
+    """/manage, owner accounts: pre-visit forms, notes and ratings for the listed bookings, in three queries."""
+    ids = ",".join(str(b["id"]) for b in bookings)
+    if not ids or not is_owner():
+        return {}
+    flt = f"in.({ids})"
+    it, nt, rt = A.par(lambda: A.db_get("visit_intake", booking_id=flt),
+                       lambda: A.db_get("visit_notes", booking_id=flt, select="booking_id,doctor,follow_up"),
+                       lambda: A.db_get("visit_ratings", booking_id=flt))
+    return {"intake": {r["booking_id"]: r for r in it}, "notes": {r["booking_id"]: r for r in nt},
+            "ratings": {r["booking_id"]: r for r in rt}}
+
+
+def staff_extra(b, bits):
+    """Lines on one booking in /manage (owner accounts only)."""
+    if not bits:
+        return ""
+    out = ""
+    it = bits["intake"].get(b["id"])
+    if it:
+        since_w = dict(SINCE).get(it.get("since") or "", "")
+        more = "".join(f'<div class="sm"><span class="muted">{lab}:</span> {esc(it[k])}</div>'
+                       for k, lab in (("details", "More"), ("allergies", "Allergies"), ("current_meds", "Medicines now")) if it.get(k))
+        out += (f'<div class="sm"><span class="muted">Reason:</span> <b>{esc(it["reason"])}</b>' + (f' · {since_w}' if since_w else "") + "</div>"
+                + (f'<details><summary class="link sm">Pre-visit form</summary>{more}</details>' if more else ""))
+    if b["status"] != "cancelled":
+        nt = bits["notes"].get(b["id"])
+        if nt:
+            out += (f'<div class="row"><a class="btn ghost sm" href="/notes/{b["id"]}">Visit notes ✓</a>'
+                    + (f'<span class="muted sm"><span>Follow-up</span> {date_word(nt["follow_up"])}</span>' if nt.get("follow_up") else "") + "</div>")
+        elif A.parse_ts(b["starts_at"]) <= A.now() + timedelta(hours=1) and paid(b):
+            out += f'<div class="row"><a class="btn sm" href="/notes/{b["id"]}/write">Write visit notes</a></div>'
+    rt = bits["ratings"].get(b["id"])
+    if rt:
+        out += f'<div class="sm">{stars_txt(rt["stars"])}' + (f' <span class="muted">“{esc(rt["comment"])}”</span>' if rt.get("comment") else "") + "</div>"
+    return out
+
+
+def ratings_summary(bits):
+    rs = list((bits or {}).get("ratings", {}).values())
+    if not rs:
+        return ""
+    avg = sum(r["stars"] for r in rs) / len(rs)
+    return (f'<div class="card"><div class="between"><div><div class="lbl">Patient ratings</div><b style="font-size:22px">{avg:.1f}</b> '
+            f'{stars_txt(round(avg))}</div><div class="muted sm">{len(rs)} <span>{"rating" if len(rs) == 1 else "ratings"}</span></div></div>'
+            '<div class="muted sm">Private: only the owners see ratings.</div></div>')
+
+
+# ------------------------------------------------------------------ pre-visit form and rating (patient)
+def _own_booking(bid):
+    b = one("bookings", id=f"eq.{bid}")
+    return b if b and b["user_id"] == g.user["id"] else None
+
+
+@app.post("/booking/<int:bid>/intake")
+@A.authed
+def intake_save(bid):
+    b = _own_booking(bid)
+    if not b or b["status"] == "cancelled":
+        return A.go("/visits", "Booking not found.", True)
+    f = request.form
+    row = {"reason": _t(f.get("reason"), 300), "since": f.get("since") if f.get("since") in dict(SINCE) else None,
+           "details": _t(f.get("details"), 1500) or None, "allergies": _t(f.get("allergies"), 500) or None,
+           "current_meds": _t(f.get("current_meds"), 1000) or None}
+    if not row["reason"]:
+        return A.go(f"/booking/{bid}", "Write why you are seeing the doctor.", True)
+    if one("visit_intake", booking_id=f"eq.{bid}", select="booking_id"):
+        A.db("PATCH", "visit_intake", {"booking_id": f"eq.{bid}"}, row, "return=minimal")
+    else:
+        A.db("POST", "visit_intake", body={"booking_id": bid, **row}, prefer="return=minimal")
+    return A.go(f"/booking/{bid}", "Sent to the doctor")
+
+
+@app.post("/booking/<int:bid>/rate")
+@A.authed
+def rate_save(bid):
+    b = _own_booking(bid)
+    try:
+        stars = int(request.form.get("stars", "0"))
+    except ValueError:
+        stars = 0
+    if not b or not paid(b):
+        return A.go("/visits", "Booking not found.", True)
+    if not 1 <= stars <= 5:
+        return A.go(f"/booking/{bid}", "Tap a star to rate.", True)
+    if A.parse_ts(b["starts_at"]) > A.now():
+        return A.go(f"/booking/{bid}", "You can rate after your consultation.", True)
+    r = A.http("POST", "/rest/v1/visit_ratings", g.user["token"], data=json.dumps(
+        {"booking_id": bid, "stars": stars, "comment": _t(request.form.get("comment"), 1000) or None}), headers={"Prefer": "return=minimal"})
+    if r.status_code == 409:
+        return A.go(f"/booking/{bid}", "You have already rated this consultation.")
+    if not r.ok:
+        raise A.Fail(A.err_msg(r), r.status_code)
+    return A.go(f"/booking/{bid}", "Thank you for your rating")
+
+
+# ------------------------------------------------------------------ receipt, calendar file, payments
+@app.get("/booking/<int:bid>/receipt")
+@A.authed
+def receipt(bid):
+    b = one("bookings", id=f"eq.{bid}")  # the patient's own, or any for clinic staff (row-level security)
+    if not b or not paid(b):
+        return A.go("/visits", "There is no receipt for this booking yet.", True)
+    s = A.svc_of(b)
+    when_paid = b.get("paid_at") or b.get("updated_at") or b["created_at"]
+    how = ("<span>Online payment</span>" + (f' · <span class="mono">{esc(b["pay_id"])}</span>' if b.get("pay_id") else "")) if b.get("pay_id") or b.get("paid_at") else (
+        f'UPI · <span class="mono">{esc(b["utr"])}</span>' if b.get("utr") else "<span>Confirmed by the clinic</span>")
+    items = (
+        ("Receipt number", f'<span class="mono">AK-{bid:06d}</span>'),
+        ("Date paid", A.fmt_dt(when_paid)),
+        ("Received from", esc(b.get("patient_name") or g.user.get("name") or "Patient")),
+        ("For", esc(s[2])),
+        ("Appointment", A.fmt_dt(b["starts_at"])),
+        ("Paid by", how),
+        ("Status", "Cancelled" if b["status"] == "cancelled" else "Paid"),
+    )
+    rows_html = "".join(f'<div class="item"><span>{k}</span><b>{v}</b></div>' for k, v in items)
+    body = (
+        '<div class="row noprint" style="justify-content:space-between"><a class="btn ghost sm" href="/booking/' + str(bid) + '">Back to booking</a>'
+        '<button class="btn sm" onclick="print()">Print or save as PDF</button></div>'
+        '<h2>Payment receipt</h2>'
+        f'<div class="rx"><div class="rx-head"><div class="rx-brand">{A.LOGO}<div><b>AK Healthcare</b><small>akhealthcare.site</small></div></div>'
+        f'<div class="rx-doc"><span class="paid-stamp">PAID</span></div></div>'
+        f'<div class="rcpt">{rows_html}<div class="item total"><span>Amount</span><b>{A.rupees(b["amount"])}</b></div></div>'
+        f'<p class="muted sm"><span>Received by</span> <b>{A.LEGAL_NAME}</b> <span>(operator of AK Healthcare).</span> '
+        '<span>This receipt is made by the computer and needs no signature.</span> '
+        '<a class="link" href="/refunds">Refund and cancellation policy</a></p></div>'
+    )
+    return A.page(VCSS + body, "/visits", True)
+
+
+def _ics(s):
+    return str(s).replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+
+
+@app.get("/booking/<int:bid>/calendar.ics")
+@A.authed
+def booking_ics(bid):
+    b = _own_booking(bid)
+    if not b or b["status"] == "cancelled":
+        return A.go("/visits", "Booking not found.", True)
+    start = A.parse_ts(b["starts_at"]).astimezone(timezone.utc)
+    end = start + timedelta(minutes=10 if b["kind"] == "video" else 30)
+    link = request.host_url.rstrip("/") + f"/booking/{bid}"
+    title = ("Video call with " if b["kind"] == "video" else "Appointment with ") + (b.get("doctor") or "the doctor")
+    fmt = lambda d: d.strftime("%Y%m%dT%H%M%SZ")
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//AK Healthcare//Bookings//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+             "BEGIN:VEVENT", f"UID:booking-{bid}@{request.host}", f"DTSTAMP:{fmt(datetime.now(timezone.utc))}",
+             f"DTSTART:{fmt(start)}", f"DTEND:{fmt(end)}", f"SUMMARY:{_ics(title + ' (AK Healthcare)')}",
+             f"DESCRIPTION:{_ics('Open AK Healthcare at the booked time: ' + link)}",
+             f"LOCATION:{_ics('Video call in the AK Healthcare app' if b['kind'] == 'video' else 'At the clinic')}",
+             f"URL:{link}", "BEGIN:VALARM", "TRIGGER:-PT15M", "ACTION:DISPLAY", f"DESCRIPTION:{_ics(title)}", "END:VALARM",
+             "END:VEVENT", "END:VCALENDAR"]
+    r = app.response_class("\r\n".join(lines) + "\r\n", mimetype="text/calendar")
+    r.headers["Content-Disposition"] = f'attachment; filename="ak-healthcare-booking-{bid}.ics"'
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+@app.get("/payments")
+@A.authed
+def payments_page():
+    mine = A.db_get("bookings", user_id=f"eq.{g.user['id']}", order="starts_at.desc", limit="60")
+    done = [b for b in mine if paid(b) or (b["status"] == "cancelled" and (b.get("paid_at") or b.get("pay_id")))]
+    if not done:
+        listing = '<div class="card"><p class="muted">No payments yet. When you pay for a booking, its receipt appears here.</p></div>'
+    else:
+        total = sum(b["amount"] for b in done if b["status"] != "cancelled")
+        listing = (f'<div class="card"><div class="lbl">Paid in total</div><b style="font-size:22px">{A.rupees(total)}</b></div><div class="card">'
+                   + "".join(f'<a class="item rowlink" href="/booking/{b["id"]}/receipt"><div><b>{esc(A.svc_of(b)[2])}</b>'
+                             f'<div class="muted sm">{A.fmt_dt(b["starts_at"])} · {A.rupees(b["amount"])}</div></div>'
+                             f'<span class="chip{" bad" if b["status"] == "cancelled" else ""}">{"Cancelled" if b["status"] == "cancelled" else "Receipt"}</span></a>'
+                             for b in done) + "</div>")
+    body = "<h2>Payments and receipts</h2>" + listing + '<p class="muted sm"><span>Questions about a payment?</span> <a class="link" href="/feedback">Send the clinic a message with the receipt number</a></p>'
+    return A.page(body, "/account", True)
+
+
+# ------------------------------------------------------------------ visit notes: list, view, write
+def _meds_from_form(f):
+    out = []
+    for i in range(MAX_MEDS):
+        name = _t(f.get(f"m{i}_name"), 80)
+        if not name:
+            continue
+        when = [k for k, _, _ in SLOTS if f.get(f"m{i}_{k}")]
+        try:
+            days = int(f.get(f"m{i}_days") or 0)
+        except ValueError:
+            days = 0
+        out.append({"name": name, "dose": _t(f.get(f"m{i}_dose"), 60), "when": when,
+                    "food": f.get(f"m{i}_food") if f.get(f"m{i}_food") in dict(FOOD) else "",
+                    "days": days if 0 < days <= 365 else None, "note": _t(f.get(f"m{i}_note"), 120)})
+    return out
+
+
+def med_rows(meds):
+    shown = max(len(meds) + 1, 2)
+    out = ""
+    for i in range(MAX_MEDS):
+        m = meds[i] if i < len(meds) else {}
+        slots = "".join(f'<label><input type="checkbox" name="m{i}_{k}" value="1"{" checked" if k in (m.get("when") or []) else ""}>{lab}</label>' for k, lab, _ in SLOTS)
+        food = "".join(f'<option value="{k}"{" selected" if (m.get("food") or "") == k else ""}>{lab}</option>' for k, lab in FOOD)
+        out += (f'<div class="medrow"{" hidden" if i >= shown else ""} data-med>'
+                f'<label><span>Medicine</span> {i + 1}<input name="m{i}_name" maxlength="80" value="{esc(m.get("name") or "")}" placeholder="Name and strength"></label>'
+                f'<div class="two"><label>Dose<input name="m{i}_dose" maxlength="60" value="{esc(m.get("dose") or "")}" placeholder="1 tablet"></label>'
+                f'<label>Days<input name="m{i}_days" type="number" min="1" max="365" value="{m.get("days") or ""}" placeholder="Ongoing"></label></div>'
+                f'<div class="slots">{slots}</div>'
+                f'<label>Food<select name="m{i}_food">{food}</select></label>'
+                f'<label>Note<input name="m{i}_note" maxlength="120" value="{esc(m.get("note") or "")}"></label></div>')
+    return out
+
+
+MORE_JS = """<script>(function(){var b=document.getElementById('moremed');if(!b)return;b.onclick=function(){
+var h=document.querySelector('[data-med][hidden]');if(h){h.hidden=false;var i=h.querySelector('input');if(i)i.focus();}
+if(!document.querySelector('[data-med][hidden]'))b.hidden=true;};})();</script>"""
+
+
+@app.route("/notes/<int:bid>/write", methods=["GET", "POST"])
+@A.authed
+def notes_write(bid):
+    if not is_owner() or not my_doc():
+        return A.go("/", "Only the clinic's doctors can write visit notes.", True)
+    b, cur, it = A.par(lambda: one("bookings", id=f"eq.{bid}"), lambda: one("visit_notes", booking_id=f"eq.{bid}"),
+                       lambda: one("visit_intake", booking_id=f"eq.{bid}"))
+    if not b:
+        return A.go("/manage", "Booking not found.", True)
+    if cur and cur["doctor"] != my_doc():
+        return A.go(f"/notes/{bid}", f"Only {DOC_NAMES.get(cur['doctor'])} can change these notes.", True)
+    if request.method == "POST":
+        f = request.form
+        fu = (f.get("follow_up") or "").strip()
+        try:
+            fud = datetime.fromisoformat(fu).date() if fu else None
+        except ValueError:
+            return A.go(f"/notes/{bid}/write", "That follow-up date is not valid.", True)
+        if fud and not (A.now().date() <= fud <= A.now().date() + timedelta(days=730)):
+            return A.go(f"/notes/{bid}/write", "Choose a follow-up date from today up to 2 years ahead.", True)
+        row = {"complaint": _t(f.get("complaint"), 500) or None, "diagnosis": _t(f.get("diagnosis"), 1000) or None,
+               "medicines": _meds_from_form(f), "tests": _t(f.get("tests"), 600) or None,
+               "advice": _t(f.get("advice"), 1500) or None, "follow_up": fud.isoformat() if fud else None}
+        if not any(v for v in row.values()):
+            return A.go(f"/notes/{bid}/write", "Write at least one thing before saving.", True)
+        if cur:
+            A.db("PATCH", "visit_notes", {"booking_id": f"eq.{bid}"}, row, "return=minimal")
+        else:
+            A.db("POST", "visit_notes", body={"booking_id": bid, **row}, prefer="return=minimal")
+        doc = DOC_NAMES.get(my_doc(), "Your doctor")
+        push_to(b["user_id"], {"t": "notes", "tag": f"notes-{bid}", "title": f"📝 {doc} " + ("updated your visit notes" if cur else "wrote your visit notes"),
+                               "body": "Your notes" + (" and prescription" if row["medicines"] else "") + " are ready. Tap to open.",
+                               "url": f"/notes/{bid}"}, ttl=86400)
+        return A.go(f"/notes/{bid}", "Saved. The patient can see it now.")
+    earlier = [n for n in A.db_get("visit_notes", user_id=f"eq.{b['user_id']}", order="created_at.desc", limit="6",
+                                   select="booking_id,doctor,diagnosis,created_at") if n["booking_id"] != bid][:5]
+    v = cur or {}
+    intake = ""
+    if it:
+        since_w = dict(SINCE).get(it.get("since") or "", "")
+        intake = ('<div class="card"><h3>What the patient wrote</h3>'
+                  f'<div><b>{esc(it["reason"])}</b>' + (f' · {since_w}' if since_w else "") + "</div>"
+                  + "".join(f'<div class="sm"><span class="muted">{lab}:</span> {esc(it[k])}</div>'
+                            for k, lab in (("details", "More"), ("allergies", "Allergies"), ("current_meds", "Medicines now")) if it.get(k))
+                  + "</div>")
+    hist = ""
+    if earlier:
+        hist = ('<details class="card"><summary><h3>Earlier notes for this patient</h3></summary>'
+                + "".join(f'<a class="item rowlink" href="/notes/{n["booking_id"]}"><div><b>{A.fmt_dt(n["created_at"])}</b>'
+                          f'<div class="muted sm">{DOC_NAMES.get(n["doctor"], "")} · {esc((n.get("diagnosis") or "")[:80])}</div></div></a>' for n in earlier)
+                + "</details>")
+    complaint = v.get("complaint") or (it or {}).get("reason") or ""
+    body = (
+        "<h2>Visit notes</h2>"
+        f'<div class="card"><b>{esc(b.get("patient_name") or "Patient")}</b><div class="muted sm">{esc(A.svc_of(b)[2])} · {A.fmt_dt(b["starts_at"])}</div></div>'
+        + intake + hist
+        + f'<form method="post" class="card form"><h3>{"Change your notes" if cur else "Write your notes"}</h3>'
+        f'<label>Complaint<input name="complaint" maxlength="500" value="{esc(complaint)}"></label>'
+        f'<label>Findings and diagnosis<textarea name="diagnosis" maxlength="1000" rows="3">{esc(v.get("diagnosis") or "")}</textarea></label>'
+        '<div class="lbl"><span class="rxsym">℞</span> <span>Medicines</span></div>'
+        + med_rows(v.get("medicines") or [])
+        + '<button type="button" class="btn ghost sm" id="moremed">Add another medicine</button>'
+        f'<label>Tests to do<input name="tests" maxlength="600" value="{esc(v.get("tests") or "")}" placeholder="For example: CBC, fasting sugar, X-ray"></label>'
+        f'<label>Advice<textarea name="advice" maxlength="1500" rows="3" placeholder="Food, rest, care at home, when to come back sooner">{esc(v.get("advice") or "")}</textarea></label>'
+        f'<label>Follow-up date<input name="follow_up" type="date" min="{A.today()}" value="{esc(v.get("follow_up") or "")}"></label>'
+        '<div class="muted sm">The patient gets a notification and sees this at once. On the follow-up date they get a reminder to book.</div>'
+        f'<button class="btn">{"Save changes" if cur else "Save and send to the patient"}</button></form>'
+    )
+    return A.page(VCSS + body, "/", True, MORE_JS)
+
+
+def rx_html(n, b):
+    key = n["doctor"]
+    p = ak_doctors.prof(key)
+    quals = f'<small>{esc(p["qualifications"])}</small>' if p.get("qualifications") else ""
+    reg = f'<small><span>Reg.</span> {esc(p["registration"])}</small>' if p.get("registration") else ""
+    sec = lambda lab, val: f'<div class="rx-sec"><small>{lab}</small><p>{esc(val)}</p></div>' if val else ""
+    meds = n.get("medicines") or []
+    med_list = ""
+    if meds:
+        med_list = ('<div class="rx-sec"><small><span class="rxsym">℞</span><span>Medicines</span></small><ol class="rx-meds">'
+                    + "".join(f'<li><b>{esc(m["name"])}</b>' + (f' · <span>{esc(m["dose"])}</span>' if m.get("dose") else "")
+                              + (f'<div class="muted sm">{when_line(m, True)}</div>' if when_line(m) else "")
+                              + (f'<div class="sm">{esc(m["note"])}</div>' if m.get("note") else "") + "</li>" for m in meds)
+                    + "</ol></div>")
+    fu = f'<div class="rx-sec"><small>Follow-up</small><p><b>{date_word(n["follow_up"])}</b></p></div>' if n.get("follow_up") else ""
+    return (
+        f'<div class="rx"><div class="rx-head"><div class="rx-brand">{A.LOGO}<div><b>AK Healthcare</b><small>akhealthcare.site</small></div></div>'
+        f'<div class="rx-doc"><b>{DOC_NAMES.get(key, "Doctor")}</b>{quals}{reg}</div></div>'
+        '<div class="rx-pt">'
+        f'<div><small>Patient</small><b>{esc(b.get("patient_name") or "Patient")}</b></div>'
+        f'<div><small>Date</small><b>{date_word(A.parse_ts(b["starts_at"]).date().isoformat())}</b></div>'
+        f'<div><small>Consultation</small><b>{A.kind_label(b)}</b></div></div>'
+        + sec("Complaint", n.get("complaint")) + sec("Findings and diagnosis", n.get("diagnosis")) + med_list
+        + sec("Tests to do", n.get("tests")) + sec("Advice", n.get("advice")) + fu
+        + f'<div class="rx-sig"><b>{DOC_NAMES.get(key, "Doctor")}</b><small><span>Written on</span> {A.fmt_dt(n["updated_at"])}</small></div>'
+        '<p class="muted sm">Written by your doctor after your consultation. Take medicines only as written here. '
+        'If you feel worse, contact the clinic, and in an emergency call 112.</p></div>'
+    )
+
+
+@app.get("/notes/<int:bid>")
+@A.authed
+def notes_view(bid):
+    n, b = A.par(lambda: one("visit_notes", booking_id=f"eq.{bid}"), lambda: one("bookings", id=f"eq.{bid}"))
+    if not n or not b:
+        return A.go("/notes", "Those notes were not found.", True)
+    mine = b["user_id"] == g.user["id"]
+    acts = ['<button class="btn sm" onclick="print()">Print or save as PDF</button>']
+    if mine and n.get("medicines"):
+        acts.append(f'<form class="inline" method="post" action="/notes/{bid}/to-meds"><button class="btn ghost sm">Add these medicines to my reminders</button></form>')
+    if mine and n.get("follow_up"):
+        acts.append(f'<a class="btn ghost sm" href="{book_again_url(b)}">Book the follow-up</a>')
+    if mine:
+        acts.append(f'<a class="btn ghost sm" href="/chat/d/{n["doctor"]}">Ask the doctor</a>')
+    if is_owner() and n["doctor"] == my_doc():
+        acts.append(f'<a class="btn ghost sm" href="/notes/{bid}/write">Change notes</a>')
+    back = "/notes" if mine else "/manage"
+    body = (f'<div class="row noprint"><a class="btn ghost sm" href="{back}">Back</a></div>'
+            "<h2>Doctor's notes</h2>"
+            + rx_html(n, b)
+            + f'<div class="acts noprint" style="margin-top:12px">{"".join(acts)}</div>')
+    return A.page(VCSS + body, "/doctor" if mine else "/", True)
+
+
+@app.get("/notes")
+@A.authed
+def notes_list():
+    owner_doc = my_doc() if is_owner() else None
+    if owner_doc:
+        notes = A.db_get("visit_notes", doctor=f"eq.{owner_doc}", order="created_at.desc", limit="40")
+    else:
+        notes = A.db_get("visit_notes", user_id=f"eq.{g.user['id']}", order="created_at.desc", limit="40")
+    bks = {}
+    if notes:
+        ids = ",".join(str(n["booking_id"]) for n in notes)
+        bks = {b["id"]: b for b in A.db_get("bookings", id=f"in.({ids})", select="id,patient_name,starts_at,kind,doctor")}
+    today = A.now().date().isoformat()
+    due = [n for n in notes if n.get("follow_up") and n["follow_up"] >= today]
+    top = ""
+    if due and not owner_doc:
+        n = min(due, key=lambda x: x["follow_up"])
+        bk = bks.get(n["booking_id"])
+        top = (f'<div class="card"><h3>Follow-up due</h3><p><b>{date_word(n["follow_up"])}</b> · {DOC_NAMES.get(n["doctor"], "")}</p>'
+               + (f'<a class="btn" href="{book_again_url(bk)}">Book the follow-up</a>' if bk else "") + "</div>")
+    items = ""
+    for n in notes:
+        bk = bks.get(n["booking_id"], {})
+        who = esc(bk.get("patient_name") or "Patient") if owner_doc else DOC_NAMES.get(n["doctor"], "")
+        when = A.fmt_dt(bk["starts_at"]) if bk.get("starts_at") else A.fmt_dt(n["created_at"])
+        meds = len(n.get("medicines") or [])
+        line = esc((n.get("diagnosis") or n.get("complaint") or "")[:90])
+        items += (f'<a class="item rowlink" href="/notes/{n["booking_id"]}"><div><b>{who}</b><div class="muted sm">{when}'
+                  + (f' · {meds} <span>{"medicine" if meds == 1 else "medicines"}</span>' if meds else "") + "</div>"
+                  + (f'<div class="sm">{line}</div>' if line else "") + "</div></a>")
+    listing = f'<div class="card">{items}</div>' if items else (
+        '<div class="card"><p class="muted">No notes yet. After a consultation, your doctor\'s notes and prescription appear here.</p></div>')
+    body = "<h2>Doctor's notes</h2>" + top + listing
+    return A.page(body, "/" if owner_doc else "/doctor", True)
+
+
+@app.post("/notes/<int:bid>/to-meds")
+@A.authed
+def notes_to_meds(bid):
+    n = one("visit_notes", booking_id=f"eq.{bid}")
+    if not n or n["user_id"] != g.user["id"]:
+        return A.go("/notes", "Those notes were not found.", True)
+    have = {str(m.get("name") or "").strip().lower() for m in A.db_get("medicines", user_id=f"eq.{g.user['id']}", active="is.true", select="name")}
+    doc = DOC_NAMES.get(n["doctor"], "your doctor")
+    on = date_word(n["updated_at"][:10])
+    new = []
+    for m in n.get("medicines") or []:
+        if m["name"].strip().lower() in have:
+            continue
+        times = [t for k, _, t in SLOTS if t and k in (m.get("when") or [])]
+        bits = [f"Prescribed by {doc} on {on}"]
+        if m.get("food"):
+            bits.append(dict(FOOD)[m["food"]].lower())
+        if m.get("days"):
+            bits.append(f'for {m["days"]} days')
+        if "sos" in (m.get("when") or []):
+            bits.append("only when needed")
+        if m.get("note"):
+            bits.append(m["note"])
+        new.append({"name": m["name"][:80], "dose": (m.get("dose") or "")[:60] or None, "times": times,
+                    "notes": ", ".join(bits)[:300], "active": True})
+    if not new:
+        return A.go(f"/notes/{bid}", "These medicines are already in My medicines.")
+    A.db("POST", "medicines", body=new, prefer="return=minimal")
+    return A.go("/meds", "Added to My medicines")
+
+
+# ------------------------------------------------------------------ follow-up reminders (called by the cron)
+def send_followups():
+    try:
+        r = A.http("POST", "/rest/v1/rpc/due_followups", None, data=json.dumps({"p_secret": server_secret()}))
+        due = r.json() if r.ok else []
+    except Exception:
+        return 0
+    sent = 0
+    for it in due:
+        doc = DOC_NAMES.get(it.get("doctor"), "Your doctor")
+        sent += push_to(it["user"], {"t": "followup", "tag": f"followup-{it['booking']}", "title": "📅 Follow-up due",
+                                     "body": f"{doc} asked you to come back for a follow-up. Tap to book it.",
+                                     "url": f"/notes/{it['booking']}"}, ttl=86400)
+    return sent
+
+
+def send_visit_reminders():
+    """About 24 hours before every confirmed booking, and 1 hour before a clinic visit (due_visit_reminders in SQL)."""
+    try:
+        r = A.http("POST", "/rest/v1/rpc/due_visit_reminders", None, data=json.dumps({"p_secret": server_secret()}))
+        due = r.json() if r.ok else []
+    except Exception:
+        return 0
+    sent = 0
+    for it in due:
+        doc = it.get("doctor") or "the doctor"
+        at = A.parse_ts(it["starts_at"]).strftime("%I:%M %p").lstrip("0")
+        video = it.get("bkind") == "video"
+        if it["kind"] == "day":
+            title = "📅 Tomorrow: " + ("video call" if video else "clinic visit")
+            body = f"With {doc} at {at}." + (" Open AK Healthcare at that time to start the call." if video else " Please come a little early.")
+        else:
+            title, body = "🏥 Clinic visit in 1 hour", f"With {doc} at {at}. Please come a little early."
+        sent += push_to(it["user"], {"t": "remind", "tag": f"visit-{it['booking']}-{it['kind']}", "title": title, "body": body,
+                                     "url": f"/booking/{it['booking']}"}, ttl=3600)
+    return sent
+
+
+# ------------------------------------------------------------------ what the AI may read (ak_ai.record_text)
+def record_lines(uid):
+    """The doctors' visit notes for the AI, newest first (the AI must follow them and never contradict them)."""
+    try:
+        notes = A.db_get("visit_notes", user_id=f"eq.{uid}", order="created_at.desc", limit="4")
+    except Exception:
+        return []
+    out = []
+    for n in notes:
+        meds = "; ".join(f'{m["name"]} {m.get("dose") or ""} {when_line(m)}'.strip() for m in n.get("medicines") or [])
+        line = f'- {DOC_NAMES.get(n["doctor"], "Doctor")} on {A.fmt_dt(n["created_at"])}'
+        for lab, k in (("complaint", "complaint"), ("diagnosis", "diagnosis"), ("tests", "tests"), ("advice", "advice")):
+            if n.get(k):
+                line += f"; {lab}: {n[k][:300]}"
+        if meds:
+            line += f"; prescribed: {meds[:400]}"
+        if n.get("follow_up"):
+            line += f"; follow-up on {n['follow_up']}"
+        out.append(line)
+    return out
+
+
+def prescribed_names(uid):
+    try:
+        notes = A.db_get("visit_notes", user_id=f"eq.{uid}", select="medicines", order="created_at.desc", limit="10")
+    except Exception:
+        return []
+    return [str(m.get("name") or "").lower().strip() for n in notes for m in (n.get("medicines") or [])]

@@ -45,7 +45,49 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - Push: `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` env; sender is pure `cryptography` (pywebpush can't build on Vercel).
   Server-only RPCs (`push_targets`, `due_reminders`, `push_gone`) check `APP_PAY_SECRET` against `app_secret`.
 - Reminders: Supabase pg_cron job `ak-call-reminders` calls `/api/cron/reminders` every minute with header `x-cron-key`
-  = `CRON_SECRET` env: 10 minutes before and at the booked time, to the patient and the owners.
+  = `CRON_SECRET` env: 10 minutes before and at the booked time, to the patient and the owners. The same call also sends
+  medicine-dose pushes (`A.send_dose_reminders`), follow-up reminders and clinic/visit reminders (`ak_visit.send_followups`,
+  `send_visit_reminders`: the day before (23–24 h) for confirmed bookings, and 1 hour before for clinic appointments);
+  the JSON reply has `doses` and `followups` counts. `call_reminders.kind` allows `day`/`hour` too.
+
+## Medicine reminders that arrive with the app closed (2026-12-02, owner's complaint "reminders are not coming")
+- Before this, dose reminders only showed while the app was open, and "Turn on reminders" asked for permission but never
+  subscribed the phone to push. Now: `due_doses(p_secret)` (migration `20261202170000_medicine_push_reminders`, table
+  `dose_reminders`, RLS on with no policies) returns doses due now (within 15 min, IST) and a second "Did you take it?"
+  30–45 min later if no `medicine_logs` row today; each (medicine, slot, day, kind) is sent once; only users with push subs.
+- The notification has **✓ Taken** (SW posts `/api/dose/taken`, which checks the slot is one of that medicine's times).
+- `REMIND_JS` silently re-subscribes the phone once a day when permission is already granted. `reminder_card()` (on
+  /meds and Me) has *Turn on reminders on this phone* + *Send me a test notification* (`/push/test`) + the iPhone note
+  (add to Home Screen first, open from there).
+- **Times always ask AM or PM**: `time_rows()`/`picked_times()` (hour + minutes + AM/PM selects, plus Morning/Afternoon/
+  Evening/Night quick picks); times are shown as `t12()` ("8:00 PM"); each medicine has *Change name, dose or times*
+  (`/meds/<id>/edit`). Every `datetime-local` box gets a "You picked: Wed 2 Dec, 5:30 PM" line (`WHEN_JS`).
+
+## Visit notes, prescriptions and visit extras (2026-12-02) — `ak_visit.py`, migration `20261202160000_visit_notes_family_ratings`
+- Doctor writes notes after a consultation at `/notes/<booking>/write` (owner accounts; from the bookings list): complaint,
+  findings/diagnosis, up to 12 medicines (dose, days, morning/afternoon/evening/night/when needed, food, note), tests,
+  advice, follow-up date. The patient gets a push and sees `/notes/<id>` (printable prescription with the doctor's
+  qualifications/registration from `doctor_profiles`), can *Add these medicines to my reminders* (`/notes/<id>/to-meds`,
+  skips names already listed), book the follow-up, ask the doctor. `/notes` lists them. A follow-up reminder push goes on
+  the follow-up date from 9 am IST (`due_followups`). This is the doctor's own prescription, so the AI no-blame rule
+  doesn't block it; the AI may mention these medicines (`prescribed_names`) but never change them.
+- DB (`visit_notes`): the trigger stamps doctor (`staff_doctor()`) and patient from the booking; only that doctor edits;
+  patient reads own; owners read all. `visit_intake`: the patient's pre-visit form (reason, since when, details, allergies,
+  current medicines) on the booking page; shared only when they send it. `visit_ratings`: 1–5 stars after a paid, finished
+  booking, once (no update). Owners see intake, notes status and stars on /manage (`staff_bits`, `ratings_summary`).
+- Booking page extras (`booking_extras`): Add to calendar (Google link + `.ics` with a 15-min alarm), Receipt
+  (`/booking/<id>/receipt`, number `AK-000005`, `LEGAL_NAME`, printable), Test camera and microphone, Book again.
+  `/payments` lists paid bookings with receipts.
+
+## Family, emergency card, BMI, camera test, share (2026-12-02) — `ak_tools.py`
+- `/family`: up to 10 family members (trigger `family_members_limit`; own rows only). Booking forms on /visits and
+  /telehealth have "Who is this for?" (`who_field`); the booking's patient name becomes "Riya Kapoor (7 years, child)".
+- `/emergency-card` (blood group, age, allergies, medicines, emergency contact, Call 112; print / lock-screen screenshot),
+  `/bmi` (Indian cut-offs 18.5/23/25, healthy weight range, waist check men ≥90 cm, women ≥80 cm; feet+inches; height
+  remembered in cookie `akh`), `/call-test` (camera preview + mic meter, nothing recorded), `/share` (WhatsApp, share, copy).
+- Competitor comparison done 2026-12-02 (Apollo 24|7, Practo, Eka Care, MyChart). Deliberately NOT added: pharmacy
+  delivery (licence; no-blame), insurance, membership/wallet, lab home collection, vaccine schedules (no-blame),
+  articles, clinic map (needs the owner's address), ABHA (needs NHA registration).
 - Supabase is on the FREE plan: ~1 GB storage total, so recordings (~3 MB/min) fill it after ~5 hours of calls.
 - Local testing: a fake-backend harness + Playwright multi-browser test was used (fake camera flags); see git history.
 
@@ -198,12 +240,16 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
 - The anon key in the code is public; data is protected by RLS on every table.
 - Tables: vitals, medicines, medicine_logs, appointments, care_team, bookings, profiles, reports (+ storage bucket `reports`),
   feedback, app_reports, staff, health_plans, pulse_logs, doctor_chat (text/voice with doctors `anil`/`sid`), doctor_checks
-  (+ bucket `dental-photos`), doctor_profiles (public read, owners edit), ai_agreements, app_code*, app_secret.
+  (+ bucket `dental-photos`), doctor_profiles (public read, owners edit), ai_agreements, visit_notes, visit_intake,
+  visit_ratings, family_members, dose_reminders, app_code*, app_secret.
 - Migrations (in order): core_schema, care_team, feedback, app_reports, bookings_payment_first_and_staff, relax_utr_length,
   profiles_private_details, razorpay_auto_payment_confirm, bookings_contact_phone, staff_two_owners, patient_reports_and_storage,
   reports_doctor_column, app_code_store, health_plans, pulse_logs, doctor_chat, doctor_chat_window, doctor_chat_video_too,
   then the 2026120109–15 files (calls, reminders, chat rules, doctor_checks, international calls), then
-  20261202100000_doctor_profiles, 20261202120000_siddharth_second_account, 20261202140000_ai_agreements.
+  20261202100000_doctor_profiles, 20261202120000_siddharth_second_account, 20261202140000_ai_agreements,
+  20261202160000_visit_notes_family_ratings, 20261202170000_medicine_push_reminders (in Supabase these two were applied
+  as five steps: visit_notes_family_ratings, family_members_limit_trigger, visit_intake_allergies_meds,
+  medicine_push_reminders, visit_day_hour_reminders; the repo files hold the final combined SQL).
 
 ## App features (routes in ak_app.py)
 Dashboard, vitals (incl. Bluetooth live readings), sugar log, medicines + dose tracking, visits/appointments, care team,

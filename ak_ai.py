@@ -232,6 +232,15 @@ def record_text():
         L += [f"- {a['title']} with {a.get('doctor') or 'a doctor'} on {A.fmt_dt(a['starts_at'])}" for a in upcoming]
     if d["pulses"]:
         L.append("Daily check-in scores (out of 100): " + ", ".join(f"{x['day']}: {x['score']}" for x in d["pulses"]))
+    try:
+        import ak_visit
+        vn = ak_visit.record_lines(g.user["id"])
+    except Exception:
+        vn = []
+    if vn:
+        L.append("Doctor's visit notes and prescriptions, written by the clinic's doctors (follow these; never contradict, "
+                 "change or add to them; the prescription is the doctor's decision):")
+        L += vn
     if d["checks"]:
         L.append("Doctors' earlier answers to this patient (follow these; never contradict them):")
         for c in d["checks"]:
@@ -442,9 +451,15 @@ def own_med_names():
     """The patient's own medicine names (lower case), loaded once per request with their own login."""
     if "own_meds" not in g:
         try:
-            g.own_meds = [str(m.get("name") or "").lower().strip() for m in A.db_get("medicines", select="name", limit="100")]
+            g.own_meds = [str(m.get("name") or "").lower().strip()
+                          for m in A.db_get("medicines", user_id=f"eq.{g.user['id']}", select="name", limit="100")]
         except Exception:
             g.own_meds = []
+        try:
+            import ak_visit
+            g.own_meds += ak_visit.prescribed_names(g.user["id"])  # what the clinic's doctor prescribed
+        except Exception:
+            pass
     return g.own_meds
 
 
