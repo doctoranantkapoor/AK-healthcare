@@ -79,11 +79,32 @@ The owner's goal: answers ChatGPT can't give. Four parts:
    Name, phone and email are never sent. `ak_ai.alerts()` = rule-based **Health alerts** card on the dashboard (very high
    BP, high BP week / rising, low or high sugar, low SpO₂, unusual heart rate, fever, <70% doses) — shown in Hindi too.
 3. **Next steps**: the AI ends with `NEXT: codes` (`NEXT_RULE`); `split_next()` hides that line and shows buttons
-   (video call, clinic visit, dentist, teeth check, medicine reminder, find a medicine `/shops?med=`, add reading, sugar,
-   check-in, Call 112 first when urgent).
+   (video call, clinic visit, dentist, teeth check, medicine reminder, add reading, sugar, check-in, Call 112 first when
+   urgent). The old "find this medicine nearby" (`shop=`) button was removed on 2026-12-02 (no-blame rule below).
 4. **Teeth photo check** `/teeth` (row on My health): up to 3 photos, resized in the browser; Gemini vision returns findings
    (not a diagnosis); *Send to Dr. Siddharth Kapoor* uploads them to the private `dental-photos` bucket and makes a
    `kind='teeth'` doctor check. Photos are stored only when sent; a doctor can open only photos sent to them.
+
+## No-blame rule: the AI never suggests a medicine (owner's request 2026-12-02) — `ak_ai.py`
+The owner's worry: a patient says "your app told me to give this medicine and my child got sicker". Every patient feature
+stays, but nothing the AI shows may tell anyone to take, give, stop or change a medicine. Four layers:
+1. `NO_MED_RULE` is appended to every AI prompt (Ask AI, health check, insights, health plan, teeth photo check). No
+   medicine, remedy, supplement or dose; only the doctor decides; for children, pregnancy, older people or anything serious
+   say "see the doctor today / call 112". Health check urgency "Self-care at home" became "Not urgent" (never for
+   children under 12, pregnancy, over 65).
+2. Server filter `safe_text()` / `safe_obj()` replaces any sentence that still names a medicine (`_NAMES`, English, Hindi,
+   Hinglish), a dose (`_DOSE`), a dosing schedule with an advice verb, or advises a form ("take a syrup"), with
+   "Only your doctor can say which medicine is right for you." Medicines on the patient's own list (`own_med_names()`)
+   may be mentioned but never stopped/changed (`_CHANGE`). Readings like mg/dL, vitamin D levels, "insulin resistance"
+   are not touched. Applied before the doctor-check signature, so doctors check exactly what the patient saw.
+   Explaining an uploaded *prescription* report is allowed (`rx=True`).
+3. One-time agreement `/ai-agree` before any AI feature (`agreed()` / `agree_first()`; owners skip it). Table
+   `ai_agreements` (migration `20261202140000_ai_agreements`): the patient sends only `version`, the DB stamps user and
+   time, no update/delete; owners can read all rows. New wording → bump `AGREE_V` (everyone agrees again).
+4. `AI_NOTE` under every AI answer, and the Terms clause "The AI never prescribes". The health check no longer shows a
+   "Find a medicine shop" button. Medicines are prescribed only by a doctor in a consultation.
+If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output through `safe_text`/`safe_obj`, gate it with
+`agreed()`, and show `AI_NOTE`.
 
 ## Child dose calculator (2026-12-01) — `ak_dose.py`, `/dose`, owner accounts only
 - **Only the two owner accounts** (`OWNER_EMAILS`) can open it (`allowed()`; owner's decision — not staff, never
@@ -177,12 +198,12 @@ The owner's goal: answers ChatGPT can't give. Four parts:
 - The anon key in the code is public; data is protected by RLS on every table.
 - Tables: vitals, medicines, medicine_logs, appointments, care_team, bookings, profiles, reports (+ storage bucket `reports`),
   feedback, app_reports, staff, health_plans, pulse_logs, doctor_chat (text/voice with doctors `anil`/`sid`), doctor_checks
-  (+ bucket `dental-photos`), doctor_profiles (public read, owners edit), app_code*, app_secret.
+  (+ bucket `dental-photos`), doctor_profiles (public read, owners edit), ai_agreements, app_code*, app_secret.
 - Migrations (in order): core_schema, care_team, feedback, app_reports, bookings_payment_first_and_staff, relax_utr_length,
   profiles_private_details, razorpay_auto_payment_confirm, bookings_contact_phone, staff_two_owners, patient_reports_and_storage,
   reports_doctor_column, app_code_store, health_plans, pulse_logs, doctor_chat, doctor_chat_window, doctor_chat_video_too,
   then the 2026120109–15 files (calls, reminders, chat rules, doctor_checks, international calls), then
-  20261202100000_doctor_profiles, 20261202120000_siddharth_second_account.
+  20261202100000_doctor_profiles, 20261202120000_siddharth_second_account, 20261202140000_ai_agreements.
 
 ## App features (routes in ak_app.py)
 Dashboard, vitals (incl. Bluetooth live readings), sugar log, medicines + dose tracking, visits/appointments, care team,

@@ -6,13 +6,16 @@
 - alerts(): simple rules on the patient's own readings and doses (high BP this week, low sugar, missed doses ...).
   Shown on the dashboard and given to the AI. They are prompts to act, not a diagnosis.
 - NEXT_RULE / split_next(): the AI ends its answer with "NEXT: codes"; we turn those into buttons
-  (book a video call, see the dentist, find a medicine, set a reminder, call 112 ...).
+  (book a video call, see the dentist, set a reminder, call 112 ...).
+- NO_MED_RULE / safe_text(): the AI never names or doses a medicine; a server filter replaces any sentence that does.
+- agreed() / the /ai-agree page: a one-time "general information, not a doctor's advice" agreement before AI use.
 """
+import json
 import re
 from datetime import timedelta
 from urllib.parse import quote
 
-from flask import g
+from flask import g, request
 
 import ak_app as A
 
@@ -249,8 +252,8 @@ RECORD_RULE = (
 NEXT_RULE = (
     " At the very end, on a new line, write NEXT: followed by one to three of these codes that would help this person most, "
     "separated by commas: video (video call with Dr. Anil Kapoor), clinic (clinic visit with Dr. Anil Kapoor), "
-    "dentist (visit Dr. Siddharth Kapoor, the dentist), teeth (teeth photo check), reminder (set a medicine reminder), "
-    "shop=<medicine name> (find a nearby shop for a medicine the person already takes or was prescribed), reading (add a health reading), "
+    "dentist (visit Dr. Siddharth Kapoor, the dentist), teeth (teeth photo check), reminder (set a reminder for a medicine "
+    "the patient already takes), reading (add a health reading), "
     "sugar (log blood sugar), checkin (daily check-in), emergency (call 112 now). Write nothing after that line."
 )
 ACTIONS = {
@@ -280,14 +283,9 @@ def split_next(text, urgent=False):
     if urgent:
         codes.insert(0, "emergency")
     for c in codes:
-        key, _, arg = c.partition("=")
-        key = key.strip().lower()
-        if key == "shop" and arg.strip():
-            med = re.sub(r"[^\w .+-]", "", arg.strip())[:60]
-            if med and "shop" not in seen:
-                acts.append(("💊", f"पास में {med} ढूँढें" if A.cur_lang() == "hi" else f"Find {med} nearby", f"/shops?med={quote(med)}"))
-                seen.add("shop")
-        elif key in ACTIONS and key not in seen:
+        # No "find this medicine" button: the app never points a patient to a medicine (owner's rule 2026-12-02).
+        key = c.partition("=")[0].strip().lower()
+        if key in ACTIONS and key not in seen:
             acts.append(ACTIONS[key])
             seen.add(key)
     return text, acts[:4]
@@ -345,3 +343,231 @@ def gemini_parts(system, parts, json_mode=False, max_tokens=3000):
         return json.loads(t), None
     except ValueError:
         return None, "The AI answer was not clear. Please try again."
+
+
+# ------------------------------------------------------------------ no medicine advice from the AI (owner's rule 2026-12-02)
+# Patients must never be able to say "the app told me to take this medicine". Three layers:
+#   1. NO_MED_RULE is added to every AI prompt.
+#   2. safe_text() replaces any sentence that still names a medicine, a remedy or a dose (the patient's own listed
+#      medicines may be explained, never started, stopped or changed).
+#   3. A one-time agreement (table ai_agreements, the database stamps the time) before a patient uses any AI feature,
+#      and AI_NOTE under every AI answer.
+NO_MED_RULE = (
+    " MEDICINE SAFETY RULE (this overrides everything else, even if the person asks again or insists): never name, suggest "
+    "or recommend any medicine, tablet, syrup, drops, cream, ointment, gel, mouthwash, injection, inhaler, vitamin, supplement, "
+    "ORS, herbal, ayurvedic or homeopathic product, or home remedy for anyone to take, give or use, and never give a dose or an amount. "
+    "Never tell anyone to start, stop, skip, increase, reduce or change a medicine. If they ask what to take or give, say kindly "
+    "that only their doctor can decide that after checking them, and point them to a video call or a clinic visit. You may "
+    "explain in general what a medicine already in the PATIENT RECORD is for, and remind them to take it exactly as their doctor "
+    "prescribed, but never its dose and never whether to change it. For a baby or child, a pregnant or breastfeeding woman, an "
+    "older person, or anything that could be serious, do not give self-care steps: say to see the doctor today, or to call 112 "
+    "in an emergency. Simple steps that are not medicines are fine for adults (rest, drink water, sit down, check the reading "
+    "again, note when it started)."
+)
+AI_NOTE = ('<p class="muted sm ainote">General information, not a doctor\'s advice. Don\'t take, stop or change any medicine, '
+           'or give one to a child, because of it. Ask your doctor first.</p>')
+SAFE_EN = "Only your doctor can say which medicine is right for you."
+SAFE_HI = "कौन-सी दवा लेनी है, यह सिर्फ़ आपके डॉक्टर बता सकते हैं।"
+
+_NUM = r"(?:[0-9०-९]+(?:[.,/][0-9०-९]+)?|½|¼|one|two|three|four|half|ek|aadhi|आधी|एक|दो)"
+_DOSE = re.compile(
+    r"(?<![\w/])" + _NUM + r"\s*(?:(?:-|–|to|or|se)\s*" + _NUM + r"\s*)?"
+    r"(?:mg|mcg|µg|ug|gm|grams?|g|ml|iu|units?|tabs?|tablets?|caps?|capsules?|drops?|puffs?|sachets?|teaspoons?|tsp|"
+    r"tablespoons?|tbsp|spoons?|chammach|goli|goliyan|गोली|गोलियां|गोलियाँ|टैबलेट|कैप्सूल|चम्मच|बूंद|बूँद|"
+    r"मि\.?ग्रा\.?|मिलीग्राम|एमजी|मि\.?ली\.?|एमएल|मिलीलीटर)(?![\w/])", re.I)
+_NAMES = re.compile(r"(?<![\w])(?:" + "|".join([
+    # common Indian brand and generic names (pain, fever, cold, stomach, allergy, antibiotics, chronic)
+    "paracetamol", "acetaminophen", "crocin", "dolo", "calpol", "metacin", "pacimol", "combiflam", "ibuprofen", "brufen",
+    "aspirin", "disprin", "ecosprin", "diclofenac", "voveran", "aceclofenac", "zerodol", "nimesulide", "nise", "mefenamic",
+    "meftal", "tramadol", "naproxen", "ketorolac", "cetirizine", "levocetirizine", "allegra", "fexofenadine", "loratadine",
+    "montelukast", "montair", "chlorpheniramine", "avil", "benadryl", "ascoril", "corex", "grilinctus", "dextromethorphan",
+    "ambroxol", "salbutamol", "asthalin", "levolin", "budesonide", "deriphyllin", "amoxicillin", "amoxycillin", "augmentin",
+    "clavam", "azithromycin", "azithral", "azee", "ciprofloxacin", "ofloxacin", "levofloxacin", "norfloxacin", "metronidazole",
+    "flagyl", "tinidazole", "doxycycline", "cefixime", "taxim", "cephalexin", "cefuroxime", "linezolid", "nitrofurantoin",
+    "pantoprazole", "pantop", "pan[ -]?(?:d|40)", "omeprazole", "omez", "rabeprazole", "esomeprazole", "ranitidine",
+    "rantac", "famotidine", "domperidone", "ondansetron", "emeset", "vomikind", "loperamide", "imodium", "racecadotril",
+    "dicyclomine", "cyclopam", "drotaverine", "drotin", "meftal-spas", "digene", "gelusil", "eno", "pudin ?hara", "hajmola",
+    "isabgol", "lactulose", "dulcolax", "cremaffin", "electral", "ors", "metformin", "glycomet", "glimepiride",
+    "amaryl", "gliclazide", "sitagliptin", "vildagliptin", "dapagliflozin", "empagliflozin", "amlodipine", "telmisartan",
+    "telma", "losartan", "olmesartan", "atenolol", "metoprolol", "propranolol", "ramipril", "enalapril", "hydrochlorothiazide",
+    "furosemide", "lasix", "spironolactone", "atorvastatin", "rosuvastatin", "clopidogrel", "warfarin", "thyroxine",
+    "levothyroxine", "thyronorm", "eltroxin", "prednisolone", "wysolone", "dexamethasone", "hydrocortisone", "betamethasone",
+    "methylprednisolone", "deflazacort", "clotrimazole", "candid", "fluconazole", "terbinafine", "itraconazole",
+    "ketoconazole", "mupirocin", "t-bact", "fusidic", "neosporin", "soframycin", "silver sulfadiazine", "betadine",
+    "povidone", "dettol", "savlon", "chlorhexidine", "hexidine", "clove oil", "lignocaine", "lidocaine", "orajel",
+    "dologel", "mucopain", "acyclovir", "valacyclovir", "oseltamivir", "tamiflu", "ivermectin", "albendazole", "zentel",
+    "mebendazole", "permethrin", "multivitamin", "becosules", "zincovit", "supradyn", "limcee",
+    "shelcal", "calcium tablets?", "iron tablets?", "ferrous", "livogen", "probiotic", "melatonin", "alprazolam",
+    "clonazepam", "diazepam", "zolpidem", "sertraline", "escitalopram", "fluoxetine", "amitriptyline", "gabapentin",
+    "pregabalin", "sildenafil", "viagra", "vicks", "zandu", "iodex", "moov", "volini", "otrivin", "nasivion",
+    "xylometazoline", "saline nasal", "steam inhal\\w*",
+    # remedies and supplements
+    "ashwagandha", "giloy", "tulsi", "kadha", "triphala", "chyawanprash", "turmeric milk", "haldi", "ajwain", "mulethi",
+    "honey", "garlic", "ginger", "neem", "aloe vera", "castor oil", "eucalyptus oil", "camphor", "kapur", "homeopath\\w*",
+    "ayurved\\w*", "herbal", "home remed\\w*", "gharelu", "nuskha",
+    # groups
+    "painkillers?", "pain ?killers?", "pain relievers?", "antibiotics?", "antacids?", "antihistamines?", "antivirals?",
+    "antifungals?", "anti-?inflammator\\w*", "steroids?", "cough syrups?", "cough medicines?", "fever medicines?",
+    "sleeping pills?", "laxatives?", "supplements?", "decongestants?", "lozenges?", "mouthwash\\w*", "numbing gel",
+    # Hindi
+    "पैरासिटामोल", "पेरासिटामोल", "क्रोसिन", "डोलो", "कॉम्बिफ्लेम", "आइबुप्रोफेन", "इबुप्रोफेन", "एस्पिरिन", "डिस्प्रिन",
+    "एंटीबायोटिक", "दर्द ?निवारक", "पेनकिलर", "एंटासिड", "आयुर्वेदिक", "होम्योपैथिक", "घरेलू उपाय", "नुस्खा",
+    "काढ़ा", "शहद", "हल्दी", "अजवाइन", "ओआरएस", "इलेक्ट्रॉल", "स्टेरॉयड",
+]) + r")(?![\w])", re.I)
+_FORMS = re.compile(r"(?<![\w])(?:tablets?|tabs?|pills?|capsules?|syrups?|drops|ointments?|creams?|gels?|injections?|"
+                    r"inhalers?|sprays?|sachets?|powders?|medicines?|medications?|dawai|dawa|goli|गोली|गोलियां|सिरप|कैप्सूल|"
+                    r"मरहम|क्रीम|ड्रॉप्स|इंजेक्शन|इनहेलर|दवा|दवाई)(?![\w])", re.I)
+# words that are fine to mention (a blood-test value, a hormone) but not to advise taking
+_SUPP = re.compile(r"(?<![\w])(?:vitamins?|calcium|iron|zinc|magnesium|folic acid|b12|omega|fish oil|protein powder|insulin|"
+                   r"विटामिन|कैल्शियम|आयरन|इंसुलिन)(?![\w])", re.I)
+_ADVISE = re.compile(r"(?<![\w])(?:take|taking|use|using|apply|applying|give|giving|try|trying|start|starting|put|rub|chew|"
+                     r"swallow|gargle|buy|keep taking|lo|le lo|lein|lijiye|dijiye|lagao|lagayein|pilao|khilao|"
+                     r"लें|लीजिए|लेना|लगाएं|लगाइए|दें|दीजिए|पिएं|पिलाएं|खाएं|खिलाएं|इस्तेमाल करें|आज़माएं)(?![\w])", re.I)
+_CHANGE = re.compile(r"(?<![\w])(?:stop|stopping|skip|skipping|double|halve|extra|another dose|switch|replace|more of|less of|"
+                     r"(?:increase|increasing|reduce|reducing|lower|lowering|raise|change|changing|cut)\s+(?:the |your |its |this )?(?:dose|dosage)|"
+                     r"band karo|बंद कर|छोड़|खुराक (?:बढ़|घटा|कम|बदल))(?![\w])", re.I)
+_WARN = re.compile(r"(?<![\w])(?:do not|don't|dont|never|avoid|without (?:asking|checking|talking|your|a) |only (?:your|a) doctor|"
+                   r"ask your doctor|check with your doctor|talk to your doctor|as (?:prescribed|advised|told)|"
+                   r"your doctor (?:has )?(?:prescribed|advised|told|gave)|your (?:medicines?|medications?|tablets?|pills?)|"
+                   r"बिना|न लें|मत लें|मत दें|डॉक्टर से पूछ|"
+                   r"डॉक्टर की सलाह|डॉक्टर ने)", re.I)
+_SCHED = re.compile(r"(?<![\w])(?:every \d+ (?:to \d+ )?hours?|\d+ times a day|(?:once|twice|thrice) (?:a|per) day|after (?:meals|food)|"
+                    r"before (?:meals|food)|at bedtime|subah[- ]shaam|हर \d+ घंटे|दिन में (?:एक|दो|तीन) बार|खाने के (?:बाद|पहले))(?![\w])", re.I)
+_RX = re.compile(r"(?<![\w])(?:prescri\w*|the report (?:says|lists|shows)|written on|पर्चे|पर्ची)", re.I)
+_SPLIT = re.compile(r"(?<=[.!?।])\s+")
+_LEAD = re.compile(r"^(\s*(?:[-*•]|\d+[.)])?\s*)(.*)$", re.S)
+
+
+def own_med_names():
+    """The patient's own medicine names (lower case), loaded once per request with their own login."""
+    if "own_meds" not in g:
+        try:
+            g.own_meds = [str(m.get("name") or "").lower().strip() for m in A.db_get("medicines", select="name", limit="100")]
+        except Exception:
+            g.own_meds = []
+    return g.own_meds
+
+
+def _own_in(s, own):
+    low = s.lower()
+    for name in own:
+        word = re.split(r"[\s\d(]", name, maxsplit=1)[0]
+        if len(word) >= 4 and word in low:
+            return True
+    return False
+
+
+def unsafe(s, own=(), rx=False):
+    """True if a sentence names, doses or advises a medicine or remedy that is not the patient's own."""
+    if not s.strip():
+        return False
+    if rx and _RX.search(s):
+        return False  # describing what the patient's own prescription report says
+    if any(not _own_in(m.group(0), own) for m in _NAMES.finditer(s)):
+        return True  # a medicine or remedy that is not on the patient's own list
+    if _own_in(s, own):
+        return bool(_CHANGE.search(s)) and not _WARN.search(s)
+    if _DOSE.search(re.sub(r"(?i)\bmg\s*/\s*dl\b|\bmmhg\b|\bmmol\s*/\s*l\b", " ", s)):
+        return True
+    advised = _ADVISE.search(s) and not _WARN.search(s)
+    return bool(advised and (_FORMS.search(s) or _SUPP.search(s) or _SCHED.search(s)))
+
+
+def safe_text(text, own=(), rx=False):
+    """Replace every sentence that names or doses a medicine (see unsafe()). Returns the cleaned text."""
+    if not text:
+        return text
+    lines, last = [], None
+    for line in str(text).split("\n"):
+        lead, body = _LEAD.match(line).groups()
+        if not body.strip():
+            lines.append(line)
+            continue
+        kept = []
+        for s in _SPLIT.split(body):
+            if unsafe(s, own, rx):
+                rep = SAFE_HI if re.search(r"[ऀ-ॿ]", s) else SAFE_EN
+                if rep not in kept:
+                    kept.append(rep)
+            else:
+                kept.append(s)
+        out = lead + " ".join(kept)
+        core = " ".join(kept)
+        if core in (SAFE_EN, SAFE_HI) and core == last:
+            continue  # no repeated "only your doctor" lines
+        last = core
+        lines.append(out)
+    return "\n".join(lines)
+
+
+def safe_obj(x, own=()):
+    """safe_text() on every string inside JSON from the AI."""
+    if isinstance(x, str):
+        return safe_text(x, own)
+    if isinstance(x, list):
+        return [safe_obj(v, own) for v in x]
+    if isinstance(x, dict):
+        return {k: safe_obj(v, own) for k, v in x.items()}
+    return x
+
+
+# ------------------------------------------------------------------ one-time agreement before using the AI
+AGREE_V = 1
+AGREE_POINTS = (
+    "The AI gives general health information. It is not a doctor's advice, a diagnosis or a prescription.",
+    "I will not take, stop or change any medicine, or give any medicine to a child, because of something the AI says.",
+    "For any medicine, I will ask my doctor. In an emergency I will call 112.",
+)
+
+
+def agreed():
+    """Owners (the doctors) skip this. Patients must have agreed once (row in ai_agreements, time stamped by the database)."""
+    u = g.user
+    if (u.get("email") or "").lower() in A.OWNER_EMAILS:
+        return True
+    if g.get("ai_ok"):
+        return True
+    try:
+        rows = A.db_get("ai_agreements", user_id=f"eq.{u['id']}", version=f"eq.{AGREE_V}", select="version")
+    except Exception:
+        rows = []
+    g.ai_ok = bool(rows)
+    return g.ai_ok
+
+
+def _next_ok(n):
+    return n if isinstance(n, str) and n.startswith("/") and not n.startswith("//") and "\\" not in n else "/helper"
+
+
+def agree_first():
+    """Send the patient to the agreement page, then back here."""
+    nxt = request.full_path.rstrip("?") if request.method == "GET" else request.path
+    return A.go("/ai-agree?next=" + quote(_next_ok(nxt), safe="/"))
+
+
+@A.app.route("/ai-agree", methods=["GET", "POST"])
+@A.authed
+def ai_agree():
+    nxt = _next_ok(request.values.get("next", "/helper"))
+    if request.method == "POST":
+        if request.form.get("ok") != "on":
+            return A.go("/ai-agree?next=" + quote(nxt, safe="/"), "Please tick the box to agree.", True)
+        if not agreed():
+            r = A.http("POST", "/rest/v1/ai_agreements", g.user["token"], data=json.dumps({"version": AGREE_V}),
+                       headers={"Prefer": "return=minimal"})
+            if not r.ok and r.status_code != 409:
+                return A.go("/ai-agree?next=" + quote(nxt, safe="/"), "Could not save. Try again.", True)
+        return A.go(nxt)
+    pts = "".join(f"<li>{esc(t)}</li>" for t in AGREE_POINTS)
+    body = (
+        "<h2>Before you use the AI</h2>"
+        '<div class="card"><p>Ask AI, the health check, the teeth photo check, AI insights and health plans are run by a computer, '
+        'not by your doctor. Please read and agree once.</p>'
+        f'<ul class="pts">{pts}</ul>'
+        f'<form method="post" class="form"><input type="hidden" name="next" value="{esc(nxt)}">'
+        '<label style="flex-direction:row;align-items:center;gap:10px;font-weight:600"><input type="checkbox" name="ok" required style="width:auto">'
+        '<span>I have read this and I agree</span></label>'
+        '<div class="row"><button class="btn">Agree and continue</button><a class="btn ghost" href="/doctor">Talk to a doctor instead</a></div></form></div>'
+        '<p class="muted sm">We save the date and time you agreed. You will not be asked again. Read the full <a class="link" href="/terms">Terms of use</a>.</p>'
+    )
+    return A.page(body, "/helper", True)
