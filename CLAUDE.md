@@ -49,6 +49,8 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
   medicine-dose pushes (`A.send_dose_reminders`), follow-up reminders and clinic/visit reminders (`ak_visit.send_followups`,
   `send_visit_reminders`: the day before (23–24 h) for confirmed bookings, and 1 hour before for clinic appointments);
   the JSON reply has `doses` and `followups` counts. `call_reminders.kind` allows `day`/`hour` too.
+- Supabase is on the FREE plan: ~1 GB storage total, so recordings (~3 MB/min) fill it after ~5 hours of calls.
+- Local testing: a fake-backend harness + Playwright multi-browser test was used (fake camera flags); see git history.
 
 ## Medicine reminders that arrive with the app closed (2026-12-02, owner's complaint "reminders are not coming")
 - Before this, dose reminders only showed while the app was open, and "Turn on reminders" asked for permission but never
@@ -88,8 +90,6 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - Competitor comparison done 2026-12-02 (Apollo 24|7, Practo, Eka Care, MyChart). Deliberately NOT added: pharmacy
   delivery (licence; no-blame), insurance, membership/wallet, lab home collection, vaccine schedules (no-blame),
   articles, clinic map (needs the owner's address), ABHA (needs NHA registration).
-- Supabase is on the FREE plan: ~1 GB storage total, so recordings (~3 MB/min) fill it after ~5 hours of calls.
-- Local testing: a fake-backend harness + Playwright multi-browser test was used (fake camera flags); see git history.
 
 ## Doctor chat — code in `ak_chat.py`, rules in SQL (`doctor_chat` policies, `chat_unlocked`, `chat_open`)
 - The chat appears only **after the appointment time has passed AND it is paid** (online or clinic-confirmed), and only
