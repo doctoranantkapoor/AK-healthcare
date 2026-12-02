@@ -53,7 +53,7 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 ## AI that beats a generic chatbot (2026-12-01) — `ak_ai.py`, `ak_checks.py`
 The owner's goal: answers ChatGPT can't give. Four parts:
 1. **Doctor check** (`ak_checks.py`, table `doctor_checks`, migration `20261201140000_doctor_checks`): under every AI answer
-   (Ask AI page and the AI bubble) the patient taps *Ask the doctor to check*; Dr. Anil (or Dr. Siddharth for teeth,
+   (Ask AI page) the patient taps *Ask the doctor to check*; Dr. Anil (or Dr. Siddharth for teeth,
    auto-picked by `DENTAL`) gets a push, opens `/checks/<id>`, marks the AI answer correct or writes their own; the patient
    sees "✓ Checked by Dr. …" / "✎ Answer from Dr. …". The AI answer is HMAC-signed with the server secret, so a patient
    can't send a made-up "AI answer". DB rules: only that doctor reads/answers, the patient can't write verdict/reply
@@ -61,19 +61,19 @@ The owner's goal: answers ChatGPT can't give. Four parts:
    decided on 2026-12-01 not to charge for doctor checks or teeth photo checks.** Don't add a fee unless asked.
 2. **The AI knows the patient** (`ak_ai.record_text()`): age, blood group, allergies, 30-day readings with averages and
    trends, medicines + doses taken this week, reports + doctor notes, bookings, check-ins, and the doctors' earlier
-   answers (the AI must never contradict them). On by default (Ask AI page has an untick box; the bubble always uses it).
+   answers (the AI must never contradict them). On by default (the Ask AI page has an untick box).
    Name, phone and email are never sent. `ak_ai.alerts()` = rule-based **Health alerts** card on the dashboard (very high
    BP, high BP week / rising, low or high sugar, low SpO₂, unusual heart rate, fever, <70% doses) — shown in Hindi too.
 3. **Next steps**: the AI ends with `NEXT: codes` (`NEXT_RULE`); `split_next()` hides that line and shows buttons
    (video call, clinic visit, dentist, teeth check, medicine reminder, find a medicine `/shops?med=`, add reading, sugar,
    check-in, Call 112 first when urgent).
-4. **Teeth photo check** `/teeth` (Services tile): up to 3 photos, resized in the browser; Gemini vision returns findings
+4. **Teeth photo check** `/teeth` (row on My health): up to 3 photos, resized in the browser; Gemini vision returns findings
    (not a diagnosis); *Send to Dr. Siddharth Kapoor* uploads them to the private `dental-photos` bucket and makes a
    `kind='teeth'` doctor check. Photos are stored only when sent; a doctor can open only photos sent to them.
 
 ## Child dose calculator (2026-12-01) — `ak_dose.py`, `/dose`, owner accounts only
 - **Only the two owner accounts** (`OWNER_EMAILS`) can open it (`allowed()`; owner's decision — not staff, never
-  patients, who are sent home). Links: owner panel, owners' dashboard card. Nothing is stored: child name/age/sex/
+  patients, who are sent home). Links: owner panel, the Clinic list on the owners' home. Nothing is stored: child name/age/sex/
   weight stay in the browser and on the printed slip.
 - **Areas** (`CATS`: fever, headache, joints, heart, chest, stomach, skin, ENT, teeth, urine, TB) list their illnesses
   (`COND_CATS`; one illness can be in several areas). 40 illnesses in `CONDS`, 20 medicines in `MEDS`. Emergencies
@@ -102,11 +102,24 @@ The owner's goal: answers ChatGPT can't give. Four parts:
   Answer / WhatsApp buttons in calls (`ak_calls.py`), report drawing colours, body-map skin tones, the QR code.
 - Logo = white cross + heartbeat on a red square. Never a red cross on white (protected Red Cross emblem in India).
 - Logo, AI mascot, app icon (`_make_png` bytes `\xd3\x2f\x2f`), `theme-color` meta and manifest `theme_color` are red.
-- Home screen order: greeting banner → Services grid → **Upcoming appointment** (`upcoming_card`: next booking with
-  doctor initials, date/time and one action: Start video call in the call window / Pay now / View details) or, with no
-  bookings, **Book a doctor** (`doctors_card`: both doctors, fees, buttons; no phone numbers) → doctor chat → Today
-  (next visit note or Daily check-in + medicines) → Your vitals (icon tiles, `VITAL_ICONS`) → Your health (score + tip)
-  → AI guide → Book a doctor. Section labels use `.hsec`; two-column cards use `.duo`.
+- **Simple layout for patients (owner's request 2026-12-02: "very simple app and easy to use")** — `ak_home.py`:
+  - Bottom menu has exactly 5 tabs (`TABS`): **Home · Doctor (/doctor) · My health (/health) · Ask AI (/helper) · Me
+    (/account)**. `page()` lights the tab from the address (`TAB_GROUPS` / `tab_of()`), not from the `tab` argument; add
+    a new page's first path part to `TAB_GROUPS`. No floating AI bubble and no header "My account" button (removed).
+  - **Home** (`dashboard()`), about one phone screen: greeting + Emergency 112 → owners/staff only: **Clinic** list
+    (`clinic_tools`: Bookings list, Patient chats, AI answers to check, Call recordings, Child dose calculator, with
+    count chips) → Health alerts (only when there are any) → Upcoming appointment (only when booked; `upcoming_card`
+    with one action: Start video call / Pay now / View details) → **four big buttons** (`big_buttons`: See a doctor,
+    Ask a health question, My medicines with today's doses, My readings with the newest reading) → doctor chat and
+    doctor checks cards only when there are some. Don't add more sections to Home; put new things in a hub.
+  - **/doctor** hub: upcoming appointment, `doctors_card` (both doctors, fees, book buttons; no phone numbers), then
+    rows: My bookings, Chat with your doctor, Doctor checks, Care team.
+  - **/health** hub: health score + today's tip, then rows in three groups: Every day (readings, sugar, medicines,
+    check-in), Something wrong? (smart health check, tap where it hurts, teeth photo check, medicine shop), My records
+    (reports, health plan, AI insights, download my data).
+  - **Me** (/account): rows (bookings, reports, language, help, feedback, privacy, download), personal details, Sign out.
+  - Lists use `rows()` (`.mlist`/`.mrow`: icon, title, one plain line, arrow); section labels use `.hsec`. `/visits`
+    shows My bookings first and folds the personal visit notes into a `details` card.
 - Booking page `/booking/<id>`: `booking_summary()` (doctor, Date/Time/Type/Fee tiles, "Starts in…", progress
   Booked → Paid → Confirmed → Video call/Visit via `booking_steps()`), then the payment / call / chat / change cards.
   `/visits?service=anil|sid#book` preselects the doctor.
@@ -118,9 +131,11 @@ The owner's goal: answers ChatGPT can't give. Four parts:
   `/account` is "My account"). Unknown addresses, wrong methods and crashes show app-styled pages (404/405/500 handlers).
 - Tick boxes are drawn by CSS (`appearance:none`), Help questions are `details.card` with an arrow, the Privacy list
   (`.pts`) shows each point as a card with a green tick.
-- **Hindi translation** (`/lang/hi`): `LG_JS` swaps each text node using `HI_0..HI_3` in `ak_app.py`, keyed by an FNV-1a
-  hash (base 36) of the English text. **If you change any English sentence, add the new hash → Hindi line to `HI_3`**, or
-  Hindi users will see that sentence in English. Wording rule: short, plain English, "you" voice, no jargon.
+- **Hindi translation** (`/lang/hi`): `LG_JS` swaps each text node using `HI_0..HI_3` in `ak_app.py` plus
+  `ak_home.HI_PAIRS` (plain English → Hindi pairs; the hash is made in Python), keyed by an FNV-1a hash (base 36) of the
+  English text. **If you change any English sentence, add the English → Hindi pair to `ak_home.HI_PAIRS`** (or a hash
+  line to `HI_3`), or Hindi users will see that sentence in English. Only whole text nodes match, so keep numbers in
+  their own node (`{n} <span>waiting</span>`). The dictionary URL carries a version hash, so new lines reach phones at once. Wording rule: short, plain English, "you" voice, no jargon.
 - Payment wording follows the active provider: `pay_line()` and the telehealth steps say "confirmed automatically" when
   Cashfree (`CF_ON`) is set, and "the clinic confirms" only for the manual UPI fallback.
 
@@ -139,7 +154,7 @@ The owner's goal: answers ChatGPT can't give. Four parts:
 Dashboard, vitals (incl. Bluetooth live readings), sugar log, medicines + dose tracking, visits/appointments, care team,
 telehealth + paid bookings (`/booking/*`, fees ₹900 dentist / ₹1000 appointment / ₹1200 video / **₹2500 international
 video call**), account/profile,
-staff manage page (owners: OWNER_EMAILS), reports upload + doctor notes, AI helper `/api/ask` (Gemini), insights,
+staff manage page (owners: OWNER_EMAILS), reports upload + doctor notes, AI helper `/helper` (Gemini), insights,
 health journey/plans, pulse check-in, body map (`/bodymap`, code in `ak_bodymap.py`: front and back body shown side by side + detailed
 face and back of head, 89 small tappable parts, only the touched part glows, then part-specific symptoms open `/check?symptom=...`), PWA (manifest, sw.js, icons), i18n (`/lang`, `/i18n`), export, password reset.
 Timezone Asia/Kolkata.

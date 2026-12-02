@@ -130,7 +130,7 @@ def unread_total():
 
 # ------------------------------------------------------------------ pages
 CHAT_CSS = """<style>
-.wrap:has(.chatwrap){max-width:1180px}body:has(.chatwrap) #akb{display:none!important}
+.wrap:has(.chatwrap){max-width:1180px}
 .chatwrap{display:grid;grid-template-columns:1fr;background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--shadow);min-height:420px}
 @media (min-width:860px){.chatwrap{grid-template-columns:minmax(260px,330px) 1fr}}
 @media (max-width:859px){.chatwrap.inconv .chatlist{display:none}.chatwrap:not(.inconv) .conv{display:none}}

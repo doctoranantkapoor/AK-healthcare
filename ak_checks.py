@@ -73,11 +73,6 @@ def check_form(q, a):
     )
 
 
-def check_payload(q, a):
-    """The same, for the AI bubble (JSON)."""
-    return {"q": norm(q), "a": norm(a), "sig": sign("answer", q, a), "doc": pick_doctor(q + " " + a[:400])}
-
-
 def notify_doctor(row):
     teeth = row["kind"] == "teeth"
     push_to(DOCS[row["doctor"]][2], {

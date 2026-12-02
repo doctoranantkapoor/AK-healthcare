@@ -1,0 +1,272 @@
+"""The simple layout for patients (1 Dec 2026): a one-screen home and two hub pages.
+
+- Bottom menu: Home · Doctor · My health · Ask AI · Me (TABS / tab_of() in ak_app.py).
+- Home: greeting + 112, health alerts (only when there are any), the next booking, four big buttons
+  (see a doctor, ask a question, medicines, readings) and doctor messages only when there are some.
+  Owner accounts and clinic staff get their clinic tools at the top.
+- /doctor: everything about seeing a doctor (book, bookings, chat, doctor checks, care team).
+- /health: everything about the patient's own health (readings, sugar, medicines, check-in, reports, checks).
+"""
+import json
+
+from flask import g
+
+import ak_app as A
+import ak_chat
+import ak_checks
+
+app = A.app
+esc = A.esc
+ico = A.ico
+
+I_DOCTOR = "M6 3H5v6a4 4 0 0 0 8 0V3h-1M9 13v2a6 6 0 0 0 12 0v-3M19 10a2 2 0 1 0 4 0 2 2 0 1 0-4 0"
+I_HEART = "M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"
+I_CHAT = "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12zM9 11h.01M12 11h.01M15 11h.01"
+I_ME = "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
+I_PULSE = "M3 12h4l3-8 4 16 3-8h4"
+I_PILL = "M10.5 3.5l10 10a4.2 4.2 0 0 1-6 6l-10-10a4.2 4.2 0 0 1 6-6zM8 8l8 8"
+I_DROP = "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"
+I_SMILE = "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"
+I_DOC = "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"
+I_FLAG = "M5 21V4M5 4h11l-2 4 2 4H5"
+I_BULB = "M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"
+I_CLIP = "M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1zM8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2M12 11v6M9 14h6"
+I_BODY = "M12 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5 8l7 1 7-1M12 9v5M9 22l3-8 3 8"
+I_PIN = "M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"
+I_DOWN = "M12 3v12M7 10l5 5 5-5M5 21h14"
+I_CAL = "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"
+I_SHIELD = "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4"
+I_TEAM = "M16 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM21 20v-2a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8"
+I_VIDEO = "M15 10l5-3v10l-5-3M4 6h11a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z"
+I_HELP = "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"
+I_MAIL = "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
+I_GLOBE = "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"
+I_LOCK ="M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4"
+I_CLINIC = "M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1zM8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2M9 13l2 2 4-4"
+
+
+def rows(items):
+    """A card of tappable rows: icon, title, one plain line, arrow. items = (href, icon, title, line[, tag])."""
+    out = ""
+    for it in items:
+        href, d, title, line = it[:4]
+        tag = it[4] if len(it) > 4 and it[4] else ""
+        out += (f'<a class="mrow" href="{href}"><span class="mi">{ico(d)}</span>'
+                f'<span class="mt"><b>{title}</b><small>{line}</small></span>{tag}<span class="chev" aria-hidden="true"></span></a>')
+    return f'<div class="card mlist">{out}</div>'
+
+
+def sec(title):
+    return f'<div class="hsec">{title}</div>'
+
+
+def med_counts():
+    meds, logs = A.par(lambda: A.db_get("medicines", order="created_at"), lambda: A.db_get("medicine_logs", taken_on=f"eq.{A.today()}"))
+    slots = [(m, t) for m in meds if m["active"] for t in m["times"]]
+    done = sum(1 for m, t in slots if any(l["medicine_id"] == m["id"] and l["slot"] == t for l in logs))
+    return done, len(slots)
+
+
+def reading_line(vitals):
+    """The newest important reading in a few words, for the home button."""
+    for k in ("blood_pressure", "glucose", "heart_rate", "spo2", "temperature", "weight"):
+        l = A.latest(vitals, k)
+        if l:
+            word = A.status(k, l["value"], l.get("value2"))[0]
+            return f'{A.KINDS[k][0]} {A.fmt_v(l)} · {word}'
+    return "Add your first reading"
+
+
+def big_buttons(done, nslots, vitals):
+    """Home: the four things patients do most, as big buttons."""
+    meds = f"{done} of {nslots} doses taken today" if nslots else "Add your medicines"
+    items = (
+        ("/doctor", I_DOCTOR, "See a doctor", "Video call or clinic visit"),
+        ("/helper", I_CHAT, "Ask a health question", "The AI answers in seconds"),
+        ("/meds", I_PILL, "My medicines", meds),
+        ("/vitals", I_PULSE, "My readings", reading_line(vitals)),
+    )
+    return '<div class="bigs">' + "".join(
+        f'<a class="bigb" href="{h}"><span class="bi">{ico(d)}</span><b>{t}</b><small>{esc(s)}</small></a>' for h, d, t, s in items
+    ) + "</div>"
+
+
+def clinic_tools(staff_rows):
+    """Home, owner accounts and clinic staff only: the clinic's work in one card."""
+    email = (g.user.get("email") or "").lower()
+    owner = email in A.OWNER_EMAILS
+    if not (owner or staff_rows):
+        return ""
+    doc = ak_chat.my_doctor()
+
+    def unread():
+        try:
+            return sum(r["unread"] for r in ak_chat.doctor_threads(doc)) if doc else 0
+        except Exception:
+            return 0
+    pend, new, waiting = A.par(
+        lambda: len(A.db_get("bookings", status="eq.awaiting_confirmation", select="id")),
+        unread,
+        lambda: len(A.db_get("doctor_checks", doctor=f"eq.{doc}", status="eq.waiting", select="id")) if doc else 0,
+    )
+    chip = lambda n, word: f'<span class="chip bad">{n} <span>{word}</span></span>' if n else ""
+    items = [("/manage", I_CLINIC, "Bookings list", "Bookings, payments and video calls", chip(pend, "to confirm"))]
+    if doc:
+        items += [("/chat", I_CHAT, "Patient chats", "Messages from your patients", chip(new, "new")),
+                  ("/checks", I_SHIELD, "AI answers to check", "Patients ask you to check an AI answer or their teeth photos.", chip(waiting, "waiting"))]
+    if owner:
+        items += [("/recordings", I_VIDEO, "Call recordings", "Watch or delete recorded calls"),
+                  ("/dose", I_PILL, "Child dose calculator", "Doses by weight and age, and medicines for common illnesses")]
+    return sec("Clinic") + rows(items)
+
+
+def health_score(pct, vitals, nslots):
+    """My health: a score from today's doses and the latest readings, with today's tip."""
+    good = seen = 0
+    for k in A.KINDS:
+        l = A.latest(vitals, k)
+        st = A.status(k, l["value"], l.get("value2")) if l else None
+        if st:
+            seen += 1
+            good += 1 if st[1] == "good" else 0
+    tip = A.TIPS[A.now().toordinal() % len(A.TIPS)]
+    tipline = f'<div class="tipline"><span class="lbl">Today\'s tip</span><span>{esc(tip)}</span></div>'
+    if not seen and not nslots:
+        return ('<div class="card"><div class="lbl">Your health score</div><p class="muted">Add a reading or a medicine to see your health score.</p>'
+                f'{tipline}</div>')
+    score = min(100, 50 + round(25 * pct / 100 if nslots else 12) + (round(25 * good / seen) if seen else 12))
+    word = "Looking great" if score >= 80 else "On track" if score >= 60 else "Needs attention"
+    return ('<div class="card"><div class="row" style="flex-wrap:nowrap;gap:16px;align-items:center">' + A.pulse_ring(score)
+            + f'<div><div class="lbl">Your health score</div><h2 style="margin:2px 0">{word}</h2>'
+            '<div class="muted sm">Based on today\'s medicines and your latest readings. Not a diagnosis.</div></div></div>'
+            f'{tipline}</div>')
+
+
+@app.get("/doctor")
+@A.authed
+def doctor_hub():
+    n = A.now()
+    mine = A.db_get("bookings", user_id=f"eq.{g.user['id']}", status="neq.cancelled",
+                    starts_at=f"gte.{(n - A.timedelta(hours=1)).isoformat()}", order="starts_at.asc", limit="3")
+    body = (
+        "<h2>See a doctor</h2>"
+        + (A.upcoming_card(mine) if mine else "")
+        + A.doctors_card()
+        + sec("Your care")
+        + rows((
+            ("/visits", I_CAL, "My bookings", "Your appointments, past and upcoming"),
+            ("/chat", I_CHAT, "Chat with your doctor", "Opens after a paid appointment"),
+            ("/checks", I_SHIELD, "Doctor checks", "AI answers checked by a real doctor"),
+            ("/care", I_TEAM, "Care team", "Your doctors and emergency contacts"),
+        ))
+        + '<p class="muted sm">In an emergency, call 112. Do not wait for an appointment.</p>'
+    )
+    return A.page(body, "/doctor", True)
+
+
+@app.get("/health")
+@A.authed
+def health_hub():
+    (done, nslots), vitals = A.par(med_counts, A.load_vitals)
+    pct = round(done / nslots * 100) if nslots else 0
+    body = (
+        "<h2>My health</h2>"
+        + health_score(pct, vitals, nslots)
+        + sec("Every day")
+        + rows((
+            ("/vitals", I_PULSE, "My readings", "Blood pressure, heart rate, oxygen, weight"),
+            ("/sugar", I_DROP, "Sugar", "Log your sugar from a glucose meter"),
+            ("/meds", I_PILL, "My medicines", "Reminders and today's doses"),
+            ("/pulse", I_SMILE, "Daily check-in", "How you feel today, in four taps"),
+        ))
+        + sec("Something wrong?")
+        + rows((
+            ("/check", I_CLIP, "Smart health check", "Answer a few questions and know what to do"),
+            ("/bodymap", I_BODY, "Tap where it hurts", "Pick the place on a body picture"),
+            ("/teeth", A.TOOTH, "Teeth photo check", "Photos of your teeth, checked by the AI and the dentist"),
+            ("/shops", I_PIN, "Find a medicine shop", "Nearby shops that are open now"),
+        ))
+        + sec("My records")
+        + rows((
+            ("/reports", I_DOC, "My reports", "X-rays, scans and test reports"),
+            ("/journey", I_FLAG, "My health plan", "A simple plan for your health goals"),
+            ("/insights", I_BULB, "AI insights", "What your readings say, in simple words"),
+            ("/export", I_DOWN, "Download my data", "A copy of everything you saved"),
+        ))
+    )
+    return A.page(body, "/health", True)
+
+
+# ------------------------------------------------------------------ Hindi for the lines above
+# Plain English → Hindi pairs; the key is the same FNV-1a hash (UTF-16, base 36) that LG_JS uses in the browser,
+# so changing an English line here and its Hindi together keeps the translation working.
+def _hash(s):
+    b = " ".join(s.split()).encode("utf-16-le")
+    x = 2166136261
+    for i in range(0, len(b), 2):
+        x ^= b[i] | (b[i + 1] << 8)
+        x = (x * 16777619) & 0xFFFFFFFF
+    d, o = "0123456789abcdefghijklmnopqrstuvwxyz", ""
+    while True:
+        o, x = d[x % 36] + o, x // 36
+        if not x:
+            return o
+
+
+HI_PAIRS = (
+    ("Me", "मैं"),
+    ("My health", "मेरी सेहत"),
+    ("See a doctor", "डॉक्टर से मिलें"),
+    ("Video call or clinic visit", "वीडियो कॉल या क्लिनिक विज़िट"),
+    ("Ask a health question", "सेहत का सवाल पूछें"),
+    ("The AI answers in seconds", "AI कुछ ही सेकंड में जवाब देता है"),
+    ("My medicines", "मेरी दवाइयाँ"),
+    ("Add your medicines", "अपनी दवाइयाँ जोड़ें"),
+    ("My readings", "मेरी रीडिंग"),
+    ("Add your first reading", "अपनी पहली रीडिंग जोड़ें"),
+    ("Book a video call or a clinic visit, and talk to your doctor.", "वीडियो कॉल या क्लिनिक विज़िट बुक करें, और अपने डॉक्टर से बात करें।"),
+    ("Your care", "आपकी देखभाल"),
+    ("Your appointments, past and upcoming", "आपकी पिछली और आने वाली अपॉइंटमेंट"),
+    ("Opens after a paid appointment", "भुगतान वाली अपॉइंटमेंट के बाद खुलती है"),
+    ("AI answers checked by a real doctor", "असली डॉक्टर द्वारा जाँचे गए AI जवाब"),
+    ("Your doctors and emergency contacts", "आपके डॉक्टर और इमरजेंसी संपर्क"),
+    ("In an emergency, call 112. Do not wait for an appointment.", "इमरजेंसी में 112 पर कॉल करें। अपॉइंटमेंट का इंतज़ार न करें।"),
+    ("Your readings, medicines and reports, all in one place.", "आपकी रीडिंग, दवाइयाँ और रिपोर्ट, सब एक जगह।"),
+    ("Blood pressure, heart rate, oxygen, weight", "ब्लड प्रेशर, धड़कन, ऑक्सीजन, वज़न"),
+    ("Log your sugar from a glucose meter", "ग्लूकोज़ मीटर से अपनी शुगर लिखें"),
+    ("Reminders and today's doses", "रिमाइंडर और आज की खुराक"),
+    ("How you feel today, in four taps", "आज आप कैसा महसूस कर रहे हैं, चार टैप में"),
+    ("Something wrong?", "कुछ ठीक नहीं लग रहा?"),
+    ("Answer a few questions and know what to do", "कुछ सवालों के जवाब दें और जानें कि क्या करना है"),
+    ("Pick the place on a body picture", "शरीर की तस्वीर पर जगह चुनें"),
+    ("Photos of your teeth, checked by the AI and the dentist", "आपके दाँतों की फ़ोटो, AI और दाँतों के डॉक्टर से जाँच"),
+    ("Nearby shops that are open now", "पास की दुकानें जो अभी खुली हैं"),
+    ("My records", "मेरे रिकॉर्ड"),
+    ("X-rays, scans and test reports", "एक्स-रे, स्कैन और टेस्ट रिपोर्ट"),
+    ("A simple plan for your health goals", "आपके सेहत के लक्ष्यों के लिए आसान योजना"),
+    ("What your readings say, in simple words", "आपकी रीडिंग क्या कहती है, आसान शब्दों में"),
+    ("A copy of everything you saved", "आपने जो कुछ सेव किया, उसकी कॉपी"),
+    ("Language: English", "भाषा: English"),
+    ("Language: हिन्दी", "भाषा: हिन्दी"),
+    ("Tap to change to English", "English में बदलने के लिए टैप करें"),
+    ("Answers to common questions", "आम सवालों के जवाब"),
+    ("Tell the clinic what to fix or add", "क्लिनिक को बताएँ कि क्या ठीक करना है या क्या जोड़ना है"),
+    ("How your data is kept safe", "आपका डेटा कैसे सुरक्षित रखा जाता है"),
+    ("Clinic", "क्लिनिक"),
+    ("Bookings, payments and video calls", "बुकिंग, भुगतान और वीडियो कॉल"),
+    ("Patient chats", "मरीज़ों की चैट"),
+    ("AI answers to check", "जाँचने के लिए AI जवाब"),
+    ("Call recordings", "कॉल रिकॉर्डिंग"),
+    ("Watch or delete recorded calls", "रिकॉर्ड की गई कॉल देखें या हटाएँ"),
+    ("Child dose calculator", "बच्चों की खुराक कैलकुलेटर"),
+    ("Doses by weight and age, and medicines for common illnesses", "वज़न और उम्र के हिसाब से खुराक, और आम बीमारियों की दवाइयाँ"),
+    ("to confirm", "पुष्टि बाकी"),
+    ("new", "नए"),
+    ("waiting", "इंतज़ार में"),
+    ("Past", "पिछली"),
+    ("Main menu", "मुख्य मेन्यू"),
+    ("Pay to confirm", "भुगतान करके पक्का करें"),
+    ("Appointment with Dr. Anil Kapoor", "डॉ. अनिल कपूर से अपॉइंटमेंट"),
+    ("Appointment with Dr. Siddharth Kapoor", "डॉ. सिद्धार्थ कपूर से अपॉइंटमेंट"),
+)
+HI = json.dumps({_hash(en): hi for en, hi in HI_PAIRS}, ensure_ascii=False, separators=(",", ":"))

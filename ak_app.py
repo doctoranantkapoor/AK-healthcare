@@ -37,14 +37,26 @@ DEFAULT_CARE = [
  ]
 FEES = {"main_doctor": [("Appointment", 1000), ("Telehealth video call", 1200), ("International video call", 2500)], "dentist": [("Appointment", 900)]}
 DELETABLE = {"vitals", "medicines", "appointments"}
+# Bottom menu: five simple places. Every page lights up the tab it belongs to (TAB_GROUPS).
 TABS = [
  ("/", "Home", "M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"),
- ("/vitals", "Vitals", "M3 12h4l3-8 4 16 3-8h4"),
- ("/meds", "Meds", "M10.5 3.5l10 10a4.2 4.2 0 0 1-6 6l-10-10a4.2 4.2 0 0 1 6-6zM8 8l8 8"),
- ("/visits", "Visits", "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"),
- ("/care", "Care", "M16 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM21 20v-2a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8"),
+ ("/doctor", "Doctor", "M6 3H5v6a4 4 0 0 0 8 0V3h-1M9 13v2a6 6 0 0 0 12 0v-3M19 10a2 2 0 1 0 4 0 2 2 0 1 0-4 0"),
+ ("/health", "My health", "M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"),
  ("/helper", "Ask AI", "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12zM9 11h.01M12 11h.01M15 11h.01"),
+ ("/account", "Me", "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"),
  ]
+TAB_GROUPS = {
+ "/doctor": ("doctor", "visits", "telehealth", "booking", "chat", "checks", "care", "call"),
+ "/health": ("health", "vitals", "sugar", "meds", "reports", "pulse", "journey", "plans", "plan", "insights", "check", "bodymap", "teeth", "shops", "export"),
+ "/helper": ("helper",),
+ "/account": ("account", "feedback", "help", "privacy"),
+ "/": ("manage", "recordings", "dose"),
+ }
+def tab_of(path):
+ top = path.strip("/").split("/")[0]
+ if not top:
+  return "/"
+ return next((t for t, tops in TAB_GROUPS.items() if top in tops), None)
 def esc(s):
  return html.escape("" if s is None else str(s), quote=True)
 def num(x):
@@ -511,7 +523,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .date{font:800 20px/1 var(--display);min-width:56px;text-align:center;background:var(--tint);border-radius:12px;padding:8px 6px}
 .date small{display:block;font:700 10px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:3px}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
-nav.tabs .wrap{display:grid;grid-template-columns:repeat(6,1fr);padding-block:6px;gap:2px}
+nav.tabs .wrap{display:grid;grid-template-columns:repeat(5,1fr);padding-block:6px;gap:2px}
 nav.tabs a{color:var(--muted);text-decoration:none;font:700 11px var(--body);display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;min-height:50px;border-radius:14px}
 nav.tabs a[aria-current=page]{color:var(--accent);background:var(--tint)}nav.tabs svg{width:23px;height:23px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(98px + env(safe-area-inset-bottom,0px));background:var(--ink);color:#fff;padding:11px 18px;border-radius:14px;font-size:14px;z-index:9;max-width:calc(100% - 32px);box-shadow:var(--shadow)}
@@ -521,9 +533,6 @@ nav.tabs a[aria-current=page]{color:var(--accent);background:var(--tint)}nav.tab
 .link{color:var(--accent);font-weight:700;font-size:15px;text-decoration:none}
 .hero-card{background:linear-gradient(145deg,#D32F2F 0%,#B71C1C 100%);color:#fff;border-radius:24px;padding:22px 20px;display:flex;flex-direction:column;gap:6px;box-shadow:0 12px 28px rgba(211,47,47,.25)}
 .hero-card h1{font-size:28px}.hero-card p{color:rgba(255,255,255,.88)}
-.qa{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.qa a{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:10px 2px;display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:var(--ink);font:700 12px var(--body);text-align:center;box-shadow:var(--shadow)}
-.qa .ic{width:42px;height:42px;border-radius:14px;background:var(--tint);color:var(--accent);display:grid;place-items:center}.qa svg{width:22px;height:22px}
 .foot{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;padding-block:6px 14px;font-size:13px;color:var(--muted)}.foot a{color:var(--muted);font-weight:600}
 .seg{display:flex;gap:8px;flex-wrap:wrap}.seg label{flex-direction:row;align-items:center;gap:0;font-size:14px;color:var(--ink)}
 .seg input{position:absolute;opacity:0;width:1px;height:1px}
@@ -570,6 +579,8 @@ PAGE_ICONS = {
  "/checks/": "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4",
  "/dose": "M10.5 3.5l10 10a4.2 4.2 0 0 1-6 6l-10-10a4.2 4.2 0 0 1 6-6zM8 8l8 8",
  "/shops": "M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+ "/doctor": "M6 3H5v6a4 4 0 0 0 8 0V3h-1M9 13v2a6 6 0 0 0 12 0v-3M19 10a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
+ "/health": "M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z",
 }
 PAGE_SUBS = {
  "/vitals": "Your readings: blood pressure, sugar, heart rate and more.",
@@ -586,6 +597,8 @@ PAGE_SUBS = {
  "/teeth": "Photograph your teeth. The AI looks for possible problems and Dr. Siddharth Kapoor can check it.",
  "/checks": "Your questions, checked by a real doctor.",
  "/checks/": "A real doctor checks what the AI said.",
+ "/doctor": "Book a video call or a clinic visit, and talk to your doctor.",
+ "/health": "Your readings, medicines and reports, all in one place.",
 }
 _MASCOT_ROW = '<div class="row" style="flex-wrap:nowrap;gap:14px;align-items:center">'
 def head_icon():
@@ -620,16 +633,14 @@ def page(body, tab=None, signed_in=False, script=""):
   toast = f'<div class="toast{" err" if flash[0] == "e" else ""}">{esc(flash[2:])}</div>'
  nav = ""
  out = ""
- foot = '<footer class="foot">' + FOOT_LINKS + '<span>No ads. No tracking.</span>' + LEGAL_LINE + '</footer>'
  if signed_in:
+  here = tab_of(request.path)
   links = "".join(
- f'<a href="{href}"{" aria-current=page" if href == tab else ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{d}"/></svg>{label}</a>'
+ f'<a href="{href}"{" aria-current=page" if href == here else ""}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{d}"/></svg>{label}</a>'
  for href, label, d in TABS
  )
-  nav = f'<nav class="tabs"><div class="wrap">{links}</div></nav>'
-  out = '<a class="btn ghost sm" href="/account">My account</a>'
+  nav = f'<nav class="tabs" aria-label="Main menu"><div class="wrap">{links}</div></nav>'
  foot = '<footer class="foot">' + FOOT_LINKS + ('<a href="/feedback">Send feedback</a>' if signed_in else '') + '<span>No ads. No tracking.</span>' + LEGAL_LINE + '</footer>'
- bub = BUBBLE if signed_in and request.path != "/helper" else ""
  rem = REMIND_JS if signed_in else ""
  if signed_in and (request.cookies.get("akstaff") or ((getattr(g, "user", None) or {}).get("email") or "").lower() in OWNER_EMAILS):
   rem += ak_calls.RING_JS  # owners and clinic doctors: incoming calls ring on any page
@@ -640,7 +651,7 @@ def page(body, tab=None, signed_in=False, script=""):
  '<meta name="referrer" content="no-referrer"><meta name="description" content="AK Healthcare: your private health companion.">'
  f"<style>{CSS}{CSS2}</style></head><body>"
  f'<header class="bar"><div class="wrap"><a class="brand" href="/">{LOGO}<span>AK Healthcare<small>Private. Simple. Yours.</small></span></a>{out}</div></header>'
- f'<div class="wrap"><main>{body}</main>{foot}</div>{nav}{toast}{bub}{rem}'
+ f'<div class="wrap"><main>{body}</main>{foot}</div>{nav}{toast}{rem}'
  "<script>document.querySelectorAll('.toast').forEach(function(t){setTimeout(function(){t.remove()},3500)});</script>"
  '<script>if(location.hash.indexOf("type=recovery")>0&&location.pathname!=="/reset"){location.replace("/reset"+location.hash)}</script>'
  f"{script}</body></html>"
@@ -753,21 +764,6 @@ def landing():
  )
  return page(body)
 TOOTH = "M7.5 3C5 3 3.5 5 3.5 7.3c0 2.2 1.1 3.4 1.6 5.8.5 2.5.9 7.9 2.8 7.9 1.6 0 1.9-4.6 3.1-5.9a1.4 1.4 0 0 1 2 0c1.2 1.3 1.5 5.9 3.1 5.9 1.9 0 2.3-5.4 2.8-7.9.5-2.4 1.6-3.6 1.6-5.8C20.5 5 19 3 16.5 3c-1.9 0-2.9 1.1-4.5 1.1S9.4 3 7.5 3z"
-QA_ICONS = {
- "video": "M15 10l5-3v10l-5-3M4 6h11a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z",
- "book": "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
- "ai": "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12zM9 11h.01M12 11h.01M15 11h.01",
- "drop": "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z",
- "doc": "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
- "pin": "M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
- "tooth": TOOTH,
- }
-def quick_actions():
- items = [("/telehealth", "Video call", "video"), ("/visits", "Book visit", "book"), ("/reports", "Reports", "doc"), ("/check", "Health check", "ai"), ("/teeth", "Teeth check", "tooth"), ("/shops", "Find medicine", "pin")]
- return '<div class="qa">' + "".join(
- f'<a href="{h}"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{QA_ICONS[i]}"/></svg></span>{l}</a>'
- for h, l, i in items
- ) + "</div>"
 @app.get("/")
 def home():
  if request.cookies.get("at") or request.cookies.get("rt"):
@@ -775,73 +771,26 @@ def home():
  return landing()
 @authed
 def dashboard():
+ """Home, kept to about one phone screen: greeting, alerts, next booking, four big buttons, doctor messages."""
  n = now()
- meds, appts, logs, vitals, mine, staff_rows = par(
- lambda: db_get("medicines", order="created_at"),
- lambda: db_get("appointments", order="starts_at"),
- lambda: db_get("medicine_logs", taken_on=f"eq.{today()}"),
+ (done, nslots), vitals, mine, staff_rows = par(
+ ak_home.med_counts,
  load_vitals,
  lambda: db_get("bookings", user_id=f"eq.{g.user['id']}", status="neq.cancelled", starts_at=f"gte.{(n - timedelta(hours=1)).isoformat()}", order="starts_at.asc", limit="3"),
  lambda: db_get("staff", select="email"),
  )
- slots = [(m, t) for m in meds if m["active"] for t in m["times"]]
- done = sum(1 for m, t in slots if any(l["medicine_id"] == m["id"] and l["slot"] == t for l in logs))
- pct = round(done / len(slots) * 100) if slots else 0
- nxt = next((a for a in appts if not a["done"] and parse_ts(a["starts_at"]) >= n), None)
  hi = "Good morning" if n.hour < 12 else "Good afternoon" if n.hour < 17 else "Good evening"
  first = first_name(g.user["name"]) or "there"
- tiles = ""
- for k in KINDS:
-  l = latest(vitals, k)
-  st = status(k, l["value"], l.get("value2")) if l else None
-  chip = '<span class="chip ' + st[1] + '">' + st[0] + "</span>" if st else '<span class="muted sm">Tap to add</span>'
-  val = fmt_v(l) if l else "—"
-  unit = KINDS[k][1] if l else ""
-  tiles += (
- f'<a class="card vt" href="{"/sugar" if k == "glucose" else "/vitals"}"><span class="vt-h"><span class="vt-i">{ico(VITAL_ICONS[k])}</span><span class="lbl">{KINDS[k][0]}</span></span>'
- f'<span class="big">{val}<span class="unit">{unit}</span></span>{chip}</a>'
- )
- if nxt:
-  d = parse_ts(nxt["starts_at"])
-  visit = (
- f'<div class="dose" style="border:0;padding:0"><div class="date">{d.day}<small>{d.strftime("%b")}</small></div>'
- f'<div><b>{esc(nxt["title"])}</b><div class="muted sm">{esc(nxt["doctor"] or "")} · {d.strftime("%I:%M %p").lstrip("0")}</div></div></div>'
- )
- extra = upcoming_card(mine) if mine else doctors_card()
- extra += ak_chat.home_card()
- extra += ak_checks.home_card()
- if (g.user.get("email") or "").lower() in OWNER_EMAILS:
-  extra += ('<a class="card rowlink" href="/dose"><b>💊 Child dose calculator</b>'
-            '<span class="muted sm">Doses by weight and age, and medicines for common illnesses (fever, infections, TB …).</span></a>')
- if staff_rows:
-  pend = len(db_get("bookings", status="eq.awaiting_confirmation", select="id"))
-  extra += f'<a class="card rowlink" href="/manage" style="border-color:var(--accent)"><b>{"Bookings list" + (f" · {pend} to confirm" if pend else "")}</b><span class="muted sm">Open the bookings list</span></a>'
+ clinic = ak_home.clinic_tools(staff_rows)
  body = (
- f'<div class="hero-card"><div class="lbl" style="color:rgba(255,255,255,.8)">{n.strftime("%A, %d %B")}</div><h1>{hi}, {esc(first)}</h1><p>Here is your health today. Only you can see it.</p><a class="sosbtn" href="tel:112"><span aria-hidden="true">🚑</span><span>Emergency · 112</span></a></div>'
+ f'<div class="hero-card home-hi"><div class="lbl" style="color:rgba(255,255,255,.8)">{n.strftime("%A, %d %B")}</div><h1>{hi}, {esc(first)}</h1><a class="sosbtn" href="tel:112"><span aria-hidden="true">🚑</span><span>Emergency · 112</span></a></div>'
+ + clinic
  + ak_ai.alerts_card()
- + '<div class="hsec">Services</div>' + quick_actions()
- + extra
- + '<div class="hsec">Today</div><div class="duo">'
- + (f'<div class="card"><div class="between"><h3>Next visit</h3><a class="link" href="/visits">All visits</a></div>{visit}</div>' if nxt else
-    '<div class="card"><div class="between"><h3>Daily check-in</h3><a class="link" href="/pulse">Open</a></div>'
-    '<div class="muted sm">How are you feeling today? Four quick taps.</div><div class="row"><a class="btn sm" href="/pulse">Check in</a></div></div>')
- + f'<div class="card"><div class="between"><h3>Medicines today</h3><a class="link" href="/meds">Open</a></div>'
- f'<div class="track"><div class="fill" style="width:{pct}%"></div></div>'
- f'<div class="muted sm">{f"{done} of {len(slots)} doses taken" if slots else "No medicines added yet"}</div></div></div>'
- f'<div class="hsec">Your vitals <a class="link" href="/vitals">See all</a></div><div class="grid">{tiles}</div>'
- + '<div class="hsec">Your health</div>' + home_boost(pct, vitals, len(slots))
- + ai_card()
- + (doctors_card() if mine else "")
+ + (upcoming_card(mine) if mine else "")
+ + ak_home.big_buttons(done, nslots, vitals)
+ + ("" if clinic else ak_chat.home_card() + ak_checks.home_card())
  )
  return page(body, "/", True)
-VITAL_ICONS = {
- "heart_rate": "M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z",
- "blood_pressure": "M3.5 17a9.5 9.5 0 1 1 17 0M12 13.5l4-4.5M12 13.5a1.5 1.5 0 1 0 0 .01",
- "spo2": "M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7",
- "glucose": "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z",
- "temperature": "M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0zM12 17v-5",
- "weight": "M4 8h16l-1.6 12H5.6zM9 8a3 3 0 0 1 6 0M12 12v3",
-}
 def upcoming_card(mine):
  """Dashboard: the patient's next booking, with the one action that matters now."""
  b = mine[0]
@@ -1197,21 +1146,22 @@ def visits_page():
  rec = call_btn(person(care, "main_doctor"), "Call Dr. Anil to book") + video_btn(person(care, "main_doctor"))
  up_html = "".join(card(a, True) for a in up) or '<p class="muted">No visit notes yet.</p>'
  past_html = "".join(card(a, False) for a in past[:10])
- past_card = '<div class="card"><h3>Past</h3>' + past_html + "</div>" if past else ""
+ past_part = '<div class="lbl" style="margin-top:6px">Past</div>' + past_html if past else ""
  body = (
  "<h2>Visits</h2>"
- + book
  + mine_card
+ + book
  + f'<div class="card"><h3>Fees</h3><div class="muted sm">Dr. Anil Kapoor appointment {rupees(1000)}. Telehealth video call {rupees(1200)} ({rupees(INTL_FEE)} from outside India). Dr. Siddharth Kapoor appointment {rupees(900)}. {pay_line()}</div><div class="row">{rec}</div></div>'
- + f'<div class="card"><h3>My visit notes</h3>{up_html}</div>'
- + '<form method="post" action="/visits/add" class="card form"><h3>Add a visit note</h3>'
+ # personal notes (visits to other doctors) are folded away so the page stays simple
+ + f'<details class="card"{" open" if up else ""}><summary><h3>My visit notes</h3></summary>{up_html}'
+ '<form method="post" action="/visits/add" class="form" style="border-top:1px solid var(--line);padding-top:12px"><h3>Add a visit note</h3>'
  '<div class="muted sm">This is only a note for you, such as a visit to another doctor. It does not book anything.</div>'
  '<label>Reason<input name="title" value="Check-up" required></label>'
  f'<label>Doctor<select name="doctor">{docs}<option value="">Someone else</option></select></label>'
  f'<label>When<input name="at" type="datetime-local" value="{to_local_input(tomorrow)}" required></label>'
  '<div class="two"><label>Where<input name="location" placeholder="Clinic or online"></label><label>Notes<input name="notes"></label></div>'
  '<button class="btn">Save visit</button></form>'
- + past_card
+ + past_part + '</details>'
  )
  return page(body, "/visits", True)
 @app.get("/telehealth")
@@ -1496,31 +1446,24 @@ def clean_phone(v):
 @app.get("/account")
 @authed
 def account_page():
- rows, mine = par(lambda: db_get("profiles", user_id=f"eq.{g.user['id']}"), lambda: db_get("bookings", user_id=f"eq.{g.user['id']}", order="starts_at.desc", limit="30"))
+ rows = db_get("profiles", user_id=f"eq.{g.user['id']}")
  p = rows[0] if rows else {}
- n = now()
- live = sorted([b for b in mine if b["status"] != "cancelled" and parse_ts(b["starts_at"]) >= n - timedelta(hours=1)], key=lambda b: b["starts_at"])
- old = [b for b in mine if b not in live]
- def blk(b):
-  return (
- f'<div class="card"><a class="between rowlink" href="/booking/{b["id"]}"><div><b>{esc(svc_of(b)[2])}</b>'
- f'<div class="muted sm">{fmt_dt(b["starts_at"])} · {rupees(b["amount"])}</div></div>{booking_chip(b)}</a>'
- f'{change_controls(b, "/account")}</div>'
- )
- book_html = "".join(blk(b) for b in live) or '<div class="card"><div class="muted sm">No upcoming bookings.</div><div class="row"><a class="btn" href="/visits">Book an appointment</a><a class="btn ghost" href="/telehealth">Book a video call</a></div></div>'
- old_html = ""
- if old:
-  old_html = '<div class="card"><h3>Past and cancelled</h3>' + "".join(
- f'<a class="item rowlink" href="/booking/{b["id"]}"><div><b>{esc(svc_of(b)[2])}</b><div class="muted sm">{fmt_dt(b["starts_at"])}</div></div>{booking_chip(b)}</a>' for b in old[:8]
- ) + "</div>"
+ hi = cur_lang() == "hi"
  bg = "".join(f'<option{" selected" if p.get("blood_group") == x else ""}>{x}</option>' for x in BLOOD)
  v = lambda k: esc(p.get(k) or "")
  initial = esc((g.user["name"] or g.user["email"] or "A")[:1].upper())
  body = (
  f'<div class="hero-card"><div class="between"><div><div class="lbl" style="color:rgba(255,255,255,.8)">My account</div><h1>{esc(g.user["name"] or "Welcome")}</h1>'
  f'<p>{esc(g.user["email"])}</p></div><div class="date" style="background:rgba(255,255,255,.2);color:#fff">{initial}</div></div></div>'
- "<h2>My bookings</h2>"
- + book_html + old_html
+ + ak_home.rows((
+ ("/visits", ak_home.I_CAL, "My bookings", "Your appointments, past and upcoming"),
+ ("/reports", ak_home.I_DOC, "My reports", "X-rays, scans and test reports"),
+ ("/lang/" + ("en" if hi else "hi") + "?next=/account", ak_home.I_GLOBE, "Language: " + ("हिन्दी" if hi else "English"), "Tap to change to " + ("English" if hi else "हिन्दी")),
+ ("/help", ak_home.I_HELP, "Help", "Answers to common questions"),
+ ("/feedback", ak_home.I_MAIL, "Send feedback", "Tell the clinic what to fix or add"),
+ ("/privacy", ak_home.I_LOCK, "Privacy", "How your data is kept safe"),
+ ("/export", ak_home.I_DOWN, "Download my data", "A copy of everything you saved"),
+ ))
  + '<form method="post" action="/account/save" class="card form"><h3>My personal details</h3>'
  '<div class="muted sm">Only you can see these. The clinic does not see them unless you tell them. Every box is optional.</div>'
  f'<label>Name<input name="name" value="{esc(g.user["name"])}" autocomplete="name" maxlength="80"></label>'
@@ -1532,8 +1475,7 @@ def account_page():
  f'<div class="two"><label>Their name<input name="emergency_name" value="{v("emergency_name")}" maxlength="80"></label>'
  f'<label>Their number<input name="emergency_phone" value="{v("emergency_phone")}" inputmode="tel" maxlength="20"></label></div>'
  '<button class="btn">Save my details</button></form>'
- '<div class="card"><h3>More</h3><div class="row"><a class="btn ghost sm" href="/reports">My reports</a><a class="btn ghost sm" href="/privacy">Privacy</a><a class="btn ghost sm" href="/feedback">Send feedback</a><a class="btn ghost sm" href="/export">Download my data</a>'
- '<form class="inline" method="post" action="/logout"><button class="btn ghost sm">Sign out</button></form></div></div>'
+ '<form method="post" action="/logout"><button class="btn ghost" style="width:100%">Sign out</button></form>'
  )
  return page(body, None, True)
 @app.post("/account/save")
@@ -2467,12 +2409,6 @@ def shops():
  )
  return page(body, "/meds", True, SHOPS_JS)
 MASCOT = '<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" style="flex:none"><defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EF5350"/><stop offset="1" stop-color="#B71C1C"/></linearGradient></defs><rect x="8" y="14" width="48" height="40" rx="16" fill="url(#mg)"/><path d="M32 14V7" stroke="#B71C1C" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="6" r="3.5" fill="#EF5350"/><circle cx="23" cy="31" r="5" fill="#fff"/><circle cx="41" cy="31" r="5" fill="#fff"/><circle cx="24" cy="32" r="2.2" fill="#231213"/><circle cx="42" cy="32" r="2.2" fill="#231213"/><path d="M25 43q7 6 14 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M30 20h4v3h3v4h-3v3h-4v-3h-3v-4h3z" fill="#fff" opacity=".0"/></svg>'
-def ai_card():
- return (
- '<div class="card" style="border-color:var(--accent)"><div class="row" style="flex-wrap:nowrap;gap:14px;align-items:center">' + MASCOT
- + '<div><h3>Your AI Health Guide</h3><div class="muted sm">Tell it how you feel, get clear next steps, and see what your readings mean. It does not diagnose.</div></div></div>'
- '<div class="row"><a class="btn" href="/journey">My health plan</a><a class="btn ghost" href="/check">Smart health check</a><a class="btn ghost" href="/insights">Analyse my readings</a></div></div>'
- )
 CHECK_SYSTEM = (
  "You are the Smart Health Check inside AK Healthcare, a personal health app in India. Reply in the language the person wrote in (English, Hindi or Hinglish). Use simple, calm, kind words, under 250 words. "
  "Line 1 must be exactly 'Urgency: ' followed by one of: Emergency now | See a doctor today | See a doctor this week | Self-care at home. "
@@ -2831,50 +2767,6 @@ def plans_list():
 def plan_delete(pid):
  db_delete("health_plans", pid)
  return go("/plans", "Plan removed")
-BUBBLE = (
- '<button id="akb" type="button" aria-label="Ask AK AI" style="position:fixed;right:14px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:6;display:flex;align-items:center;gap:6px;border:0;border-radius:99px;background:var(--accent);color:#fff;font:700 14px var(--body);padding:6px 14px 6px 8px;box-shadow:0 8px 20px rgba(211,47,47,.35);cursor:pointer"><span style="width:30px;height:30px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:18px">🤖</span>Ask AK AI</button>'
- '<div id="akp" hidden style="position:fixed;right:12px;bottom:calc(140px + env(safe-area-inset-bottom,0px));width:min(360px,calc(100% - 24px));height:min(420px,60vh);z-index:8;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 16px 40px rgba(120,30,30,.22);display:flex;flex-direction:column;overflow:hidden">'
- '<div style="background:var(--accent);color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;font-weight:800">AK AI Health Helper<button id="akx" type="button" aria-label="Close" style="border:0;background:transparent;color:#fff;font-size:20px;cursor:pointer">×</button></div>'
- '<div id="akm" style="flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px"><div style="padding:8px 12px;border-radius:14px;background:var(--tint);font-size:14px;max-width:88%">Hello! I am your AI health helper. Ask me about a symptom, a reading or healthy habits.</div>'
- '<div class="row"><button type="button" class="chip" data-q="What are some healthy daily habits?" style="border:1px solid var(--accent);background:#fff;cursor:pointer">Healthy habits</button><button type="button" class="chip" data-q="What does a high blood pressure reading mean?" style="border:1px solid var(--accent);background:#fff;cursor:pointer">What is high BP?</button><button type="button" class="chip" data-q="I have a headache since morning" style="border:1px solid var(--accent);background:#fff;cursor:pointer">I have a headache</button></div></div>'
- '<form id="akf" style="display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)"><input id="aki" maxlength="500" placeholder="Type your question..." aria-label="Your question" style="flex:1"><button class="btn sm">Send</button></form></div>'
- """<script>(function(){var b=document.getElementById('akb'),p=document.getElementById('akp');if(!b)return;
-var m=document.getElementById('akm'),f=document.getElementById('akf'),i=document.getElementById('aki'),h=[];
-function add(t,me){var d=document.createElement('div');d.textContent=t;d.style.cssText='padding:8px 12px;border-radius:14px;max-width:88%;white-space:pre-wrap;font-size:14px;'+(me?'align-self:flex-end;background:var(--accent);color:#fff':'align-self:flex-start;background:var(--tint)');m.appendChild(d);m.scrollTop=m.scrollHeight;return d;}
-b.onclick=function(){p.hidden=!p.hidden;if(!p.hidden){i.focus();}};
-document.getElementById('akx').onclick=function(){p.hidden=true;};
-function ask(q){if(!q)return;add(q,1);var w=add('Thinking...',0);i.value='';
-fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:q,hist:h.slice(-4)})}).then(function(r){return r.json();}).then(function(j){var a=j.a||j.error||'Please try again.';w.textContent=a.replace(/[*]{2}/g,'');h.push({q:q,a:a});if(j.next||j.check){var x=document.createElement('div');x.style.cssText='display:flex;flex-wrap:wrap;gap:6px;align-self:flex-start;max-width:94%';(j.next||[]).forEach(function(n){var l=document.createElement('a');l.className='btn ghost sm';l.href=n.h;var s1=document.createElement('span');s1.textContent=n.i;var s2=document.createElement('span');s2.textContent=n.l;l.appendChild(s1);l.appendChild(s2);x.appendChild(l);});if(j.check){var c=document.createElement('button');c.type='button';c.className='btn sm';c.textContent='✓ Ask a doctor to check';c.onclick=function(){var F=document.createElement('form');F.method='post';F.action='/checks/new';[['q',j.check.q],['a',j.check.a],['sig',j.check.sig],['doctor',j.check.doc]].forEach(function(p){var e=document.createElement('input');e.type='hidden';e.name=p[0];e.value=p[1];F.appendChild(e);});document.body.appendChild(F);F.submit();};x.appendChild(c);}m.appendChild(x);}m.scrollTop=m.scrollHeight;}).catch(function(){w.textContent='Could not reach the AI. Try again.';});}
-f.onsubmit=function(e){e.preventDefault();ask(i.value.trim());};
-var cs=p.querySelectorAll('[data-q]');for(var k=0;k<cs.length;k++){cs[k].onclick=function(){ask(this.getAttribute('data-q'));};}
-})();</script>"""
- )
-@app.post("/api/ask")
-@authed
-def api_ask():
- d = request.get_json(silent=True) or {}
- q = str(d.get("q", "")).strip()[:500]
- def out(obj, code=200):
-  return app.response_class(json.dumps(obj), status=code, mimetype="application/json")
- if not q:
-  return out({"error": "Type a question first."}, 400)
- hist = []
- for t in (d.get("hist") if isinstance(d.get("hist"), list) else [])[-4:]:
-  if isinstance(t, dict) and isinstance(t.get("q"), str) and isinstance(t.get("a"), str):
-   hist.append(f"Q: {t['q'][:300]}\nA: {t['a'][:600]}")
- content = ("Earlier chat:\n" + "\n".join(hist) + "\n\nNew question:\n" if hist else "") + q
- try:
-  content = ak_ai.record_text() + "\n\n" + content
- except Exception:
-  pass
- text, err = gemini_ask(HELPER_SYSTEM + ak_ai.RECORD_RULE + ak_ai.NEXT_RULE, content, 1100)
- if err:
-  return out({"error": err}, 502)
- urgent = bool(URGENT.search(q))
- text, acts = ak_ai.split_next(text, urgent)
- if urgent:
-  text = "If this is happening now, call 112 first.\n\n" + text
- return out({"a": text, "next": [{"i": i, "l": l, "h": h} for i, l, h in acts], "check": ak_checks.check_payload(q, text)})
 LAND2_CSS = """
 .l2{display:flex;flex-direction:column;gap:26px}
 .l2 .hero2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;background:linear-gradient(145deg,#FFF5F5 0%,#FFD9D9 100%);border:1px solid var(--line);border-radius:28px;padding:26px 20px;box-shadow:var(--shadow)}
@@ -2946,30 +2838,6 @@ TIPS = [
  "Add one fruit or vegetable to every meal today.",
  "Keep your phone away from the bed for better sleep.",
 ]
-
-
-def home_boost(pct, vitals, nslots):
- try:
-  good = seen = 0
-  for k in KINDS:
-   l = latest(vitals, k)
-   st = status(k, l["value"], l.get("value2")) if l else None
-   if st:
-    seen += 1
-    good += 1 if st[1] == "good" else 0
-  tip = TIPS[now().toordinal() % len(TIPS)]
-  tipcard = f'<div class="card" style="background:linear-gradient(135deg,#FFF5F5,#FFF1F1)"><div class="lbl">Today\'s tip</div><div style="font-weight:600">{esc(tip)}</div><div class="row"><a class="btn sm" href="/pulse">Daily check-in · 30 seconds</a><a class="btn ghost sm" href="/bodymap">Tap where it hurts</a></div></div>'
-  if not seen and not nslots:
-   return '<div class="card"><div class="lbl">Your health score</div><p class="muted">Add a reading or a medicine to see your health score.</p><a class="btn sm" href="/vitals">Add a reading</a></div>' + tipcard
-  score = min(100, 50 + round(25 * pct / 100 if nslots else 12) + (round(25 * good / seen) if seen else 12))
-  word = "Looking great" if score >= 80 else "On track" if score >= 60 else "Needs attention"
-  ring = (f'<div style="width:92px;height:92px;border-radius:50%;flex:none;background:conic-gradient(var(--accent) {score}%,#FBE0E0 0);display:grid;place-items:center">'
-          f'<div style="width:70px;height:70px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:26px;font-weight:800;color:var(--accent)">{score}</div></div>')
-  return ('<div class="card"><div class="row" style="flex-wrap:nowrap;gap:16px;align-items:center">' + ring
-          + f'<div><div class="lbl">Your health score</div><h2 style="margin:2px 0">{word}</h2>'
-          '<div class="muted sm">Based on today\'s medicines and your latest readings. Not a diagnosis.</div></div></div></div>') + tipcard
- except Exception:
-  return ""
 
 
 
@@ -3410,15 +3278,6 @@ background:radial-gradient(120% 140% at 100% 0%,rgba(255,255,255,.18) 0,transpar
 .hero-card>*{position:relative;z-index:1}.hero-card p{color:rgba(255,255,255,.9)}
 .sosbtn{align-self:flex-start;margin-top:8px;display:inline-flex;align-items:center;gap:6px;background:#fff;color:#B42318;font-weight:800;font-size:13px;border-radius:99px;padding:6px 13px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.15)}
 .card[style*="FFEAEA"]{background:#fff!important;border-left:4px solid var(--brand)}
-.qa{gap:10px}
-.qa a{border-radius:18px;padding:13px 4px;gap:8px;box-shadow:var(--shadow);border-color:var(--line);font-weight:700;color:var(--ink)}
-.qa .ic{width:48px;height:48px;border-radius:16px}.qa svg{width:24px;height:24px}
-.qa a:nth-child(6n+1) .ic{background:#FDECEC;color:#D32F2F}
-.qa a:nth-child(6n+2) .ic{background:#FDECEC;color:#D32F2F}
-.qa a:nth-child(6n+3) .ic{background:#FDECEC;color:#D32F2F}
-.qa a:nth-child(6n+4) .ic{background:#FDECEC;color:#D32F2F}
-.qa a:nth-child(6n+5) .ic{background:#FDECEC;color:#C62828}
-.qa a:nth-child(6n+6) .ic{background:#FDECEC;color:#D32F2F}
 .grid>a.card{position:relative;overflow:hidden;padding-top:18px}
 .grid>a.card::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:#D32F2F}
 .grid>a.card:nth-child(2)::before{background:#D32F2F}.grid>a.card:nth-child(3)::before{background:#E53935}.grid>a.card:nth-child(4)::before{background:#C62828}.grid>a.card:nth-child(5)::before{background:#D32F2F}.grid>a.card:nth-child(6)::before{background:#D32F2F}
@@ -3427,7 +3286,7 @@ background:radial-gradient(120% 140% at 100% 0%,rgba(255,255,255,.18) 0,transpar
 .dose{border-top-color:var(--line)}.item{border-top-color:var(--line)}
 .tick{border-color:#E6C3C3}.tick.on{background:var(--mint);border-color:var(--mint)}
 nav.tabs{background:rgba(255,255,255,.98);box-shadow:0 -6px 20px rgba(120,30,30,.07);border-top:1px solid var(--line)}
-nav.tabs a{font-size:10.5px;color:#8A7072}
+nav.tabs a{font-size:12px;color:#8A7072}
 nav.tabs a[aria-current=page]{color:var(--brand);background:var(--brand-50)}
 .chip{background:var(--brand-50);color:var(--brand-700)}
 .chip.good{background:#F4EFEF;color:#4A3B3C}.chip.warn{background:#FDECEC;color:#C62828}.chip.bad{background:#FDE7E5;color:#B42318}
@@ -3520,7 +3379,23 @@ details.card[open]{border-color:#F4A3A3}
 .tq{background:var(--tint);border-radius:12px;padding:10px 12px}.tcare{margin:0;padding-left:20px}
 .duo{display:grid;gap:14px}@media (min-width:760px){.duo{grid-template-columns:1fr 1fr}.duo>.card{margin:0}}
 @media (min-width:1000px){.hsec+.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (min-width:1000px){.wrap{max-width:920px}nav.tabs .wrap{max-width:720px}.qa{grid-template-columns:repeat(6,minmax(0,1fr))}.hero-card h1{font-size:34px}.auth{margin-top:8vh}}
+@media (min-width:1000px){.wrap{max-width:920px}nav.tabs .wrap{max-width:640px}.hero-card h1{font-size:34px}.auth{margin-top:8vh}}
+.home-hi{padding:18px 20px 44px;gap:4px}.home-hi h1{margin:0}
+.bigs{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media (min-width:760px){.bigs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.bigb{display:flex;flex-direction:column;gap:6px;background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px 14px;text-decoration:none;color:var(--ink);box-shadow:var(--shadow);min-height:132px;transition:transform .15s ease}
+.bigb:active{transform:scale(.98)}.bigb:hover{border-color:#F4A3A3}
+.bigb .bi{width:48px;height:48px;border-radius:15px;background:var(--brand-50);color:var(--brand);display:grid;place-items:center;margin-bottom:4px}.bigb .bi svg{width:26px;height:26px}
+.bigb b{font-size:17px;line-height:1.25}.bigb small{color:var(--muted);font-size:13.5px;line-height:1.35}
+.bigs .bigb:first-child{background:linear-gradient(145deg,#D32F2F,#B71C1C);border-color:transparent;color:#fff}
+.bigs .bigb:first-child .bi{background:rgba(255,255,255,.2);color:#fff}.bigs .bigb:first-child small{color:rgba(255,255,255,.88)}
+.mlist{padding:4px 0;gap:0}
+.mrow{display:flex;align-items:center;gap:14px;padding:13px 16px;text-decoration:none;color:var(--ink);border-top:1px solid var(--line);min-height:64px}
+.mrow:first-child{border-top:0}.mrow:hover{background:#FFF7F7}
+.mi{flex:none;width:42px;height:42px;border-radius:13px;background:var(--brand-50);color:var(--brand);display:grid;place-items:center}.mi svg{width:22px;height:22px}
+.mt{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}.mt b{font-size:16px}.mt small{color:var(--muted);font-size:13.5px;line-height:1.35}
+.chev{flex:none;width:9px;height:9px;border-right:2.5px solid #D9A9A9;border-bottom:2.5px solid #D9A9A9;transform:rotate(-45deg);margin-right:4px}
+.mrow .chip{flex:none}
+.tipline{display:flex;flex-direction:column;gap:2px;background:var(--brand-50);border-radius:14px;padding:10px 12px;font-weight:600}
 """
 
 AKL = {"hi": "हिन्दी"}
@@ -3546,9 +3421,10 @@ _HI = {}
 def hi_json():
  if not _HI:
   d = {}
-  for part in (HI_0, HI_1, HI_2, HI_3):
+  for part in (HI_0, HI_1, HI_2, HI_3, ak_home.HI):
    d.update(json.loads(part))
   _HI["j"] = json.dumps(d, ensure_ascii=False, separators=(",", ":"))
+  _HI["v"] = hashlib.sha1(_HI["j"].encode()).hexdigest()[:10]  # new lines reach browsers at once despite the cache
  return _HI["j"]
 
 
@@ -3606,7 +3482,9 @@ def lang_inject(resp):
   pick = f'<details class="lgd"><summary aria-label="Language">\U0001F310 {"EN" if c == "en" else "हिं"}</summary><div class="lgm">{items}</div></details>'
   b = b.replace("</div></header>", pick + "</div></header>", 1).replace("</head>", LG_CSS + "</head>", 1)
   if c != "en":
-   b = b.replace('<html lang="en">', f'<html lang="{c}">', 1).replace("</body>", f'<script>window.AKL="{c}"</script>{LG_JS}</body>', 1)
+   hi_json()
+   lg = LG_JS.replace(".json?v=1'", f".json?v={_HI['v']}'", 1)
+   b = b.replace('<html lang="en">', f'<html lang="{c}">', 1).replace("</body>", f'<script>window.AKL="{c}"</script>{lg}</body>', 1)
   resp.set_data(b)
   resp.headers["Vary"] = "Cookie"
  except Exception:
@@ -3734,3 +3612,4 @@ import ak_chat  # noqa: E402  doctor chat (text and voice) for patients with a p
 import ak_ai  # noqa: E402  the AI knows the patient's record, health alerts, next-step buttons
 import ak_checks  # noqa: E402  a real doctor checks AI answers; teeth photo check
 import ak_dose  # noqa: E402  child medicine dose calculator for the clinic's doctors
+import ak_home  # noqa: E402  simple layout for patients: home buttons, /doctor and /health hubs
