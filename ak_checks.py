@@ -22,7 +22,7 @@ from flask import g, make_response, request
 import ak_ai
 import ak_app as A
 from ak_calls import jresp, push_to, server_secret
-from ak_chat import DOCS, my_doctor
+from ak_chat import DOCS, my_doctor, push_doc
 
 app = A.app
 esc = A.esc
@@ -75,7 +75,7 @@ def check_form(q, a):
 
 def notify_doctor(row):
     teeth = row["kind"] == "teeth"
-    push_to(DOCS[row["doctor"]][2], {
+    push_doc(row["doctor"], {
         "t": "check", "tag": f"check-{row['id']}",
         "title": "🦷 Teeth photos to check" if teeth else "✓ Please check an AI answer",
         "body": f"{row.get('patient_name') or 'A patient'}: {row['question'][:90]}", "url": f"/checks/{row['id']}"}, ttl=86400)

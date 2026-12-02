@@ -156,7 +156,8 @@ def fee_text(role):
  return " · ".join(f"{k} {rupees(v)}" for k, v in FEES.get(role, []))
 def person(care, role):
  return next((c for c in care if c["role"] == role), None)
-OWNER_EMAILS = {"doctoranantkapoor@gmail.com", "doctorsiddarthkapoor@gmail.com"}
+# Dr. Anil's account + Dr. Siddharth's two spellings (owner's decision 2026-12-02: both are his owner accounts)
+OWNER_EMAILS = {"doctoranantkapoor@gmail.com", "doctorsiddarthkapoor@gmail.com", "doctorsiddharthkapoor@gmail.com"}
 SERVICES = {
  "video": ("video", "Dr. Anil Kapoor", "Video call with Dr. Anil Kapoor", 1200, "Telehealth video call"),
  "video_intl": ("video", "Dr. Anil Kapoor", "International video call with Dr. Anil Kapoor", 2500, "International video call"),

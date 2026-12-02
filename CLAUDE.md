@@ -57,9 +57,12 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - Pages: `/chat` (list), `/chat/d/<anil|sid>` (patient), `/chat/p/<patient uuid>` (doctor). Two panes ≥860px, one pane below.
 - New-message push notifications go to the other side (doctor by account email via `push_targets`). Unread counts via `chat_reads`.
 - `is_staff()` always includes the two owner accounts.
-- **Dr. Siddharth's owner account is the one spelled "siddarth" (no "h")**, as in `OWNER_EMAILS`. A second account spelled
-  "siddharth" (with "h", created 2026-11-26) exists and is an ordinary account with no owner rights; the owner confirmed on
-  2026-12-02 that the no-"h" one is correct. "not allowed" on owner pages usually means that account is signed in.
+- **Dr. Siddharth has two owner accounts** (owner's decision 2026-12-02): his Gmail spelled "siddarth" (no "h", the
+  original) and "siddharth" (with "h"). Both are in `OWNER_EMAILS`, both map to `sid` (`ak_chat.DOC_EMAILS` / `EMAIL_DOC`,
+  SQL `staff_doctor()`), and doctor alerts go to every account of that doctor (`ak_chat.push_doc`). In the SQL the list is
+  in `is_owner`, `is_staff`, `staff_doctor`, `owner_name`, `push_targets`, `call_doctors` (labels the "h" one "(second
+  account)") and `call_invite` (migration `20261202120000_siddharth_second_account`); staff add/remove policies use
+  `is_owner()`. A new owner email means updating all of these. So "the two owner accounts" below = three logins, two doctors.
 
 ## AI that beats a generic chatbot (2026-12-01) — `ak_ai.py`, `ak_checks.py`
 The owner's goal: answers ChatGPT can't give. Four parts:
@@ -179,7 +182,7 @@ The owner's goal: answers ChatGPT can't give. Four parts:
   profiles_private_details, razorpay_auto_payment_confirm, bookings_contact_phone, staff_two_owners, patient_reports_and_storage,
   reports_doctor_column, app_code_store, health_plans, pulse_logs, doctor_chat, doctor_chat_window, doctor_chat_video_too,
   then the 2026120109–15 files (calls, reminders, chat rules, doctor_checks, international calls), then
-  20261202100000_doctor_profiles.
+  20261202100000_doctor_profiles, 20261202120000_siddharth_second_account.
 
 ## App features (routes in ak_app.py)
 Dashboard, vitals (incl. Bluetooth live readings), sugar log, medicines + dose tracking, visits/appointments, care team,

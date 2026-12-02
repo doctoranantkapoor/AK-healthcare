@@ -22,7 +22,10 @@ app = A.app
 esc = A.esc
 DOCS = {"anil": ("Dr. Anil Kapoor", "Doctor", "doctoranantkapoor@gmail.com"),
         "sid": ("Dr. Siddharth Kapoor", "Dentist", "doctorsiddarthkapoor@gmail.com")}
-EMAIL_DOC = {v[2]: k for k, v in DOCS.items()}
+# every account that belongs to each doctor: Dr. Siddharth signs in with either spelling (same list as staff_doctor() in SQL)
+DOC_EMAILS = {"anil": ("doctoranantkapoor@gmail.com",),
+              "sid": ("doctorsiddarthkapoor@gmail.com", "doctorsiddharthkapoor@gmail.com")}
+EMAIL_DOC = {e: k for k, emails in DOC_EMAILS.items() for e in emails}
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 AUDIO_TYPES = {"audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/mpeg": "mp3", "audio/wav": "wav"}
 MAX_VOICE = 300  # seconds
@@ -32,6 +35,11 @@ SEND_DAYS = 7  # the patient can send messages for this many days after the appo
 def my_doctor():
     """The doctor this signed-in account is (owner accounts only), else None."""
     return EMAIL_DOC.get((g.user.get("email") or "").lower())
+
+
+def push_doc(doc, data, ttl=86400):
+    """Notify every account of one doctor."""
+    return sum(push_to(e, data, ttl=ttl) for e in DOC_EMAILS.get(doc, ()))
 
 
 def doc_of(b):
@@ -363,8 +371,8 @@ def api_chat_msgs(side, key):
 
 def notify(pid, doc, role, preview):
     if role == "patient":
-        push_to(DOCS[doc][2], {"t": "chat", "tag": f"chat-{pid}", "title": f"💬 {g.user.get('name') or 'A patient'}",
-                               "body": preview, "url": f"/chat/p/{pid}"}, ttl=86400)
+        push_doc(doc, {"t": "chat", "tag": f"chat-{pid}", "title": f"💬 {g.user.get('name') or 'A patient'}",
+                       "body": preview, "url": f"/chat/p/{pid}"}, ttl=86400)
     else:
         push_to(pid, {"t": "chat", "tag": f"chat-{doc}", "title": f"💬 {DOCS[doc][0]}", "body": preview, "url": f"/chat/d/{doc}"}, ttl=86400)
 
