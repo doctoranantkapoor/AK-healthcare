@@ -57,6 +57,9 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - Pages: `/chat` (list), `/chat/d/<anil|sid>` (patient), `/chat/p/<patient uuid>` (doctor). Two panes ≥860px, one pane below.
 - New-message push notifications go to the other side (doctor by account email via `push_targets`). Unread counts via `chat_reads`.
 - `is_staff()` always includes the two owner accounts.
+- **Dr. Siddharth's owner account is the one spelled "siddarth" (no "h")**, as in `OWNER_EMAILS`. A second account spelled
+  "siddharth" (with "h", created 2026-11-26) exists and is an ordinary account with no owner rights; the owner confirmed on
+  2026-12-02 that the no-"h" one is correct. "not allowed" on owner pages usually means that account is signed in.
 
 ## AI that beats a generic chatbot (2026-12-01) — `ak_ai.py`, `ak_checks.py`
 The owner's goal: answers ChatGPT can't give. Four parts:
