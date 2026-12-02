@@ -214,6 +214,10 @@ Timezone Asia/Kolkata.
 - **Cashfree is the active payment provider.** Env: `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, `APP_PAY_SECRET`.
   Routes `/booking/<id>/cf-start`, `cf-return`, `/cf-hook` (webhook). Code is near the end of `ak_app.py` (`CF_ON`, `CF_LIVE`).
   Live vs sandbox is chosen automatically: a secret containing `_prod_` uses api.cashfree.com.
+  The owner made a new live secret key on 2026-12-02 (same App ID); it replaced `CASHFREE_SECRET_KEY` on Vercel. To test a key
+  without touching money: `GET https://api.cashfree.com/pg/orders/ak0_00000000` with the `x-client-id`/`x-client-secret`/
+  `x-api-version: 2023-08-01` headers → `order_not_found` means the key works, 401 `authentication Failed` means it doesn't
+  (the cloud environment allows api.cashfree.com for this). Webhooks (`/cf-hook`) are signed with the same secret.
 - **Razorpay is NOT used.** Its code is still in `ak_app.py` and its test keys are still set on Vercel, but when Cashfree is
   configured the app forces `ONLINE = False`, so Razorpay can never confirm a booking. Don't build new features on it.
 - Bookings are confirmed by the `public.pay_confirm(...)` database function, which checks `APP_PAY_SECRET` against a hash in `app_secret`.
