@@ -948,9 +948,14 @@ def cron_reminders():
         follow = ak_visit.send_followups() + ak_visit.send_visit_reminders()
     except Exception:
         follow = 0
+    try:
+        import ak_more
+        refills, missed = ak_more.send_refills(), ak_more.send_missed()
+    except Exception:
+        refills = missed = 0
     r = A.http("POST", "/rest/v1/rpc/due_reminders", None, data=json.dumps({"p_secret": server_secret()}))
     if not r.ok:
-        return jresp({"error": A.err_msg(r), "doses": doses, "followups": follow}, 502)
+        return jresp({"error": A.err_msg(r), "doses": doses, "followups": follow, "refills": refills, "missed": missed}, 502)
     sent = 0
     for it in r.json():
         doc, who, at = it.get("doctor") or "the doctor", it.get("patient") or "A patient", hhmm(A.parse_ts(it["starts_at"]))
@@ -965,4 +970,4 @@ def cron_reminders():
             theirs = {"t": "remind", "tag": f"remind-{it['booking']}", "title": "Video consultation at " + at,
                       "body": f"{who} has a video call with {doc} at {at}.", "url": "/manage"}
         sent += push_to(it["user"], mine, ttl=900) + push_to("owners", theirs, ttl=900)
-    return jresp({"due": len(r.json()), "sent": sent, "doses": doses, "followups": follow})
+    return jresp({"due": len(r.json()), "sent": sent, "doses": doses, "followups": follow, "refills": refills, "missed": missed})

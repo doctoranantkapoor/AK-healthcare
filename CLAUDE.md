@@ -94,6 +94,32 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
   delivery (licence; no-blame), insurance, membership/wallet, lab home collection, vaccine schedules (no-blame),
   articles, clinic map (needs the owner's address), ABHA (needs NHA registration).
 
+## From the wide comparison with 27 apps (2026-12-03) — `ak_more.py`, migration `20261203100000_refills_buddies_trackers`
+Comparison page (artifact): https://claude.ai/artifact/BvZK7sism4TXiv4coEsnnr. Every table is private (RLS + column grants).
+- **Doses left** (`medicines.stock`, optional field in the medicine form): trigger `medicine_stock_track` counts down on a
+  tick and back on an untick. List shows "12 left · about 6 days" (light-red chip at ≤3 days). `due_refills()` (9 o'clock
+  hour IST, once a day per medicine, stock ≤ 3 × times a day) → push "💊 Running low: …", worded so the doctor decides.
+- **Family alerts** `/buddies` (`med_buddies`, max 3, `per_user_limit` trigger): the patient adds a family member's
+  sign-in email + the name they see; `due_missed()` pushes to that email when a dose is unticked 60–75 min after its time
+  (only doses due after the medicine was added). The family member sees "You get alerts for" and can Stop; only the
+  medicine name and time are shared. Linked from /meds.
+- **Report for my doctor** `/report?days=30|90` (printable; /health and /doctor hubs): profile basics, readings per kind
+  (count, average + chip, range, latest), weight change, estimated HbA1c, medicines with doses ticked in 14 days, check-ins,
+  water, the clinic doctors' diagnoses. No phone or email on it.
+- **Estimated HbA1c** (`est_a1c`, card on /sugar and in the report): (avg mg/dL + 46.7) / 28.7 over 90 days, only with
+  ≥14 readings over ≥7 days; "the lab HbA1c test is the real number".
+- **I have arrived** (`visit_arrivals`): button on the booking page of a confirmed clinic visit, 3 h before to 2 h after;
+  pushes the booked doctor (`ak_chat.push_doc`); /manage shows "At the clinic · Arrived 10:42 AM" to all staff (`staff_bits`).
+- Day-before / hour-before visit reminders add "Tap to tell the doctor why you are coming" when no pre-visit form was sent
+  (`due_visit_reminders` returns `form`).
+- `/risk` Indian Diabetes Risk Score (MDRF; age, waist by sex, activity, parents): <30 low, 30–50 moderate, ≥60 high →
+  sugar test + book Dr. Anil. Nothing stored; never names a medicine.
+- `/water` (`water_logs`, goal 8 glasses, last 7 days; kidney/heart note), `/cycle` (`cycle_logs`: average cycle from up to
+  6 gaps of 15–60 days, default 28; "not a method of birth control"), `/vaccines` (`vaccinations`, for Me + family members,
+  common names as suggestions; a record only, **no schedule**, "ask your doctor which are due").
+- Cron reply now also has `refills` and `missed`. Health hub groups: Every day (+Water, Periods), Something wrong?,
+  Check yourself (BMI, Diabetes risk), My records (+Report for my doctor, Vaccines). New tables are in `/export`.
+
 ## Doctor chat — code in `ak_chat.py`, rules in SQL (`doctor_chat` policies, `chat_unlocked`, `chat_open`)
 - The chat appears only **after the appointment time has passed AND it is paid** (online or clinic-confirmed), and only
   with that appointment's doctor: Dr. Anil only, Dr. Siddharth only, or both. Typed and voice messages (≤5 min, `chat-audio`).
@@ -194,9 +220,10 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
     doctor checks cards only when there are some. Don't add more sections to Home; put new things in a hub.
   - **/doctor** hub: upcoming appointment, `doctors_card` (both doctors, fees, book buttons; no phone numbers), then
     rows: My bookings, Chat with your doctor, Doctor checks, Care team.
-  - **/health** hub: health score + today's tip, then rows in three groups: Every day (readings, sugar, medicines,
-    check-in), Something wrong? (smart health check, tap where it hurts, teeth photo check, medicine shop), My records
-    (reports, health plan, AI insights, download my data).
+  - **/health** hub: health score + today's tip, then rows in four groups: Every day (readings, sugar, medicines, water,
+    check-in, periods), Something wrong? (smart health check, tap where it hurts, teeth photo check, medicine shop), Check
+    yourself (BMI, diabetes risk), My records (report for my doctor, reports, vaccines, emergency card, health plan, AI
+    insights, download my data).
   - **Me** (/account): rows (bookings, reports, language, help, feedback, privacy, download), personal details, Sign out.
   - Lists use `rows()` (`.mlist`/`.mrow`: icon, title, one plain line, arrow); section labels use `.hsec`. `/visits`
     shows My bookings first and folds the personal visit notes into a `details` card.
@@ -244,7 +271,8 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
 - Tables: vitals, medicines, medicine_logs, appointments, care_team, bookings, profiles, reports (+ storage bucket `reports`),
   feedback, app_reports, staff, health_plans, pulse_logs, doctor_chat (text/voice with doctors `anil`/`sid`), doctor_checks
   (+ bucket `dental-photos`), doctor_profiles (public read, owners edit), ai_agreements, visit_notes, visit_intake,
-  visit_ratings, family_members, dose_reminders, app_code*, app_secret.
+  visit_ratings, family_members, dose_reminders, med_buddies, visit_arrivals, water_logs, cycle_logs, vaccinations,
+  app_code*, app_secret.
 - Migrations (in order): core_schema, care_team, feedback, app_reports, bookings_payment_first_and_staff, relax_utr_length,
   profiles_private_details, razorpay_auto_payment_confirm, bookings_contact_phone, staff_two_owners, patient_reports_and_storage,
   reports_doctor_column, app_code_store, health_plans, pulse_logs, doctor_chat, doctor_chat_window, doctor_chat_video_too,
@@ -252,7 +280,8 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   20261202100000_doctor_profiles, 20261202120000_siddharth_second_account, 20261202140000_ai_agreements,
   20261202160000_visit_notes_family_ratings, 20261202170000_medicine_push_reminders (in Supabase these two were applied
   as five steps: visit_notes_family_ratings, family_members_limit_trigger, visit_intake_allergies_meds,
-  medicine_push_reminders, visit_day_hour_reminders; the repo files hold the final combined SQL).
+  medicine_push_reminders, visit_day_hour_reminders; the repo files hold the final combined SQL),
+  20261203100000_refills_buddies_trackers.
 
 ## App features (routes in ak_app.py)
 Dashboard, vitals (incl. Bluetooth live readings), sugar log, medicines + dose tracking, visits/appointments, care team,

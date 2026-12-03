@@ -1012,6 +1012,7 @@ def sugar_page():
  body = (
  "<h2>Check your sugar</h2>"
  + latest_card
+ + ak_more.a1c_card(gl)
  + '<form method="post" action="/vitals/add" class="card form"><h3>Add a reading by hand</h3>'
  '<input type="hidden" name="kind" value="glucose">'
  '<label>Sugar (mg/dL)<input name="value" type="number" step="any" inputmode="decimal" required></label>'
@@ -1061,7 +1062,7 @@ def meds_page():
   times_txt = ", ".join(t12(t) for t in m["times"]) or "only when needed"
   toggle_label = "Pause" if m["active"] else "Resume"
   allm += (
- f'<div class="item" style="flex-wrap:wrap"><div><b>{esc(m["name"])}</b> {paused}'
+ f'<div class="item" style="flex-wrap:wrap"><div><b>{esc(m["name"])}</b> {paused}{ak_more.stock_bits(m) if m["active"] else ""}'
  f'<div class="muted sm">{esc(m["dose"] or "")} · {times_txt}{extra}</div></div>'
  f'<div class="row"><form class="inline" method="post" action="/meds/toggle"><input type="hidden" name="id" value="{m["id"]}"><button class="btn ghost sm">{toggle_label}</button></form>{del_form("medicines", m["id"])}</div>'
  f'<details style="flex-basis:100%"><summary class="link sm">Change name, dose or times</summary>{med_form(m)}</details></div>'
@@ -1072,6 +1073,7 @@ def meds_page():
  "<h2>My medicines</h2>"
  f'<div class="card"><h3>Today</h3>{rows}</div>'
  + reminder_card("Medicine reminders", "Your phone gets a reminder at each dose time, even when the app is closed. If you have not ticked the dose, it reminds you again 30 minutes later.")
+ + ak_home.rows((("/buddies", ak_home.I_TEAM, "Family alerts", "A family member is told if you miss a dose"),))
  + f'<details class="card" id="addmed"{"" if meds else " open"}><summary><h3>Add a medicine</h3></summary>{med_form()}</details>'
  + all_card
  )
@@ -1129,7 +1131,8 @@ def med_form(m=None):
  + time_rows(extra)
  + ('<button type="button" class="btn ghost sm" data-moretime>Add another time</button>' if len(extra) + 1 < EXTRA_TIMES else "")
  + f'<label>Notes<input name="notes" placeholder="After food" maxlength="300" value="{esc((m or {}).get("notes") or "")}"></label>'
- f'<button class="btn">{"Save changes" if m else "Add medicine"}</button></form>'
+ + ak_more.stock_field(m)
+ + f'<button class="btn">{"Save changes" if m else "Add medicine"}</button></form>'
  )
 def picked_times(f):
  """(sorted 24-hour times, error) from the quick picks and the hour / minutes / AM-PM rows."""
@@ -1177,7 +1180,8 @@ def meds_add():
   return go("/meds", err, True)
  if not name or not times:
   return go("/meds", "Add a name and pick when you take it.", True)
- db_insert("medicines", {"name": name, "dose": f.get("dose", "").strip()[:60] or None, "times": times, "notes": f.get("notes", "").strip()[:300] or None})
+ db_insert("medicines", {"name": name, "dose": f.get("dose", "").strip()[:60] or None, "times": times, "notes": f.get("notes", "").strip()[:300] or None,
+                         "stock": ak_more.parse_stock(f.get("stock"))})
  return go("/meds", "Medicine added")
 @app.post("/meds/<int:mid>/edit")
 @authed
@@ -1190,7 +1194,8 @@ def meds_edit(mid):
  if not name or not times:
   return go("/meds", "Add a name and pick when you take it.", True)
  db("PATCH", "medicines", {"id": f"eq.{mid}", "user_id": f"eq.{g.user['id']}"},
-    {"name": name, "dose": f.get("dose", "").strip()[:60] or None, "times": times, "notes": f.get("notes", "").strip()[:300] or None}, "return=minimal")
+    {"name": name, "dose": f.get("dose", "").strip()[:60] or None, "times": times, "notes": f.get("notes", "").strip()[:300] or None,
+     "stock": ak_more.parse_stock(f.get("stock"))}, "return=minimal")
  return go("/meds", "Changes saved")
 @app.post("/meds/dose")
 @authed
@@ -3883,3 +3888,4 @@ import ak_home  # noqa: E402  simple layout for patients: home buttons, /doctor 
 import ak_doctors  # noqa: E402  doctor profiles (/doctors), owners edit them; photos once the owner sends them
 import ak_visit  # noqa: E402  doctor's notes and prescription, receipts, calendar, pre-visit form, ratings, follow-ups
 import ak_tools  # noqa: E402  family members, emergency card, BMI, camera and microphone test, share the app
+import ak_more  # noqa: E402  doses left, family alerts, report for my doctor, HbA1c, I've arrived, diabetes risk, water, periods, vaccines

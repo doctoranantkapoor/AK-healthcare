@@ -127,12 +127,14 @@ def when_line(m, html=False):
 def booking_extras(b, finished):
     """Patient's booking page: (actions under the summary, cards below the main card)."""
     bid = b["id"]
-    notes, intake, rating, prof, meds = A.par(
+    clinic = b["kind"] == "appointment" and b["status"] == "confirmed"
+    notes, intake, rating, prof, meds, arrived = A.par(
         lambda: one("visit_notes", booking_id=f"eq.{bid}"),
         lambda: one("visit_intake", booking_id=f"eq.{bid}"),
         lambda: one("visit_ratings", booking_id=f"eq.{bid}"),
         lambda: one("profiles", user_id=f"eq.{g.user['id']}", select="allergies"),
         lambda: A.db_get("medicines", user_id=f"eq.{g.user['id']}", active="is.true", select="name,dose", limit="30"),
+        lambda: one("visit_arrivals", booking_id=f"eq.{bid}") if clinic else None,
     )
     live = b["status"] != "cancelled"
     future = A.parse_ts(b["starts_at"]) > A.now()
@@ -146,7 +148,8 @@ def booking_extras(b, finished):
     if finished or not live:
         acts.append(f'<a class="btn ghost sm" href="{book_again_url(b)}">Book again</a>')
     top = f'<div class="acts noprint">{"".join(acts)}</div>' if acts else ""
-    cards = ""
+    import ak_more  # noqa: PLC0415  (ak_more imports this module)
+    cards = ak_more.arrival_card(b, arrived) if clinic else ""  # "I've arrived" on the day of a clinic visit
     if notes:
         cards += notes_card(notes)
     elif finished:
@@ -228,14 +231,17 @@ def rating_card(b, r):
 def staff_bits(bookings):
     """/manage, owner accounts: pre-visit forms, notes and ratings for the listed bookings, in three queries."""
     ids = ",".join(str(b["id"]) for b in bookings)
-    if not ids or not is_owner():
+    if not ids:
         return {}
     flt = f"in.({ids})"
-    it, nt, rt = A.par(lambda: A.db_get("visit_intake", booking_id=flt),
-                       lambda: A.db_get("visit_notes", booking_id=flt, select="booking_id,doctor,follow_up"),
-                       lambda: A.db_get("visit_ratings", booking_id=flt))
+    arr = lambda: A.db_get("visit_arrivals", booking_id=flt)  # every clinic staff member sees who has arrived
+    if not is_owner():
+        return {"arrived": {r["booking_id"]: r for r in arr()}}
+    it, nt, rt, ar = A.par(lambda: A.db_get("visit_intake", booking_id=flt),
+                           lambda: A.db_get("visit_notes", booking_id=flt, select="booking_id,doctor,follow_up"),
+                           lambda: A.db_get("visit_ratings", booking_id=flt), arr)
     return {"intake": {r["booking_id"]: r for r in it}, "notes": {r["booking_id"]: r for r in nt},
-            "ratings": {r["booking_id"]: r for r in rt}}
+            "ratings": {r["booking_id"]: r for r in rt}, "arrived": {r["booking_id"]: r for r in ar}}
 
 
 def staff_extra(b, bits):
@@ -243,6 +249,12 @@ def staff_extra(b, bits):
     if not bits:
         return ""
     out = ""
+    ar = bits.get("arrived", {}).get(b["id"])
+    if ar and b["status"] != "cancelled":
+        out += (f'<div class="sm"><span class="chip warn">At the clinic</span> <span>Arrived</span> '
+                f'{A.parse_ts(ar["arrived_at"]).strftime("%I:%M %p").lstrip("0")}</div>')
+    if "intake" not in bits:
+        return out
     it = bits["intake"].get(b["id"])
     if it:
         since_w = dict(SINCE).get(it.get("since") or "", "")
@@ -667,6 +679,8 @@ def send_visit_reminders():
             body = f"With {doc} at {at}." + (" Open AK Healthcare at that time to start the call." if video else " Please come a little early.")
         else:
             title, body = "🏥 Clinic visit in 1 hour", f"With {doc} at {at}. Please come a little early."
+        if it.get("form") is False:  # the pre-visit form is not filled in yet
+            body += " Tap to tell the doctor why you are coming: it saves time in your consultation."
         sent += push_to(it["user"], {"t": "remind", "tag": f"visit-{it['booking']}-{it['kind']}", "title": title, "body": body,
                                      "url": f"/booking/{it['booking']}"}, ttl=3600)
     return sent
