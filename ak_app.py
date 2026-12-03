@@ -1740,7 +1740,10 @@ def delete():
  db_delete(table, rid)
  back = {"vitals": "/vitals", "medicines": "/meds", "appointments": "/visits", "care_team": "/care"}[table]
  return go(back, "Deleted")
-OWNER_ID = "6ed2a32e-3e8a-40df-b46a-7684a1badaca"  # Dr. Anant's account: the only one that can read everyone's feedback
+def fb_owner():
+ """Dr. Anant's account (by sign-in email, as in the DB policy): the only one that reads everyone's feedback.
+ It used a fixed account id before 2026-12-03, but that account no longer exists."""
+ return (g.user.get("email") or "").lower() in ak_chat.DOC_EMAILS["anil"]
 FB_KINDS = {"problem": "Something went wrong", "idea": "An idea", "praise": "Something I like"}
 @app.route("/feedback", methods=["GET", "POST"])
 @authed
@@ -1760,7 +1763,7 @@ def feedback():
  f'<label><input type="radio" name="kind" value="{k}"{" checked" if k == kind else ""}><span>{v}</span></label>' for k, v in FB_KINDS.items()
  )
  rows = db_get("feedback", order="created_at.desc", limit="100")
- owner = g.user["id"] == OWNER_ID
+ owner = fb_owner()
  items = ""
  for f in rows:
   st = f["status"]
@@ -1791,7 +1794,7 @@ def feedback():
 @app.post("/feedback/status")
 @authed
 def feedback_status():
- if g.user["id"] != OWNER_ID:
+ if not fb_owner():
   return go("/feedback", "Only the owner can do that.", True)
  st = request.form.get("status")
  if st in ("seen", "done") and request.form.get("id", "").isdigit():

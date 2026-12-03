@@ -281,7 +281,13 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   20261202160000_visit_notes_family_ratings, 20261202170000_medicine_push_reminders (in Supabase these two were applied
   as five steps: visit_notes_family_ratings, family_members_limit_trigger, visit_intake_allergies_meds,
   medicine_push_reminders, visit_day_hour_reminders; the repo files hold the final combined SQL),
-  20261203100000_refills_buddies_trackers.
+  20261203100000_refills_buddies_trackers, 20261203120000_speed_indexes_policies (indexes on 10 foreign keys,
+  `(select auth.uid())`/`(select auth.jwt())` in the feedback/app_reports policies; performance advisor clean except
+  "unused index" notes and the old app_code backup tables), 20261203121000_feedback_owner_by_email.
+- **Feedback owner** (fixed 2026-12-03): the feedback policies and the app used a fixed account id
+  (`6ed2a32e…`) that no longer exists in auth.users, so nobody could read patients' feedback/contact messages.
+  Now Dr. Anant's sign-in email decides (DB: same email as the app_reports policies; app: `fb_owner()` =
+  `ak_chat.DOC_EMAILS["anil"]`). Only that account reads everyone's feedback and marks it done; patients see their own.
 
 ## App features (routes in ak_app.py)
 Dashboard, vitals (incl. Bluetooth live readings), sugar log, medicines + dose tracking, visits/appointments, care team,
