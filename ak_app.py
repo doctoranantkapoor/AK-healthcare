@@ -516,7 +516,7 @@ _SAFE = ["/", "/doctor", "/health", "/helper", "/account", "/meds", "/vitals", "
          "/insurance", "/family", "/emergency-card", "/report", "/bmi", "/risk", "/cycle", "/vaccines", "/buddies", "/notes",
          "/notes/:id", "/checks", "/checks/:id", "/teeth", "/bodymap", "/check", "/pulse", "/plans", "/insights", "/journey",
          "/care", "/payments", "/booking/:id", "/manage", "/about", "/pricing", "/help", "/privacy", "/terms", "/contact",
-         "/refunds", "/delivery", "/feedback", "/call-test", "/share", "/login", "/recordings"]
+         "/refunds", "/delivery", "/feedback", "/call-test", "/share", "/login", "/recordings", "/sleep", "/move", "/breathe"]
 SPEC_RULES = ('<script type="speculationrules">'
               + json.dumps({"prefetch": [{"where": {"href_matches": _SAFE}, "eagerness": "moderate"}]}, separators=(",", ":"))
               + "</script>")
@@ -4011,3 +4011,4 @@ import ak_plus  # noqa: E402  ABHA, insurance and claim papers, doctors' article
 import ak_front  # noqa: E402  the signed-out front page and the "What do you need help with?" chooser
 import ak_member  # noqa: E402  membership: off until an owner switches it on; discount applied by the database
 import ak_lock  # noqa: E402  doctors' opt-in fingerprint/face lock (WebAuthn); the database enforces it
+import ak_well  # noqa: E402  sleep log, walking and exercise log, calm breathing

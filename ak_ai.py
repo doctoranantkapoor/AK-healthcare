@@ -37,7 +37,7 @@ def record_data():
     uid = g.user["id"]
     n = A.now()
     week = (n.date() - timedelta(days=6)).isoformat()
-    vitals, meds, logs, reports, bookings, pulses, profile, checks, appts = A.par(
+    vitals, meds, logs, reports, bookings, pulses, profile, checks, appts, sleep, moves = A.par(
         _safe(lambda: A.db_get("vitals", user_id=f"eq.{uid}", order="measured_at.desc", limit="400")),
         _safe(lambda: A.db_get("medicines", user_id=f"eq.{uid}", order="created_at")),
         _safe(lambda: A.db_get("medicine_logs", user_id=f"eq.{uid}", taken_on=f"gte.{week}", select="medicine_id,slot,taken_on")),
@@ -47,9 +47,12 @@ def record_data():
         _safe(lambda: A.db_get("profiles", user_id=f"eq.{uid}", select="birth_date,blood_group,allergies")),
         _safe(lambda: A.db_get("doctor_checks", user_id=f"eq.{uid}", status="eq.answered", select="doctor,question,verdict,reply,answered_at", order="answered_at.desc", limit="3")),
         _safe(lambda: A.db_get("appointments", user_id=f"eq.{uid}", order="starts_at")),
+        _safe(lambda: A.db_get("sleep_logs", user_id=f"eq.{uid}", day=f"gte.{week}", select="day,hours", order="day.desc")),
+        _safe(lambda: A.db_get("activity_logs", user_id=f"eq.{uid}", day=f"gte.{week}", select="day,minutes", order="day.desc")),
     )
     return {"vitals": vitals, "meds": meds, "logs": logs, "reports": reports, "bookings": bookings,
-            "pulses": pulses, "profile": profile[0] if profile else {}, "checks": checks, "appts": appts}
+            "pulses": pulses, "profile": profile[0] if profile else {}, "checks": checks, "appts": appts,
+            "sleep": sleep, "moves": moves}
 
 
 # ------------------------------------------------------------------ health alerts
@@ -232,6 +235,11 @@ def record_text():
         L += [f"- {a['title']} with {a.get('doctor') or 'a doctor'} on {A.fmt_dt(a['starts_at'])}" for a in upcoming]
     if d["pulses"]:
         L.append("Daily check-in scores (out of 100): " + ", ".join(f"{x['day']}: {x['score']}" for x in d["pulses"]))
+    try:
+        import ak_well
+        L += ak_well.ai_lines(d.get("sleep") or [], d.get("moves") or [])
+    except Exception:
+        pass
     try:
         import ak_visit
         vn = ak_visit.record_lines(g.user["id"])

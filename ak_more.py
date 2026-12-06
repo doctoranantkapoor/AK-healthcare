@@ -776,7 +776,12 @@ def doctor_report():
     if water:
         more += (f'<p class="sm"><span>Water:</span> <b>{sum(int(w["glasses"]) for w in water) / len(water):.1f}</b> '
                  f'<span>glasses a day on average</span> ({len(water)} <span>{"day logged" if len(water) == 1 else "days logged"}</span>)</p>')
-    more_card = f'<div class="card"><h3>How the patient felt</h3>{more}</div>' if more else ""
+    try:
+        import ak_well  # loaded after this module
+        more += ak_well.report_lines(me, sday)
+    except Exception:
+        pass
+    more_card = f'<div class="card"><h3>Daily habits</h3>{more}</div>' if more else ""
     dn = {k: v[0] for k, v in ak_visit.ak_doctors.DOCS.items()}
     nrows = "".join(
         f'<div class="item"><div><b>{esc(n.get("diagnosis") or "Consultation")}</b><div class="muted sm">{esc(dn.get(n["doctor"], ""))} · '

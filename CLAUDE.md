@@ -164,6 +164,20 @@ Migration `20261203140000_abha_insurance_articles_mind_food` (applied). Every ne
 - Tests: harness `lock_rpc` + `test_lock.py` (software authenticator, 60 checks incl. wrong origin/challenge/rp/UV, bad
   signature, replay, 12-hour expiry, reset) and a Playwright run with Chrome's virtual authenticator.
 
+## Sleep, walking and calm breathing (2026-12-06) — `ak_well.py`, migration `20261206170000_sleep_activity` (applied)
+From the third comparison (Samsung Health, Fitbit, Google Fit, Cult.fit, Ultrahuman, Wysa, Headspace, Calm, Practo Plus,
+MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health hub (Every day, after Food log).
+- `/sleep` (`sleep_logs`, one row per day = the morning you woke up, hours 0–16 in 15-min steps, optional quality
+  Badly/Okay/Well): last night or the night before, 7-night average, nights with 7+ hours, plain message, tips (folded),
+  "Tell your doctor if…" (snoring/stopping breathing, daytime sleepiness, 3+ weeks of bad nights) + Book Dr. Anil.
+- `/move` (`activity_logs`: minutes 0–720, optional steps typed from the phone's own health app): "+ 10 min"/"+ 30 min",
+  7-day total vs the WHO 150 minutes a week, safety note (heart/lung/pregnancy, chest pain → 112).
+  **No step counting or wearable sync** (needs a native app; the web can't read Google Fit/Apple Health).
+- `/breathe`: slow breathing ball, in 4 s / out 6 s, 1/2/5 minutes, optional vibrate, screen kept awake; nothing stored;
+  Tele-MANAS 14416 / 112 note; links to /mind and /pulse.
+- Also: "Daily habits" card in the report for my doctor (`report_lines`), the AI's patient record (`ai_lines`), `/export`.
+  `hm()` keeps "h"/"min" in their own spans for Hindi. Tests: `test_well.py` (24) + a Playwright run of the breathing ball.
+
 ## Membership (2026-12-06) — `ak_member.py`, migration `20261206120000_membership` (applied). **OFF until the owner switches it on**
 - Owners switch it on/off and set price (₹99–99,999, default ₹1,999/year), discount (0–50%, default 15) and doctor-chat days
   (7–365, default 30) at `/membership/settings` (Clinic list row + Me row for owners). Stored in `app_settings`
@@ -302,7 +316,7 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   - **/doctor** hub: upcoming appointment, `doctors_card` (both doctors, fees, book buttons; no phone numbers), then
     rows: My bookings, Chat with your doctor, Doctor checks, Care team.
   - **/health** hub: health score + today's tip, then rows in four groups: Every day (readings, sugar, medicines, water,
-    check-in, periods), Something wrong? (smart health check, tap where it hurts, teeth photo check, medicine shop), Check
+    check-in, periods, food, sleep, walking, calm breathing), Something wrong? (smart health check, tap where it hurts, teeth photo check, medicine shop), Check
     yourself (BMI, diabetes risk), My records (report for my doctor, reports, vaccines, emergency card, health plan, AI
     insights, download my data).
   - **Me** (/account): rows (bookings, reports, language, help, feedback, privacy, download), personal details, Sign out.
@@ -353,7 +367,7 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   feedback, app_reports, staff, health_plans, pulse_logs, doctor_chat (text/voice with doctors `anil`/`sid`), doctor_checks
   (+ bucket `dental-photos`), doctor_profiles (public read, owners edit), ai_agreements, visit_notes, visit_intake,
   visit_ratings, family_members, dose_reminders, med_buddies, visit_arrivals, water_logs, cycle_logs, vaccinations,
-  app_code*, app_secret.
+  sleep_logs, activity_logs, app_code*, app_secret.
 - Migrations (in order): core_schema, care_team, feedback, app_reports, bookings_payment_first_and_staff, relax_utr_length,
   profiles_private_details, razorpay_auto_payment_confirm, bookings_contact_phone, staff_two_owners, patient_reports_and_storage,
   reports_doctor_column, app_code_store, health_plans, pulse_logs, doctor_chat, doctor_chat_window, doctor_chat_video_too,
@@ -365,7 +379,8 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   20261203100000_refills_buddies_trackers, 20261203120000_speed_indexes_policies (indexes on 10 foreign keys,
   `(select auth.uid())`/`(select auth.jwt())` in the feedback/app_reports policies; performance advisor clean except
   "unused index" notes and the old app_code backup tables), 20261203121000_feedback_owner_by_email,
-  20261203140000_abha_insurance_articles_mind_food, 20261206120000_membership, 20261206150000_owner_fingerprint_lock.
+  20261203140000_abha_insurance_articles_mind_food, 20261206120000_membership, 20261206150000_owner_fingerprint_lock,
+  20261206170000_sleep_activity.
 - **Feedback owner** (fixed 2026-12-03): the feedback policies and the app used a fixed account id
   (`6ed2a32e…`) that no longer exists in auth.users, so nobody could read patients' feedback/contact messages.
   Now Dr. Anant's sign-in email decides (DB: same email as the app_reports policies; app: `fb_owner()` =
