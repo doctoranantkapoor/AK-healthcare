@@ -49,7 +49,7 @@ TAB_GROUPS = {
  "/doctor": ("doctor", "doctors", "visits", "telehealth", "booking", "chat", "checks", "care", "call", "notes", "call-test"),
  "/health": ("health", "vitals", "sugar", "meds", "reports", "pulse", "journey", "plans", "plan", "insights", "check", "bodymap", "teeth", "shops", "export", "emergency-card", "bmi"),
  "/helper": ("helper",),
- "/account": ("account", "feedback", "help", "privacy", "family", "payments", "share"),
+ "/account": ("account", "feedback", "help", "privacy", "family", "payments", "share", "membership"),
  "/": ("manage", "recordings", "dose"),
  }
 def tab_of(path):
@@ -170,9 +170,12 @@ BSTATUS = {
  "confirmed": ("Confirmed", "good"),
  "cancelled": ("Cancelled", "bad"),
  }
+def member_price(base, disc):
+ """A price after the member discount, rounded the same way as the database (half up)."""
+ return int(base * (100 - (disc or 0)) / 100 + 0.5) if disc else base
 def svc_of(b):
  for s_ in SERVICES.values():
-  if s_[0] == b["kind"] and s_[1] == b["doctor"] and s_[3] == b.get("amount"):
+  if s_[0] == b["kind"] and s_[1] == b["doctor"] and member_price(s_[3], b.get("member_discount")) == b.get("amount"):
    return s_
  for s_ in SERVICES.values():
   if s_[0] == b["kind"] and s_[1] == b["doctor"]:
@@ -208,7 +211,7 @@ def doc_info(b):
 def kind_label(b):
  return "Video call" if b["kind"] == "video" else "At the clinic"
 def kind_line(b):
- return "International video call" if b["kind"] == "video" and b.get("amount") == INTL_FEE else kind_label(b)
+ return "International video call" if b["kind"] == "video" and b.get("amount") == member_price(INTL_FEE, b.get("member_discount")) else kind_label(b)
 def starts_in(b):
  sec = (parse_ts(b["starts_at"]) - now()).total_seconds()
  if sec <= 0:
@@ -242,6 +245,8 @@ def booking_summary(b, finished=False):
  if b["status"] == "confirmed" and not finished and starts_in(b):
   soon = f'<div class="soon">{ico(I_CLOCK)}<span>Starts in</span> <b>{starts_in(b)}</b></div>'
  pay = f'<div class="muted sm">Paid online. Payment ID <span class="mono">{esc(b["pay_id"])}</span></div>' if b.get("pay_id") else ""
+ if b.get("member_discount"):
+  pay = f'<div class="muted sm"><span>Member price:</span> {int(b["member_discount"])}% <span>off</span></div>' + pay
  return f'<div class="card bk">{doc_head(b)}<div class="bk-grid">{grid}</div>{soon}{booking_steps(b, finished)}{pay}</div>'
 def change_controls(b, nxt=""):
  """Move or cancel a booking. Works for the patient and for reception."""
@@ -488,10 +493,11 @@ def drop_flash(resp):
 # Vercel's edge and on the phone (/app.css?v=hash, not repeated in every page), the next page fetched the moment a finger
 # touches a link (Chrome's speculation rules, only for plain pages that change nothing), and app-like page changes.
 _CSS_CACHE = {}
+CSS_PARTS = []  # other modules add their page styles here at import time, so they ship in the one cached sheet
 def css_all():
  if "css" not in _CSS_CACHE:
   extra = "@view-transition{navigation:auto}header.bar{view-transition-name:bar}nav.tabs{view-transition-name:tabs}::view-transition-old(root),::view-transition-new(root){animation-duration:.14s}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}"
-  _CSS_CACHE["css"] = CSS + CSS2 + LG_CSS[len("<style>"):-len("</style>")] + extra
+  _CSS_CACHE["css"] = CSS + CSS2 + LG_CSS[len("<style>"):-len("</style>")] + extra + "".join(CSS_PARTS)
   _CSS_CACHE["v"] = hashlib.sha1(_CSS_CACHE["css"].encode()).hexdigest()[:10]
  return _CSS_CACHE["css"]
 def css_ver():
@@ -1336,7 +1342,7 @@ def visits_page():
  book = (
  '<form method="post" action="/book" class="card form" id="book" style="scroll-margin-top:76px"><h3>Book an appointment</h3>'
  '<div class="muted sm">Choose the doctor and time, then pay. ' + ("It is confirmed automatically once the payment goes through. " if (ONLINE or CF_ON) else "The clinic then confirms it. ") + 'You can change the time later without paying again.</div>'
- f'<label>Doctor<select name="service">{opts}</select></label>'
+ f'<label>Doctor<select name="service">{opts}</select></label>{ak_member.price_note()}'
  f'{ak_tools.who_field("/visits")}{phone_label()}<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" required></label>'
  '<button class="btn">Continue to payment</button></form>'
  )
@@ -1392,7 +1398,7 @@ def telehealth_page():
  + '<span class="muted sm">10-minute video consultation</span></div></a>'
  f'<div class="fee"><div class="big">{rupees(video_fee())}</div>'
  + ('<span class="muted sm">International</span>' if intl else "") + '</div></div>'
- f'{ak_tools.who_field("/telehealth")}{phone_label()}<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" required></label>'
+ f'{ak_member.price_note()}{ak_tools.who_field("/telehealth")}{phone_label()}<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" required></label>'
  '<button class="btn">Continue to payment</button>'
  + ('<p class="muted sm">You are booking from outside India, so the international fee applies.</p>' if intl else
     f'<p class="muted sm">Calling from outside India? The international video call fee is {rupees(INTL_FEE)}.</p>')
@@ -1434,9 +1440,9 @@ def booking_page(bid):
  if st == "awaiting_payment":
   if CF_ON:
    main = (
- f'<div class="card"><h3>Pay first</h3><p class="muted sm">Pay exactly {rupees(b["amount"])}. Your {"video call" if b["kind"] == "video" else "appointment"} is confirmed automatically as soon as the payment goes through. '
- 'You can pay with any UPI app (Google Pay, PhonePe, Paytm), a card or net banking.</p>'
- f'<button class="btn" id="cfbtn">Pay {rupees(b["amount"])}</button><div class="muted sm" id="paymsg"></div></div>'
+ f'<div class="card"><h3>Pay first</h3><p class="muted sm"><span>Pay exactly</span> <b>{rupees(b["amount"])}</b>. <span>Your {"video call" if b["kind"] == "video" else "appointment"} is confirmed automatically as soon as the payment goes through. '
+ 'You can pay with any UPI app (Google Pay, PhonePe, Paytm), a card or net banking.</span></p>'
+ f'<button class="btn" id="cfbtn"><span>Pay</span> {rupees(b["amount"])}</button><div class="muted sm" id="paymsg"></div></div>'
  )
    script = '<script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script><script>' + CF_JS.replace("BID", str(bid)) + "</script>"
   elif ONLINE:
@@ -1669,6 +1675,7 @@ def account_page():
  f'<p>{esc(g.user["email"])}</p></div><div class="date" style="background:rgba(255,255,255,.2);color:#fff">{initial}</div></div></div>'
  + ak_home.rows((
  ("/visits", ak_home.I_CAL, "My bookings", "Your appointments, past and upcoming"),
+ *ak_member.account_rows(),
  ("/family", ak_home.I_TEAM, "My family", "Book for your children, parents or partner"),
  ("/payments", I_RUPEE, "Payments and receipts", "Every payment, with a receipt to download"),
  ("/reports", ak_home.I_DOC, "My reports", "X-rays, scans and test reports"),
@@ -3374,8 +3381,11 @@ def about_page():
 
 @app.get("/pricing")
 def pricing_page():
+ ms = ak_member.settings()
+ member = [("Membership", f'{rupees(ms["price"])} <span>a year for your account and the family members you book for:</span> {ms["discount"]}% <span>off every booking, and chat with your doctor for</span> {ms["chat_days"]} <span>days after each visit. It does not renew by itself.</span>')] if ms["on"] else []
  return info_page("Pricing", "Clear prices. No hidden fees.", [
   ("Doctor consultations", '</p><div>' + price_list() + '</div><p class="muted sm">'),
+  *member,
   ("What is included", "Each fee covers one consultation with the doctor at the date and time you book. All prices are in Indian Rupees (INR) and include all charges."),
   ("Free to use", "Readings, medicine reminders, reports, health plans and the AI helper are free."),
   ("How to pay", "Pay online with UPI, debit or credit card, or net banking. Payments are processed securely by Cashfree. Your booking is confirmed as soon as the payment goes through."),
@@ -3939,9 +3949,13 @@ def cf_confirm(bid, oid):
   return "pending"
  if d.get("order_status") != "PAID":
   return "pending"
- if d.get("order_currency") != "INR" or round(float(d.get("order_amount", 0))) not in {v[3] for v in SERVICES.values()}:
+ if d.get("order_currency") != "INR":
   return "bad"
- res = pay_confirm(bid, oid, oid)
+ # the database checks the paid amount is this booking's own amount (members pay less)
+ r = http("POST", "/rest/v1/rpc/pay_confirm_amount", None, data=json.dumps({"p_booking": bid, "p_pay_id": oid, "p_order": oid, "p_amount": float(d.get("order_amount") or 0), "p_secret": PAY_SECRET}))
+ res = r.json() if r.ok else None
+ if res == "bad_amount":
+  return "bad"
  return res if res in ("ok", "cancelled") else "pending"
 
 
@@ -3972,6 +3986,8 @@ def cf_hook():
   m = re.fullmatch(r"ak(\d+)_[0-9a-f]{8}", oid)
   if m:
    cf_confirm(int(m.group(1)), oid)
+  elif re.fullmatch(r"akm\d+_[0-9a-f]{8}", oid):
+   ak_member.confirm(oid)
  except (ValueError, KeyError, TypeError):
   pass
  return "", 200
@@ -3989,3 +4005,5 @@ import ak_tools  # noqa: E402  family members, emergency card, BMI, camera and m
 import ak_more  # noqa: E402  doses left, family alerts, report for my doctor, HbA1c, I've arrived, diabetes risk, water, periods, vaccines
 import ak_rx  # noqa: E402  medicine interaction alerts (patients' list, doctor's prescription writer, /rx-pairs)
 import ak_plus  # noqa: E402  ABHA, insurance and claim papers, doctors' articles, mood and stress check, food log
+import ak_front  # noqa: E402  the signed-out front page and the "What do you need help with?" chooser
+import ak_member  # noqa: E402  membership: off until an owner switches it on; discount applied by the database

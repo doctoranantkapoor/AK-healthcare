@@ -142,13 +142,31 @@ Migration `20261203140000_abha_insurance_articles_mind_food` (applied). Every ne
 - **Food log** `/food` (`food_logs`): meals per day, last 6 days, a simple healthy-plate card.
 - Health hub rows: Food log (Every day), Mood and stress check (Check yourself), ABHA + My insurance (My records); /doctor hub
   and the owners' Clinic list: Health articles; Clinic list also: Medicine pairs the app checks.
-- Still to do from the owner's list: membership (to stay OFF until the owner switches it on; suggested ₹1,999/year family,
-  15% off, chat 30 days), the opt-in fingerprint/face lock for owner accounts, doctor photos (owner will send).
+- Still to do from the owner's list: the opt-in fingerprint/face lock for owner accounts, doctor photos (owner will send).
+
+## Membership (2026-12-06) — `ak_member.py`, migration `20261206120000_membership` (applied). **OFF until the owner switches it on**
+- Owners switch it on/off and set price (₹99–99,999, default ₹1,999/year), discount (0–50%, default 15) and doctor-chat days
+  (7–365, default 30) at `/membership/settings` (Clinic list row + Me row for owners). Stored in `app_settings`
+  (key `membership`; public read, owners update, trigger validates). When off, patients see nothing anywhere.
+- Patients: `/membership` (join card, perks, payments; "does not renew by itself"), Me row, a note on the /visits and
+  /telehealth booking forms (`price_note()`), a line on /pricing, "Member price: 15% off" on the booking page.
+- Pay: `/membership/cf-start` → RPC `member_start()` (row `awaiting_payment`) → Cashfree order `akm<id>_<8 hex>` →
+  `/membership/cf-return` or the webhook (`cf_hook` sends `akm…` ids to `ak_member.confirm`) → `member_confirm(...)`
+  checks `APP_PAY_SECRET` and the amount; 1 year, a renewal starts when the current one ends. People who paid keep their
+  price, discount and chat days even if settings change or membership is switched off.
+- **The database takes the discount off** (`bookings_insert_guard` BEFORE INSERT sets `member_discount` and the amount; the
+  app always sends the full fee). The same trigger nulls `pay_id`/`pay_order_id`/`paid_at` on insert (closed an old gap
+  where a direct insert could unlock chat without paying). `bookings_amount_check` is discount-aware; `bookings_guard`
+  locks `member_discount`. Cashfree booking payments are confirmed by `pay_confirm_amount(...)` (checks the paid amount
+  equals the booking's own amount) instead of the old fixed-fee check. `member_price()`/`svc_of()` in `ak_app.py` match
+  discounted amounts to their service (so a member's ₹2,125 is still an "International video call").
+- Chat: `chat_open` allows `member_chat_days()` days (members) instead of 7; the app side is `ak_chat.send_days()`.
 
 ## Speed and the new front page (2026-12-06)
 - **Speed**: all CSS (`CSS` + `CSS2` + `LG_CSS` + view-transition rules) is served once as `/app.css?v=<hash>` (`css_all()`,
   `css_ver()`; `s-maxage` + `immutable`, so Vercel's edge and the phone keep it) instead of inline in every page, so pages
-  are 2–5× smaller. `SPEC_RULES` (speculation rules, `"eagerness":"moderate"`) prefetches the next page when a link is
+  are 2–5× smaller. Modules add their CSS with `A.CSS_PARTS.append(...)` at import (ak_front, ak_member); don't put
+  `<style>` blocks in page bodies. `SPEC_RULES` (speculation rules, `"eagerness":"moderate"`) prefetches the next page when a link is
   pressed (pointerdown on phones), only for the safe GET paths in `_SAFE`. `drop_flash` doesn't clear the flash cookie
   on prefetches. Cross-page view transitions keep the header and tabs still. `/i18n/<code>.json?v=` is cached for a year.
   If you add a page that changes data on GET, keep it out of `_SAFE`. The biggest remaining delay is India ↔ Sydney
@@ -327,7 +345,7 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   20261203100000_refills_buddies_trackers, 20261203120000_speed_indexes_policies (indexes on 10 foreign keys,
   `(select auth.uid())`/`(select auth.jwt())` in the feedback/app_reports policies; performance advisor clean except
   "unused index" notes and the old app_code backup tables), 20261203121000_feedback_owner_by_email,
-  20261203140000_abha_insurance_articles_mind_food.
+  20261203140000_abha_insurance_articles_mind_food, 20261206120000_membership.
 - **Feedback owner** (fixed 2026-12-03): the feedback policies and the app used a fixed account id
   (`6ed2a32e…`) that no longer exists in auth.users, so nobody could read patients' feedback/contact messages.
   Now Dr. Anant's sign-in email decides (DB: same email as the app_reports policies; app: `fb_owner()` =

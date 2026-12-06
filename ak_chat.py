@@ -32,6 +32,15 @@ MAX_VOICE = 300  # seconds
 SEND_DAYS = 7  # the patient can send messages for this many days after the appointment (same as chat_open in SQL)
 
 
+def send_days():
+    """Members can send for longer (SQL chat_open uses member_chat_days)."""
+    try:
+        import ak_member
+        return ak_member.chat_days()
+    except Exception:
+        return SEND_DAYS
+
+
 def my_doctor():
     """The doctor this signed-in account is (owner accounts only), else None."""
     return EMAIL_DOC.get((g.user.get("email") or "").lower())
@@ -63,7 +72,7 @@ def patient_access(bookings):
     for b in bookings:
         d = doc_of(b)
         if d and counts(b):
-            out[d] = out.get(d, False) or n <= A.parse_ts(b["starts_at"]) + timedelta(days=SEND_DAYS)
+            out[d] = out.get(d, False) or n <= A.parse_ts(b["starts_at"]) + timedelta(days=send_days())
     return out
 
 
@@ -288,7 +297,7 @@ def chat_with_doctor(doc):
         return A.go("/chat", f"Chat with {DOCS[doc][0]} opens after your paid appointment or video call with them.", True)
     api_base = f"/api/chat/d/{doc}"
     html = conv_html(api_base, DOCS[doc][0], DOCS[doc][1], "/chat", False, DOCS[doc][0], row["can"],
-                     f"You could send messages for {SEND_DAYS} days after your appointment. Your messages stay here to read. "
+                     f"You could send messages for {send_days()} days after your appointment. Your messages stay here to read. "
                      "To chat again, book another appointment or video call.")
     return chat_page(rows, doc, False, html, conv_script(api_base, False))
 

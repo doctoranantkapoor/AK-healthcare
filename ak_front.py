@@ -9,7 +9,6 @@ from flask import request
 import ak_app as A
 import ak_doctors as D
 import ak_home as H
-from ak_app import esc
 
 def _ico(d, cls="fr-i"):
     return (f'<span class="{cls}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" '
@@ -91,7 +90,6 @@ def landing3():
                     f'<div class="fr-arts">{"".join(ak_plus.art_card(a) for a in arts)}</div>'
                     '<a class="link" href="/articles">All articles →</a></section>')
     body = (
-        f"<style>{FRONT_CSS}</style>"
         '<div class="fr">'
         '<section class="fr-hero"><span class="fr-eye">Your clinic, online</span>'
         "<h1>Your doctor and dentist, <em>in your phone</em></h1>"
@@ -130,14 +128,15 @@ PROBLEMS = (
     ("mind", "Stress, sleep or mood", "anil"),
     ("teeth", "Tooth pain or teeth", "sid"),
 )
-HELP_CSS = """<style>
+HELP_CSS = """
 .need .chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .need .chips a{display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.25;min-height:52px;padding:8px 10px;border-radius:14px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font-weight:700;font-size:15px;text-decoration:none}
 .need .chips a[aria-current]{border-color:#D32F2F;background:#FDECEC;color:#B71C1C}
 .need .chips a.sos{grid-column:1/-1;border-color:#B42318;color:#B42318}
 .need .pick{display:flex;flex-direction:column;gap:10px;background:#FFF7F7;border:1px solid #F6D5D5;border-radius:16px;padding:12px 14px}
 .need .pick .who{display:flex;align-items:center;gap:12px}
-</style>"""
+"""
+A.CSS_PARTS.append(FRONT_CSS + HELP_CSS)  # ships in the one cached style sheet (/app.css)
 
 
 def problem_card():
@@ -154,6 +153,6 @@ def problem_card():
                f'<div><span>{lab}</span>: <span>this doctor can help you.</span></div>'
                f'<div class="row">{D.book_btns(doc)}</div>{extra}'
                '<div class="muted sm">If it is very bad or sudden, call 112.</div></div>')
-    return (HELP_CSS + '<div class="card need" id="need"><h3>What do you need help with?</h3>'
+    return ('<div class="card need" id="need"><h3>What do you need help with?</h3>'
             '<p class="muted sm">Tap one and we show you the right doctor.</p>'
             f'<div class="chips">{chips}</div>{res}</div>')
