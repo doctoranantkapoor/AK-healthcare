@@ -385,14 +385,13 @@ Timezone Asia/Kolkata.
 - A few tables were made outside migrations (`anant`, `app_code_bak`, `app_code_stage`) and aren't in these files.
 - New schema changes: add a new file `supabase/migrations/<YYYYMMDDHHMMSS>_<name>.sql` and apply it to Supabase.
 - Patient data (bookings, vitals, reports, chats) is NOT stored in GitHub and must never be committed.
-- **Leaked passwords**: Supabase's own "leaked password protection" needs the Pro plan (project is on Free), so the app
-  checks new passwords itself (`pw_leaked()` on sign-up and password reset) against HaveIBeenPwned's range API
-  (k-anonymity: only the first 5 hex characters of the SHA-1 are sent). If the service can't be reached, sign-up is not
-  blocked. On Pro, also switch on Authentication → Passwords → "Prevent use of leaked passwords" in the dashboard.
-- **Password checklist** (owner's request 2026-12-06: the browser's tiny "6 characters" bubble confused people): every
-  new-password box (sign-up `/login?mode=up`, `/reset`) shows `pw_box()` with an always-visible list under it (`PW_RULES`):
-  at least 6 characters, a number, a symbol like @, not an easy or leaked password. `PW_JS` ticks each line live (red
-  filled tick; ✕ after a failed try) and checks the leaked line from the phone (HaveIBeenPwned range API, 5 hex chars
-  only); submit is blocked until every line is ticked. The server repeats the checks (`pw_problems()` + `pw_leaked()`).
-  Sign-in has no checklist (old passwords still work). Errors re-render the form inline (`login_page()`, name and email
-  kept) in plain words (`sign_err()`). The owner offered to drop the leaked-password check; it was kept as a visible line.
+- **No leaked-password check (owner's decision 2026-12-06)**: the app used to check new passwords against
+  HaveIBeenPwned; the owner found "Not an easy or leaked password" confusing ("how will he know?") and asked to delete
+  it, so it was removed (server and phone) along with its Privacy line. Don't bring it back unless the owner asks.
+- **Password steps** (owner's request 2026-12-06: simple, always shown): every new-password box (sign-up
+  `/login?mode=up`, `/reset`) shows `pw_box()` with "Your password needs 3 things:" and numbered steps (`PW_RULES`):
+  1 at least 6 letters or numbers, 2 a number, 3 a symbol like @ # $ !, then "Example: Asha@1990 (use your own name and
+  numbers)" (`PW_EXAMPLE`; that exact example is refused with `PW_COPY`). `PW_JS` turns each number into a red tick
+  live (red text after a failed try); submit is blocked until all 3 are ticked. The server repeats the checks
+  (`pw_error()` → `pw_problems()`). Sign-in has no list (old passwords still work). Errors re-render the form inline
+  (`login_page()`, name and email kept) in plain words (`sign_err()`).

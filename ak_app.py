@@ -703,28 +703,21 @@ def page(body, tab=None, signed_in=False, script=""):
  '<script>if(location.hash.indexOf("type=recovery")>0&&location.pathname!=="/reset"){location.replace("/reset"+location.hash)}</script>'
  f"{script}</body></html>"
  )
-PW_LEAKED = "This password has appeared in a data leak on another website, so it is not safe. Please choose a different password."
-def pw_leaked(pw):
- """True if the password is in HaveIBeenPwned's list of leaked passwords. Only the first 5 characters of its SHA-1
- are sent (k-anonymity), never the password. None if the check could not run: then sign-up is not blocked."""
- hx = hashlib.sha1(pw.encode("utf-8")).hexdigest().upper()
- try:
-  r = requests.get(f"https://api.pwnedpasswords.com/range/{hx[:5]}", headers={"Add-Padding": "true", "User-Agent": "pwned-password-check"}, timeout=3)
- except requests.RequestException:
-  return None
- if not r.ok:
-  return None
- for line in r.text.splitlines():
-  suffix, _, count = line.partition(":")
-  if suffix.strip() == hx[5:] and count.strip().isdigit() and int(count) > 0:
-   return True
- return False
-# Password rules, shown as a checklist under every new-password box (sign-up and reset), ticked live as the person types.
-PW_RULES = (("len", "At least 6 characters"), ("num", "A number (like 1, 2, 3)"), ("sym", "A symbol (like @ # $ !)"),
-            ("leak", "Not an easy or leaked password"))
-PW_NEEDS = "Please choose a password that meets every line in the list under the password box."
+# Password rules (owner's wish 2026-12-06: only three simple steps, no leaked-password check), shown as numbered steps
+# under every new-password box (sign-up and reset), each ticked live as the person types. The server checks the same.
+PW_RULES = (("len", "At least 6 letters or numbers"), ("num", "A number, like 1 2 3"), ("sym", "A symbol, like @ # $ !"))
+PW_EXAMPLE = "Asha@1990"
+PW_NEEDS = "Please follow the 3 steps under the password box."
+PW_COPY = "Please use your own name and numbers, not the example."
+def pw_error(pw):
+ """One plain message when a new password can't be used, else ""."""
+ if pw_problems(pw):
+  return PW_NEEDS
+ if pw.strip().lower() == PW_EXAMPLE.lower():
+  return PW_COPY
+ return ""
 def pw_problems(pw):
- """The rules this new password does not meet yet (same rules as the checklist)."""
+ """The steps this new password does not meet yet (same as the list on the page)."""
  out = []
  if len(pw) < 6:
   out.append(PW_RULES[0][1])
@@ -734,49 +727,40 @@ def pw_problems(pw):
   out.append(PW_RULES[2][1])
  return out
 def pw_box(label="Password", new=True, err=""):
- """Password field + Show password; for a new password also the always-visible checklist."""
+ """Password field + Show password; for a new password also the 3 numbered steps and an example."""
  field = (f'<label>{label}<input name="password" id="pw" type="password" autocomplete="{"new-password" if new else "current-password"}"'
           f' required{" aria-describedby=pwrules" if new else ""}></label>')
  rules = ""
  if new:
-  rules = ('<div class="pwbox" id="pwrules" aria-live="polite"><div class="pwh">Your password needs:</div><ul>'
-           + "".join(f'<li data-r="{k}"><i aria-hidden="true"></i><span>{t}</span></li>' for k, t in PW_RULES) + "</ul>"
-           '<p class="pwleak" hidden>Hackers try leaked passwords first. Please choose a different one.</p></div>')
+  rules = ('<div class="pwbox" id="pwrules" aria-live="polite"><div class="pwh">Your password needs 3 things:</div><ul>'
+           + "".join(f'<li data-r="{k}"><i aria-hidden="true">{n}</i><span>{t}</span></li>' for n, (k, t) in enumerate(PW_RULES, 1)) + "</ul>"
+           f'<p class="pwex"><span>Example:</span> <b>{PW_EXAMPLE}</b> <span>(use your own name and numbers)</span></p></div>')
  show = '<label class="tick-row" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="pwshow" style="width:auto"><span>Show password</span></label>'
  bad = f'<div class="form-err" role="alert">{esc(err)}</div>' if err else ""
  return field + rules + show + bad
 PW_CSS = """<style>
 .pwbox{background:#FFF9F9;border:1px solid var(--line,#F3DCDC);border-radius:14px;padding:10px 12px;margin-top:-2px}
-.pwh{font-weight:700;font-size:14px;margin-bottom:4px}
-.pwbox ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-.pwbox li{display:flex;align-items:center;gap:10px;font-size:15px;color:#6F5557}
-.pwbox li i{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid #D9BDBD;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:800;line-height:1}
+.pwh{font-weight:700;font-size:15px;margin-bottom:6px;color:#231213}
+.pwbox ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.pwbox li{display:flex;align-items:center;gap:10px;font-size:15.5px;color:#4E3A3C}
+.pwbox li i{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid #D9BDBD;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:800;line-height:1;color:#8A7072}
 .pwbox li.ok{color:#231213;font-weight:600}
-.pwbox li.ok i{background:#D32F2F;border-color:#D32F2F;color:#fff}
-.pwbox li.ok i::before{content:"✓"}
+.pwbox li.ok i{background:#D32F2F;border-color:#D32F2F;color:#fff;font-size:0}
+.pwbox li.ok i::before{content:"✓";font-size:13px}
 .pwbox li.no{color:#B71C1C;font-weight:700}
 .pwbox li.no i{border-color:#B71C1C;color:#B71C1C}
-.pwbox li.no i::before{content:"✕"}
+.pwex{margin:9px 0 0;font-size:14px;color:#6F5557}.pwex b{color:#231213;font-family:var(--mono,monospace);font-size:15px}
 .pwbox+.tick-row{margin-top:6px}
-.pwleak{margin:8px 0 0;color:#8E1B1B;font-size:14px;font-weight:600}
 .form-err{background:#FDECEC;border:1px solid #F5B5B5;color:#8E1B1B;border-radius:12px;padding:10px 12px;font-weight:600}
 </style>"""
-# Live ticks. The leaked-password line asks HaveIBeenPwned with only the first 5 characters of the SHA-1 (k-anonymity),
-# straight from the phone; the server checks again on submit, so nothing depends on this script.
+# Live ticks; the server checks again on submit, so nothing depends on this script.
 PW_JS = """<script>(function(){var c=document.getElementById('pwshow'),p=document.getElementById('pw');if(c&&p)c.onchange=function(){p.type=c.checked?'text':'password';};
-var L=document.getElementById('pwrules');if(!p||!L)return;var f=p.form,tried=false,leak={v:null,ok:null},t;
+var L=document.getElementById('pwrules');if(!p||!L)return;var f=p.form,tried=false;
 var R={len:function(v){return v.length>=6},num:function(v){return /\\d/.test(v)},sym:function(v){return /[^A-Za-z0-9\\s]/.test(v)}};
-var W=L.querySelector('.pwleak');
-function mark(k,ok){var e=L.querySelector('[data-r='+k+']');e.className=ok===true?'ok':(ok===false&&(tried||k==='leak')?'no':'');if(k==='leak'&&W)W.hidden=!(ok===false&&leak.v===p.value&&leak.ok===false);}
-function rulesOk(v){var all=true;for(var k in R){var ok=R[k](v);mark(k,ok);if(!ok)all=false;}return all;}
-function check(v){if(!(window.crypto&&crypto.subtle&&window.TextEncoder&&window.fetch))return;
-crypto.subtle.digest('SHA-1',new TextEncoder().encode(v)).then(function(b){var h=Array.prototype.map.call(new Uint8Array(b),function(x){return('0'+x.toString(16)).slice(-2)}).join('').toUpperCase();
-return fetch('https://api.pwnedpasswords.com/range/'+h.slice(0,5)).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(tx){
-var bad=tx.split('\\n').some(function(l){var a=l.split(':');return a[0].trim()===h.slice(5)&&parseInt(a[1],10)>0});leak={v:v,ok:!bad};if(p.value===v)mark('leak',!bad);});}).catch(function(){});}
-function upd(){var v=p.value;if(!rulesOk(v)){mark('leak',tried?false:null);return;}if(leak.v===v){mark('leak',leak.ok);return;}mark('leak',null);clearTimeout(t);t=setTimeout(function(){check(v)},450);}
+function mark(k,ok){L.querySelector('[data-r='+k+']').className=ok?'ok':(tried?'no':'');}
+function upd(){var all=true,v=p.value;for(var k in R){var ok=R[k](v);mark(k,ok);if(!ok)all=false;}return all;}
 p.addEventListener('input',upd);
-f.addEventListener('submit',function(e){var v=p.value;if(!rulesOk(v)||(leak.v===v&&leak.ok===false)){e.preventDefault();tried=true;upd();if(leak.v===v&&leak.ok===false)mark('leak',false);
-L.scrollIntoView({block:'center',behavior:'smooth'});p.focus();}});
+f.addEventListener('submit',function(e){if(!upd()){e.preventDefault();tried=true;upd();L.scrollIntoView({block:'center',behavior:'smooth'});p.focus();}});
 if(p.value)upd();})();</script>"""
 def sign_err(r, up):
  """Supabase's sign-in / sign-up errors in plain words."""
@@ -791,7 +775,7 @@ def sign_err(r, up):
  if "rate limit" in low or "too many" in low:
   return "Too many tries. Please wait a few minutes and try again."
  if "weak" in low or "password should" in low:
-  return "Please choose a stronger password: see the list under the password box."
+  return PW_NEEDS
  if "valid email" in low or "invalid email" in low or "email address" in low and "invalid" in low:
   return "Please check your email address."
  return m
@@ -815,11 +799,9 @@ def login():
   email, password = request.form.get("email", "").strip(), request.form.get("password", "")
   if mode == "up":
    name = request.form.get("name", "").strip()
-   miss = pw_problems(password)
-   if miss:
-    return login_page(True, PW_NEEDS, name, email)
-   if pw_leaked(password):
-    return login_page(True, PW_LEAKED, name, email)
+   bad = pw_error(password)
+   if bad:
+    return login_page(True, bad, name, email)
    r = http("POST", "/auth/v1/signup", params={"redirect_to": request.host_url}, data=json.dumps({"email": email, "password": password, "data": {"full_name": name}}))
    if not r.ok:
     return login_page(True, sign_err(r, True), name, email)
@@ -1916,7 +1898,6 @@ def privacy():
  ("No ads, no tracking, no selling.", "There are no advertising or analytics tools in this app, and your information is never sold or shared for marketing. We no longer load fonts from other companies, so your phone does not contact them when you open a page."),
  ("The AI helper uses your health record so its answers fit you.", "When you ask a question, the question and your own health record (readings, medicines and doses taken, allergies, reports and doctor notes, bookings and check-ins) go to Google Gemini to get an answer. Your name, phone number and email are not sent. On the Ask AI page you can untick Use my health record for more privacy."),
  ("A real doctor can check AI answers.", "If you tap Ask the doctor to check, your question and the AI answer are sent to Dr. Anil Kapoor or Dr. Siddharth Kapoor, and only that doctor can read them and reply."),
- ("Passwords are checked against leaks.", "When you choose a password, the app checks it against HaveIBeenPwned's list of passwords leaked from other websites. Only the first 5 characters of a scrambled code of your password are sent, never the password itself."),
  ("Teeth photos stay private.", "Teeth photos are sent to Google Gemini to look at. They are saved only if you send them to Dr. Siddharth Kapoor, in a private folder that only you and he can open."),
  ("Video calls run inside this app.", "Your phone connects directly to the doctor's phone. No phone numbers or call links are shared. To connect the call, your phone briefly contacts a Google connection server."),
  ("Video consultations are recorded.", "Every video consultation is recorded for your medical record. Only the clinic owners can watch a recording, and it is kept until they delete it."),
@@ -3289,12 +3270,11 @@ def forgot():
 def reset_password():
  if request.method == "POST":
   tok, pw = request.form.get("token", ""), request.form.get("password", "")
-  if pw_problems(pw):
-   return go("/reset", PW_NEEDS, True)
+  bad = pw_error(pw)
+  if bad:
+   return go("/reset", bad, True)
   if not tok:
    return go("/forgot", "This link has expired. Please ask for a new one.", True)
-  if pw_leaked(pw):
-   return go("/reset", PW_LEAKED, True)
   try:
    r = http("PUT", "/auth/v1/user", tok, data=json.dumps({"password": pw}))
   except requests.RequestException:
