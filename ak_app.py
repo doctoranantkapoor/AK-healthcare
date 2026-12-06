@@ -481,9 +481,37 @@ def on_net(e):
  return make_response(page('<div class="card"><h1>Cannot reach the database</h1><p class="muted">Check your connection and try again.</p><a class="btn" href="/">Back home</a></div>'), 503)
 @app.after_request
 def drop_flash(resp):
- if request.cookies.get("flash") and resp.status_code < 300:
+ if request.cookies.get("flash") and resp.status_code < 300 and resp.mimetype == "text/html" and request.headers.get("Sec-Purpose", "") != "prefetch":
   resp.delete_cookie("flash")
  return resp
+# ---- Speed. India <-> Sydney (where the server and database are) is the slow part, so: one style sheet cached for a year at
+# Vercel's edge and on the phone (/app.css?v=hash, not repeated in every page), the next page fetched the moment a finger
+# touches a link (Chrome's speculation rules, only for plain pages that change nothing), and app-like page changes.
+_CSS_CACHE = {}
+def css_all():
+ if "css" not in _CSS_CACHE:
+  extra = "@view-transition{navigation:auto}header.bar{view-transition-name:bar}nav.tabs{view-transition-name:tabs}::view-transition-old(root),::view-transition-new(root){animation-duration:.14s}@media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}"
+  _CSS_CACHE["css"] = CSS + CSS2 + LG_CSS[len("<style>"):-len("</style>")] + extra
+  _CSS_CACHE["v"] = hashlib.sha1(_CSS_CACHE["css"].encode()).hexdigest()[:10]
+ return _CSS_CACHE["css"]
+def css_ver():
+ css_all()
+ return _CSS_CACHE["v"]
+@app.get("/app.css")
+def app_css():
+ r = app.response_class(css_all(), mimetype="text/css")
+ r.headers["Cache-Control"] = "public, max-age=31536000, s-maxage=31536000, immutable"
+ return r
+# Pages safe to fetch early: they only read. Never calls, payments, sign-out, language/text-size switches or downloads.
+_SAFE = ["/", "/doctor", "/health", "/helper", "/account", "/meds", "/vitals", "/sugar", "/visits", "/telehealth", "/reports",
+         "/chat", "/chat/d/:d", "/articles", "/articles/:id", "/doctors", "/doctors/:d", "/water", "/food", "/mind", "/abha",
+         "/insurance", "/family", "/emergency-card", "/report", "/bmi", "/risk", "/cycle", "/vaccines", "/buddies", "/notes",
+         "/notes/:id", "/checks", "/checks/:id", "/teeth", "/bodymap", "/check", "/pulse", "/plans", "/insights", "/journey",
+         "/care", "/payments", "/booking/:id", "/manage", "/about", "/pricing", "/help", "/privacy", "/terms", "/contact",
+         "/refunds", "/delivery", "/feedback", "/call-test", "/share", "/login", "/recordings"]
+SPEC_RULES = ('<script type="speculationrules">'
+              + json.dumps({"prefetch": [{"where": {"href_matches": _SAFE}, "eagerness": "moderate"}]}, separators=(",", ":"))
+              + "</script>")
 CSS = """
 :root{--bg:#FFF9F9;--surface:#FFFFFF;--ink:#231213;--muted:#6F5557;--line:#F3DCDC;--accent:#D32F2F;--accent-ink:#FFFFFF;--tint:#FDECEC;--good:#4A3B3C;--warn:#C62828;--bad:#B42318;--shadow:0 1px 2px rgba(120,30,30,.05),0 8px 24px rgba(120,30,30,.06);--display:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;--body:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color-scheme:light}
 *{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0}
@@ -668,7 +696,7 @@ def page(body, tab=None, signed_in=False, script=""):
  '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
  '<meta name="theme-color" content="#D32F2F">' f'<title>{esc(g.get("page_title") or "AK Healthcare")}</title>' '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" type="image/png" href="/icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="AK Health">'
  '<meta name="referrer" content="no-referrer"><meta name="description" content="AK Healthcare: your private health companion.">'
- f"<style>{CSS}{CSS2}</style></head><body>"
+ f'<link rel="stylesheet" href="/app.css?v={css_ver()}">{SPEC_RULES}</head><body>'
  f'<header class="bar"><div class="wrap"><a class="brand" href="/">{LOGO}<span>AK Healthcare<small>Private. Simple. Yours.</small></span></a>{out}</div></header>'
  f'<div class="wrap"><main>{body}{toast}</main>{foot}</div>{nav}{rem}'
  "<script>document.querySelectorAll('.toast').forEach(function(t){setTimeout(function(){t.remove()},3500)});</script>"
@@ -3021,7 +3049,10 @@ LAND2_CSS = """
 .l2 .cta .btn{background:#fff;color:var(--accent);box-shadow:none}.l2 .cta .btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.7)}
 """
 def landing2():
- ex = "".join(f'<div class="ex"><span class="chip {c}" style="align-self:flex-start">{l}</span><div class="t">{t}</div><div class="d">{d}</div></div>' for c, l, t, d in (
+ import ak_front
+ return ak_front.landing3()
+def landing2_old():
+ ex ="".join(f'<div class="ex"><span class="chip {c}" style="align-self:flex-start">{l}</span><div class="t">{t}</div><div class="d">{d}</div></div>' for c, l, t, d in (
  ("warn", "See a doctor this week", "Smart health check", "Tell it how you feel. Find out how urgent it is and what to do next."),
  ("good", "Great fit", "My health plan", "A short quiz becomes focus areas, a roadmap and 3 small missions."),
  ("good", "Looks steady", "AI insights", "Your readings explained in simple words: what looks fine and what to watch."),
@@ -3799,7 +3830,9 @@ def i18n_dict(code):
   return make_response("{}", 404)
  r = make_response(hi_json())
  r.mimetype = "application/json"
- r.headers["Cache-Control"] = "public, max-age=86400"
+ # the page asks for /i18n/hi.json?v=<hash of the dictionary>, so a new dictionary is a new address: cache it for a long time
+ r.headers["Cache-Control"] = ("public, max-age=31536000, s-maxage=31536000, immutable" if request.args.get("v")
+                               else "public, max-age=86400")
  return r
 
 
@@ -3835,7 +3868,9 @@ def lang_inject(resp):
    for k, n in (("en", "English"), ("hi", "हिन्दी"))
   )
   pick = f'<details class="lgd"><summary aria-label="Language">\U0001F310 {"EN" if c == "en" else "हिं"}</summary><div class="lgm">{items}</div></details>'
-  b = b.replace("</div></header>", pick + "</div></header>", 1).replace("</head>", LG_CSS + "</head>", 1)
+  b = b.replace("</div></header>", pick + "</div></header>", 1)
+  if "/app.css?v=" not in b:
+   b = b.replace("</head>", LG_CSS + "</head>", 1)
   if c != "en":
    hi_json()
    lg = LG_JS.replace(".json?v=1'", f".json?v={_HI['v']}'", 1)

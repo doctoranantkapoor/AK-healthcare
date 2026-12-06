@@ -145,6 +145,24 @@ Migration `20261203140000_abha_insurance_articles_mind_food` (applied). Every ne
 - Still to do from the owner's list: membership (to stay OFF until the owner switches it on; suggested ₹1,999/year family,
   15% off, chat 30 days), the opt-in fingerprint/face lock for owner accounts, doctor photos (owner will send).
 
+## Speed and the new front page (2026-12-06)
+- **Speed**: all CSS (`CSS` + `CSS2` + `LG_CSS` + view-transition rules) is served once as `/app.css?v=<hash>` (`css_all()`,
+  `css_ver()`; `s-maxage` + `immutable`, so Vercel's edge and the phone keep it) instead of inline in every page, so pages
+  are 2–5× smaller. `SPEC_RULES` (speculation rules, `"eagerness":"moderate"`) prefetches the next page when a link is
+  pressed (pointerdown on phones), only for the safe GET paths in `_SAFE`. `drop_flash` doesn't clear the flash cookie
+  on prefetches. Cross-page view transitions keep the header and tabs still. `/i18n/<code>.json?v=` is cached for a year.
+  If you add a page that changes data on GET, keep it out of `_SAFE`. The biggest remaining delay is India ↔ Sydney
+  (Vercel syd1 + Supabase ap-southeast-2); moving both to Mumbai would be a big migration and needs the owner's OK.
+- **Front page** (signed out, `ak_front.landing3()`; the old AI-robot page is `landing2_old()` in `ak_app.py`): designed
+  after comparing clinic templates (Framer Curely, MediPro, VitalCare), Cleveland Clinic, MedlinePlus, Practo and 1mg.
+  Hero "Your doctor and dentist, in your phone" with two buttons, both doctors with fees and Book, 3 steps (the pay step
+  follows `CF_ON`), six feature tiles, latest 3 articles, CTA, Call 112, AI note. Small red "eyebrow" labels (`.fr-eye`).
+  **No star ratings, reviews or testimonials**: patients' ratings are private and nothing may be invented (a public
+  average would need the owner's OK and a SECURITY DEFINER aggregate).
+- **/doctor hub "What do you need help with?"** (`ak_front.problem_card()`, `/doctor?for=<key>#need`): symptom-first chips
+  (fever/cough, BP/sugar/thyroid, child, stomach/skin/pain, stress/sleep/mood → Dr. Anil; teeth → Dr. Siddharth; chest
+  pain/breathing/fainting → Call 112) show that doctor's book buttons.
+
 ## Doctor chat — code in `ak_chat.py`, rules in SQL (`doctor_chat` policies, `chat_unlocked`, `chat_open`)
 - The chat appears only **after the appointment time has passed AND it is paid** (online or clinic-confirmed), and only
   with that appointment's doctor: Dr. Anil only, Dr. Siddharth only, or both. Typed and voice messages (≤5 min, `chat-audio`).

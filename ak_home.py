@@ -162,6 +162,7 @@ def doctor_hub():
     body = (
         "<h2>See a doctor</h2>"
         + (A.upcoming_card(mine) if mine else "")
+        + __import__("ak_front").problem_card()
         + A.doctors_card()
         + sec("Your care")
         + rows((
@@ -1091,5 +1092,56 @@ HI_PAIRS = (
     ("Less sugar, salt, fried food and sweet drinks.", "कम चीनी, नमक, तला खाना और मीठे पेय।"),
     ("If you have diabetes, kidney or heart disease, or are pregnant, ask your doctor what is right for you.",
      "अगर आपको डायबिटीज़, किडनी या दिल की बीमारी है, या आप गर्भवती हैं, तो डॉक्टर से पूछें कि आपके लिए क्या सही है।"),
+    # ---- front page (ak_front.landing3)
+    ("Your clinic, online", "आपका क्लिनिक, ऑनलाइन"),
+    ("Your doctor and dentist,", "आपके डॉक्टर और दाँतों के डॉक्टर,"),
+    ("in your phone", "आपके फ़ोन में"),
+    ("See Dr. Anil Kapoor or Dr. Siddharth Kapoor by video call or at the clinic. Keep your medicines, readings and reports safe in one place.",
+     "डॉ. अनिल कपूर या डॉ. सिद्धार्थ कपूर से वीडियो कॉल पर या क्लिनिक में मिलें। अपनी दवाइयाँ, रीडिंग और रिपोर्ट एक ही जगह सुरक्षित रखें।"),
+    ("Create free account", "मुफ़्त अकाउंट बनाएँ"),
+    ("Dr. Anil Kapoor · Dr. Siddharth Kapoor", "डॉ. अनिल कपूर · डॉ. सिद्धार्थ कपूर"),
+    ("Video calls and clinic visits", "वीडियो कॉल और क्लिनिक विज़िट"),
+    ("Hindi and English", "हिंदी और अंग्रेज़ी"),
+    ("Meet your doctors", "अपने डॉक्टरों से मिलें"),
+    ("See profile", "प्रोफ़ाइल देखें"),
+    ("See a doctor in 3 steps", "3 आसान कदमों में डॉक्टर से मिलें"),
+    ("Choose a doctor and a time", "डॉक्टर और समय चुनें"),
+    ("A video call from home, or a visit to the clinic.", "घर से वीडियो कॉल, या क्लिनिक जाकर।"),
+    ("Pay", "भुगतान करें"),
+    ("Pay online", "ऑनलाइन भुगतान करें"),
+    ("UPI, card or net banking. Your booking is confirmed at once.", "UPI, कार्ड या नेट बैंकिंग से। आपकी बुकिंग तुरंत पक्की हो जाती है।"),
+    ("Pay by UPI. The clinic confirms your booking.", "UPI से भुगतान करें। क्लिनिक आपकी बुकिंग पक्की करता है।"),
+    ("Meet your doctor", "अपने डॉक्टर से मिलें"),
+    ("Then read your prescription in the app and chat with your doctor for 7 days.",
+     "फिर ऐप में अपना पर्चा पढ़ें और 7 दिन तक अपने डॉक्टर से चैट करें।"),
+    ("One app for your health", "आपकी सेहत के लिए एक ऐप"),
+    ("Everything in one place", "सब कुछ एक ही जगह"),
+    ("On your phone at each dose time, even when the app is closed.", "हर खुराक के समय आपके फ़ोन पर, ऐप बंद होने पर भी।"),
+    ("Blood pressure, sugar, weight and more, with simple charts.", "बीपी, शुगर, वज़न और भी बहुत कुछ, आसान चार्ट के साथ।"),
+    ("Message your doctor after your visit, by text or voice.", "विज़िट के बाद अपने डॉक्टर को लिखकर या बोलकर संदेश भेजें।"),
+    ("Prescriptions and reports", "पर्चे और रिपोर्ट"),
+    ("Your doctor's notes and your test reports in one place.", "डॉक्टर के नोट्स और आपकी जाँच रिपोर्ट एक ही जगह।"),
+    ("AI answers in simple words, and a doctor can check them.", "AI आसान शब्दों में जवाब देता है, और डॉक्टर उसे जाँच सकते हैं।"),
+    ("Blood group, allergies and medicines, ready for a hospital.", "ब्लड ग्रुप, एलर्जी और दवाइयाँ, अस्पताल के लिए तैयार।"),
+    ("Start in one minute", "एक मिनट में शुरू करें"),
+    ("Free to join. You pay only when you book a doctor.", "जुड़ना मुफ़्त है। पैसे तभी लगते हैं जब आप डॉक्टर बुक करते हैं।"),
+    ("AI answers can be wrong and are not a diagnosis. Only your doctor decides your medicines.",
+     "AI के जवाब गलत हो सकते हैं और ये जाँच (डायग्नोसिस) नहीं हैं। आपकी दवाइयाँ सिर्फ़ आपके डॉक्टर तय करते हैं।"),
+    ("Health articles", "सेहत के लेख"),
+    ("From our doctors", "हमारे डॉक्टरों की ओर से"),
+    ("All articles →", "सभी लेख →"),
+    # ---- "What do you need help with?" on /doctor (ak_front.problem_card)
+    ("What do you need help with?", "आपको किस चीज़ में मदद चाहिए?"),
+    ("Tap one and we show you the right doctor.", "एक चुनें, हम आपको सही डॉक्टर दिखाएँगे।"),
+    ("Fever, cough or cold", "बुखार, खाँसी या ज़ुकाम"),
+    ("BP, sugar or thyroid", "बीपी, शुगर या थायरॉइड"),
+    ("My child is unwell", "मेरा बच्चा बीमार है"),
+    ("Stomach, skin or pain", "पेट, त्वचा या दर्द"),
+    ("Stress, sleep or mood", "तनाव, नींद या मन"),
+    ("Tooth pain or teeth", "दाँत दर्द या दाँत"),
+    ("Chest pain, breathing trouble or fainting: call 112", "सीने में दर्द, साँस में तकलीफ़ या बेहोशी: 112 पर कॉल करें"),
+    ("this doctor can help you.", "ये डॉक्टर आपकी मदद कर सकते हैं।"),
+    ("If it is very bad or sudden, call 112.", "अगर बहुत ज़्यादा या अचानक हो, तो 112 पर कॉल करें।"),
+    ("Or first do the private mood and stress check", "या पहले मन और तनाव की निजी जाँच करें"),
 )
 HI = json.dumps({_hash(en): hi for en, hi in HI_PAIRS}, ensure_ascii=False, separators=(",", ":"))
