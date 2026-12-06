@@ -443,7 +443,8 @@ def articles_page():
     listing = "".join(art_card(a) for a in pub) or '<div class="card"><p class="muted">Our doctors have not published any articles yet. Please check again soon.</p></div>'
     body = ("<h2>Health articles</h2>"
             '<p class="muted">Written by our doctors, in simple words.</p>'
-            + write + chips + (ak_home.sec("Published") if doc else "") + listing)
+            + write + chips + (ak_home.sec("Published") if doc else "") + listing
+            + __import__("ak_refs").patient_card())
     return A.page(PLUS_CSS + body, "/doctor", bool(getattr(g, "user", None)))
 
 

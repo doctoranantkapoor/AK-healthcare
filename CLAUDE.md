@@ -177,6 +177,13 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   Tele-MANAS 14416 / 112 note; links to /mind and /pulse.
 - Also: "Daily habits" card in the report for my doctor (`report_lines`), the AI's patient record (`ai_lines`), `/export`.
   `hm()` keeps "h"/"min" in their own spans for Hindi. Tests: `test_well.py` (24) + a Playwright run of the breathing ball.
+- **Reference links** (`ak_refs.py`, from the owner's 6 Dec screenshots of "best healthcare websites"): `/refs` for owner
+  accounts (Clinic list row "Medical reference sites"): PubMed search box (opens PubMed; "never type a patient's name") +
+  UpToDate, OpenEvidence, PubMed, Cochrane, Drugs.com interaction checker, MoHFW. Patients get "More trusted reading"
+  under /articles: MedlinePlus, Mayo Clinic, Cleveland Clinic, MoHFW only (no medicine sites: no-blame rule). Plain links;
+  the app sends these sites nothing.
+- **Doctor photos: none received yet** (checked every picture in the conversation on 6 Dec: Cashfree screens, invoices,
+  body map, search-result screenshots).
 
 ## Membership (2026-12-06) — `ak_member.py`, migration `20261206120000_membership` (applied). **OFF until the owner switches it on**
 - Owners switch it on/off and set price (₹99–99,999, default ₹1,999/year), discount (0–50%, default 15) and doctor-chat days
