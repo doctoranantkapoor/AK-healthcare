@@ -120,6 +120,31 @@ Comparison page (artifact): https://claude.ai/artifact/BvZK7sism4TXiv4coEsnnr. E
 - Cron reply now also has `refills` and `missed`. Health hub groups: Every day (+Water, Periods), Something wrong?,
   Check yourself (BMI, Diabetes risk), My records (+Report for my doctor, Vaccines). New tables are in `/export`.
 
+## Interaction alerts, ABHA, insurance, articles, mood check, food log (2026-12-06) — `ak_rx.py`, `ak_plus.py`
+Migration `20261203140000_abha_insurance_articles_mind_food` (applied). Every new table is own-rows RLS + column grants +
+`per_user_limit`.
+- **Medicine interaction alerts** (`ak_rx.py`): `GENERIC` spellings + ~150 Indian `BRANDS` → generics; 25 `RULES` (bleeding,
+  sildenafil+nitrate, potassium, lithium, statin+macrolide, serotonin, QT, …), same-kind pairs and paracetamol twice.
+  Patients see `meds_card()` on /meds ("Keep taking every medicine as your doctor prescribed. Do not stop or change…",
+  "Ask your doctor"); doctors get a live box in the prescription writer (`writer_box`, `WRITER_JS` → `POST /api/rx-check`).
+  Owners see every rule and brand at `/rx-pairs` (a doctor should review it). No-blame wording: never tells anyone to stop.
+- **ABHA** `/abha`: number (14 digits, shown 91-1234-5678-9012) and address (`@abdm`) on `profiles`; shown on the emergency
+  card, the report for my doctor and claim papers; explainer + link to abha.abdm.gov.in. Real ABDM linking needs HFR (clinic),
+  HPR (both doctors) and ABDM sandbox keys (owner pastes them into Vercel), not built yet.
+- **Insurance** `/insurance` (`insurance_policies`, max 10): records only, **the app never sells insurance** (IRDAI).
+  On the emergency card. `/insurance/claim` = printable claim papers (paid bookings, receipt numbers, diagnosis, medicines,
+  tests, total, ABHA, policy). Sums use Indian grouping (`inr()`: ₹5,00,000).
+- **Articles by our doctors** `/articles` (public, no sign-in; topic chips), `/articles/<id>`, write/edit/delete for the two
+  doctors only (`articles`: trigger stamps the doctor from `staff_doctor()`, only the author edits, drafts seen only by owners).
+  Optional AI first draft (`NO_MED_RULE` + `safe_obj`) that the doctor must check. Safety note under every article.
+- **Mood and stress check** `/mind`: PHQ-9 and GAD-7 (free to use), score bands, optional private history (`mind_checks`).
+  If PHQ-9 item 9 is not 0, the Tele-MANAS 14416 / 112 help card comes first. Never names a medicine.
+- **Food log** `/food` (`food_logs`): meals per day, last 6 days, a simple healthy-plate card.
+- Health hub rows: Food log (Every day), Mood and stress check (Check yourself), ABHA + My insurance (My records); /doctor hub
+  and the owners' Clinic list: Health articles; Clinic list also: Medicine pairs the app checks.
+- Still to do from the owner's list: membership (to stay OFF until the owner switches it on; suggested ₹1,999/year family,
+  15% off, chat 30 days), the opt-in fingerprint/face lock for owner accounts, doctor photos (owner will send).
+
 ## Doctor chat — code in `ak_chat.py`, rules in SQL (`doctor_chat` policies, `chat_unlocked`, `chat_open`)
 - The chat appears only **after the appointment time has passed AND it is paid** (online or clinic-confirmed), and only
   with that appointment's doctor: Dr. Anil only, Dr. Siddharth only, or both. Typed and voice messages (≤5 min, `chat-audio`).
@@ -283,7 +308,8 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   medicine_push_reminders, visit_day_hour_reminders; the repo files hold the final combined SQL),
   20261203100000_refills_buddies_trackers, 20261203120000_speed_indexes_policies (indexes on 10 foreign keys,
   `(select auth.uid())`/`(select auth.jwt())` in the feedback/app_reports policies; performance advisor clean except
-  "unused index" notes and the old app_code backup tables), 20261203121000_feedback_owner_by_email.
+  "unused index" notes and the old app_code backup tables), 20261203121000_feedback_owner_by_email,
+  20261203140000_abha_insurance_articles_mind_food.
 - **Feedback owner** (fixed 2026-12-03): the feedback policies and the app used a fixed account id
   (`6ed2a32e…`) that no longer exists in auth.users, so nobody could read patients' feedback/contact messages.
   Now Dr. Anant's sign-in email decides (DB: same email as the app_reports policies; app: `fb_owner()` =
@@ -345,3 +371,10 @@ Timezone Asia/Kolkata.
   checks new passwords itself (`pw_leaked()` on sign-up and password reset) against HaveIBeenPwned's range API
   (k-anonymity: only the first 5 hex characters of the SHA-1 are sent). If the service can't be reached, sign-up is not
   blocked. On Pro, also switch on Authentication → Passwords → "Prevent use of leaked passwords" in the dashboard.
+- **Password checklist** (owner's request 2026-12-06: the browser's tiny "6 characters" bubble confused people): every
+  new-password box (sign-up `/login?mode=up`, `/reset`) shows `pw_box()` with an always-visible list under it (`PW_RULES`):
+  at least 6 characters, a number, a symbol like @, not an easy or leaked password. `PW_JS` ticks each line live (red
+  filled tick; ✕ after a failed try) and checks the leaked line from the phone (HaveIBeenPwned range API, 5 hex chars
+  only); submit is blocked until every line is ticked. The server repeats the checks (`pw_problems()` + `pw_leaked()`).
+  Sign-in has no checklist (old passwords still work). Errors re-render the form inline (`login_page()`, name and email
+  kept) in plain words (`sign_err()`). The owner offered to drop the leaked-password check; it was kept as a visible line.

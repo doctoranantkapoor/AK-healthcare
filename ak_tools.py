@@ -168,6 +168,7 @@ CARD_CSS = """<style>
 @app.get("/emergency-card")
 @A.authed
 def emergency_card():
+    import ak_plus  # ABHA and insurance lines (ak_plus is loaded after this module)
     p, meds = A.par(lambda: (A.db_get("profiles", user_id=f"eq.{g.user['id']}") or [{}])[0],
                     lambda: A.db_get("medicines", user_id=f"eq.{g.user['id']}", active="is.true", select="name,dose", order="created_at"))
     age = age_of(p.get("birth_date")) if p.get("birth_date") else None
@@ -187,6 +188,7 @@ def emergency_card():
         + cell("Allergies", esc(p.get("allergies") or "None recorded"), "wide")
         + cell("Medicines", meds_txt, "wide")
         + cell("Emergency contact", ec or "—", "wide")
+        + ak_plus.abha_cell() + ak_plus.insurance_cell()
         + "</div></div>"
     )
     hint = ""

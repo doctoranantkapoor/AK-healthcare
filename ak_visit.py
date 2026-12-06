@@ -20,6 +20,7 @@ from flask import g, request
 
 import ak_app as A
 import ak_doctors
+import ak_rx
 from ak_app import app, esc
 from ak_calls import push_to, server_secret
 
@@ -516,13 +517,14 @@ def notes_write(bid):
         '<div class="lbl"><span class="rxsym">℞</span> <span>Medicines</span></div>'
         + med_rows(v.get("medicines") or [])
         + '<button type="button" class="btn ghost sm" id="moremed">Add another medicine</button>'
-        f'<label>Tests to do<input name="tests" maxlength="600" value="{esc(v.get("tests") or "")}" placeholder="For example: CBC, fasting sugar, X-ray"></label>'
+        + ak_rx.writer_box((it or {}).get("current_meds"))
+        + f'<label>Tests to do<input name="tests" maxlength="600" value="{esc(v.get("tests") or "")}" placeholder="For example: CBC, fasting sugar, X-ray"></label>'
         f'<label>Advice<textarea name="advice" maxlength="1500" rows="3" placeholder="Food, rest, care at home, when to come back sooner">{esc(v.get("advice") or "")}</textarea></label>'
         f'<label>Follow-up date<input name="follow_up" type="date" min="{A.today()}" value="{esc(v.get("follow_up") or "")}"></label>'
         '<div class="muted sm">The patient gets a notification and sees this at once. On the follow-up date they get a reminder to book.</div>'
         f'<button class="btn">{"Save changes" if cur else "Save and send to the patient"}</button></form>'
     )
-    return A.page(VCSS + body, "/", True, MORE_JS)
+    return A.page(VCSS + body, "/", True, MORE_JS + ak_rx.WRITER_JS)
 
 
 def rx_html(n, b):

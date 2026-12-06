@@ -685,6 +685,7 @@ def adherence(meds, logs, days=14):
 @app.get("/report")
 @A.authed
 def doctor_report():
+    from ak_plus import abha_fmt  # loaded after this module
     days = 90 if request.args.get("days") == "90" else 30
     nowl = A.now()
     since = nowl - timedelta(days=days)
@@ -712,6 +713,8 @@ def doctor_report():
         + fact("Age", f"{age}" if age is not None else "—")
         + fact("Blood group", esc(prof.get("blood_group") or "—"))
         + fact("Allergies", esc(prof.get("allergies") or "None recorded"))
+        + (fact("ABHA", f'<span class="mono">{esc(abha_fmt(prof.get("abha_number")) or prof.get("abha_address") or "")}</span>')
+           if prof.get("abha_number") or prof.get("abha_address") else "")
         + "</div>")
     # readings
     trs = ""

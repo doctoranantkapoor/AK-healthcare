@@ -691,6 +691,95 @@ def pw_leaked(pw):
   if suffix.strip() == hx[5:] and count.strip().isdigit() and int(count) > 0:
    return True
  return False
+# Password rules, shown as a checklist under every new-password box (sign-up and reset), ticked live as the person types.
+PW_RULES = (("len", "At least 6 characters"), ("num", "A number (like 1, 2, 3)"), ("sym", "A symbol (like @ # $ !)"),
+            ("leak", "Not an easy or leaked password"))
+PW_NEEDS = "Please choose a password that meets every line in the list under the password box."
+def pw_problems(pw):
+ """The rules this new password does not meet yet (same rules as the checklist)."""
+ out = []
+ if len(pw) < 6:
+  out.append(PW_RULES[0][1])
+ if not re.search(r"\d", pw):
+  out.append(PW_RULES[1][1])
+ if not re.search(r"[^A-Za-z0-9\s]", pw):
+  out.append(PW_RULES[2][1])
+ return out
+def pw_box(label="Password", new=True, err=""):
+ """Password field + Show password; for a new password also the always-visible checklist."""
+ field = (f'<label>{label}<input name="password" id="pw" type="password" autocomplete="{"new-password" if new else "current-password"}"'
+          f' required{" aria-describedby=pwrules" if new else ""}></label>')
+ rules = ""
+ if new:
+  rules = ('<div class="pwbox" id="pwrules" aria-live="polite"><div class="pwh">Your password needs:</div><ul>'
+           + "".join(f'<li data-r="{k}"><i aria-hidden="true"></i><span>{t}</span></li>' for k, t in PW_RULES) + "</ul>"
+           '<p class="pwleak" hidden>Hackers try leaked passwords first. Please choose a different one.</p></div>')
+ show = '<label class="tick-row" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="pwshow" style="width:auto"><span>Show password</span></label>'
+ bad = f'<div class="form-err" role="alert">{esc(err)}</div>' if err else ""
+ return field + rules + show + bad
+PW_CSS = """<style>
+.pwbox{background:#FFF9F9;border:1px solid var(--line,#F3DCDC);border-radius:14px;padding:10px 12px;margin-top:-2px}
+.pwh{font-weight:700;font-size:14px;margin-bottom:4px}
+.pwbox ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.pwbox li{display:flex;align-items:center;gap:10px;font-size:15px;color:#6F5557}
+.pwbox li i{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid #D9BDBD;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:800;line-height:1}
+.pwbox li.ok{color:#231213;font-weight:600}
+.pwbox li.ok i{background:#D32F2F;border-color:#D32F2F;color:#fff}
+.pwbox li.ok i::before{content:"✓"}
+.pwbox li.no{color:#B71C1C;font-weight:700}
+.pwbox li.no i{border-color:#B71C1C;color:#B71C1C}
+.pwbox li.no i::before{content:"✕"}
+.pwbox+.tick-row{margin-top:6px}
+.pwleak{margin:8px 0 0;color:#8E1B1B;font-size:14px;font-weight:600}
+.form-err{background:#FDECEC;border:1px solid #F5B5B5;color:#8E1B1B;border-radius:12px;padding:10px 12px;font-weight:600}
+</style>"""
+# Live ticks. The leaked-password line asks HaveIBeenPwned with only the first 5 characters of the SHA-1 (k-anonymity),
+# straight from the phone; the server checks again on submit, so nothing depends on this script.
+PW_JS = """<script>(function(){var c=document.getElementById('pwshow'),p=document.getElementById('pw');if(c&&p)c.onchange=function(){p.type=c.checked?'text':'password';};
+var L=document.getElementById('pwrules');if(!p||!L)return;var f=p.form,tried=false,leak={v:null,ok:null},t;
+var R={len:function(v){return v.length>=6},num:function(v){return /\\d/.test(v)},sym:function(v){return /[^A-Za-z0-9\\s]/.test(v)}};
+var W=L.querySelector('.pwleak');
+function mark(k,ok){var e=L.querySelector('[data-r='+k+']');e.className=ok===true?'ok':(ok===false&&(tried||k==='leak')?'no':'');if(k==='leak'&&W)W.hidden=!(ok===false&&leak.v===p.value&&leak.ok===false);}
+function rulesOk(v){var all=true;for(var k in R){var ok=R[k](v);mark(k,ok);if(!ok)all=false;}return all;}
+function check(v){if(!(window.crypto&&crypto.subtle&&window.TextEncoder&&window.fetch))return;
+crypto.subtle.digest('SHA-1',new TextEncoder().encode(v)).then(function(b){var h=Array.prototype.map.call(new Uint8Array(b),function(x){return('0'+x.toString(16)).slice(-2)}).join('').toUpperCase();
+return fetch('https://api.pwnedpasswords.com/range/'+h.slice(0,5)).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(tx){
+var bad=tx.split('\\n').some(function(l){var a=l.split(':');return a[0].trim()===h.slice(5)&&parseInt(a[1],10)>0});leak={v:v,ok:!bad};if(p.value===v)mark('leak',!bad);});}).catch(function(){});}
+function upd(){var v=p.value;if(!rulesOk(v)){mark('leak',tried?false:null);return;}if(leak.v===v){mark('leak',leak.ok);return;}mark('leak',null);clearTimeout(t);t=setTimeout(function(){check(v)},450);}
+p.addEventListener('input',upd);
+f.addEventListener('submit',function(e){var v=p.value;if(!rulesOk(v)||(leak.v===v&&leak.ok===false)){e.preventDefault();tried=true;upd();if(leak.v===v&&leak.ok===false)mark('leak',false);
+L.scrollIntoView({block:'center',behavior:'smooth'});p.focus();}});
+if(p.value)upd();})();</script>"""
+def sign_err(r, up):
+ """Supabase's sign-in / sign-up errors in plain words."""
+ m = err_msg(r)
+ low = m.lower()
+ if "invalid login" in low:
+  return "The email or password is not right. Please try again, or tap Forgot password."
+ if "not confirmed" in low:
+  return "Please confirm your email first: open the link we sent you (look in spam too), then sign in."
+ if "already registered" in low or "already been registered" in low or "already exists" in low:
+  return "An account with this email already exists. Please sign in, or tap Forgot password."
+ if "rate limit" in low or "too many" in low:
+  return "Too many tries. Please wait a few minutes and try again."
+ if "weak" in low or "password should" in low:
+  return "Please choose a stronger password: see the list under the password box."
+ if "valid email" in low or "invalid email" in low or "email address" in low and "invalid" in low:
+  return "Please check your email address."
+ return m
+def login_page(up, err="", name="", email=""):
+ name_field = f'<label>Your name<input name="name" autocomplete="name" required value="{esc(name)}"></label>' if up else ""
+ body = (
+ f'<div class="auth card form"><h1>{"Create your account" if up else "Welcome back"}</h1>'
+ '<p class="muted">Your readings, medicines and visits stay private to your account.</p>'
+ f'<form method="post" class="form" action="/login"><input type="hidden" name="mode" value="{"up" if up else "in"}">{name_field}'
+ f'<label>Email<input name="email" type="email" autocomplete="email" required value="{esc(email)}"></label>'
+ + pw_box("Password", new=up, err=err) +
+ f'<button class="btn">{"Create account" if up else "Sign in"}</button></form>'
+ f'{"" if up else "<a class=link href=/forgot>Forgot password?</a>"}'
+ f'<a class="link" href="/login{"" if up else "?mode=up"}">{"I already have an account" if up else "Create a new account"}</a></div>'
+ )
+ return page(PW_CSS + body, script=PW_JS)
 @app.route("/login", methods=["GET", "POST"])
 def login():
  mode = request.values.get("mode", "in")
@@ -698,36 +787,26 @@ def login():
   email, password = request.form.get("email", "").strip(), request.form.get("password", "")
   if mode == "up":
    name = request.form.get("name", "").strip()
+   miss = pw_problems(password)
+   if miss:
+    return login_page(True, PW_NEEDS, name, email)
    if pw_leaked(password):
-    return go("/login?mode=up", PW_LEAKED, True)
+    return login_page(True, PW_LEAKED, name, email)
    r = http("POST", "/auth/v1/signup", params={"redirect_to": request.host_url}, data=json.dumps({"email": email, "password": password, "data": {"full_name": name}}))
    if not r.ok:
-    return go("/login?mode=up", err_msg(r), True)
+    return login_page(True, sign_err(r, True), name, email)
    d = r.json()
    if not d.get("access_token"):
     return go("/login", "Check your email to confirm your account, then sign in.")
   else:
    r = http("POST", "/auth/v1/token", params={"grant_type": "password"}, data=json.dumps({"email": email, "password": password}))
    if not r.ok:
-    return go("/login", err_msg(r), True)
+    return login_page(False, sign_err(r, False), email=email)
    d = r.json()
   resp = go("/")
   set_session(resp, d)
   return resp
- up = mode == "up"
- name_field = '<label>Your name<input name="name" autocomplete="name" required></label>' if up else ""
- body = (
- f'<div class="auth card form"><h1>{"Create your account" if up else "Welcome back"}</h1>'
- '<p class="muted">Your readings, medicines and visits stay private to your account.</p>'
- f'<form method="post" class="form"><input type="hidden" name="mode" value="{"up" if up else "in"}">{name_field}'
- '<label>Email<input name="email" type="email" autocomplete="email" required></label>'
- f'<label>Password<input name="password" id="pw" type="password" minlength="6" autocomplete="{"new-password" if up else "current-password"}" required></label>'
- '<label class="tick-row" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="pwshow" style="width:auto"><span>Show password</span></label>'
- f'<button class="btn">{"Create account" if up else "Sign in"}</button></form>'
- f'{"" if up else "<a class=link href=/forgot>Forgot password?</a>"}'
- f'<a class="link" href="/login{"" if up else "?mode=up"}">{"I already have an account" if up else "Create a new account"}</a></div>'
- )
- return page(body, script="<script>(function(){var c=document.getElementById('pwshow'),p=document.getElementById('pw');if(c&&p)c.onchange=function(){p.type=c.checked?'text':'password';};})();</script>")
+ return login_page(mode == "up")
 @app.post("/logout")
 def logout():
  at = request.cookies.get("at")
@@ -1072,6 +1151,7 @@ def meds_page():
  body = (
  "<h2>My medicines</h2>"
  f'<div class="card"><h3>Today</h3>{rows}</div>'
+ + ak_rx.meds_card(meds)
  + reminder_card("Medicine reminders", "Your phone gets a reminder at each dose time, even when the app is closed. If you have not ticked the dose, it reminds you again 30 minutes later.")
  + ak_home.rows((("/buddies", ak_home.I_TEAM, "Family alerts", "A family member is told if you miss a dose"),))
  + f'<details class="card" id="addmed"{"" if meds else " open"}><summary><h3>Add a medicine</h3></summary>{med_form()}</details>'
@@ -3178,8 +3258,8 @@ def forgot():
 def reset_password():
  if request.method == "POST":
   tok, pw = request.form.get("token", ""), request.form.get("password", "")
-  if len(pw) < 6:
-   return go("/reset", "Your password must have at least 6 characters.", True)
+  if pw_problems(pw):
+   return go("/reset", PW_NEEDS, True)
   if not tok:
    return go("/forgot", "This link has expired. Please ask for a new one.", True)
   if pw_leaked(pw):
@@ -3194,11 +3274,11 @@ def reset_password():
  body = ('<div class="auth card form"><h1>Choose a new password</h1>'
          '<div id="rs-bad" hidden><p class="muted">This link is not valid or has expired.</p><a class="btn" href="/forgot">Get a new link</a></div>'
          '<form method="post" class="form" id="rs-form" hidden><input type="hidden" name="token" id="rs-tok">'
-         '<label>New password<input name="password" type="password" minlength="6" autocomplete="new-password" required></label>'
+         + pw_box("New password") +
          '<button class="btn">Save new password</button></form></div>')
  js = """<script>(function(){var h=location.hash||'',m=h.match(/access_token=([^&]+)/),f=document.getElementById('rs-form'),b=document.getElementById('rs-bad');
 if(m&&h.indexOf('error=')<0){document.getElementById('rs-tok').value=decodeURIComponent(m[1]);f.hidden=false;try{history.replaceState(null,'',location.pathname);}catch(e){}}else{b.hidden=false;}})();</script>"""
- return page(body, script=js)
+ return page(PW_CSS + body, script=js + PW_JS)
 
 
 HELP_FAQ = [
@@ -3892,3 +3972,5 @@ import ak_doctors  # noqa: E402  doctor profiles (/doctors), owners edit them; p
 import ak_visit  # noqa: E402  doctor's notes and prescription, receipts, calendar, pre-visit form, ratings, follow-ups
 import ak_tools  # noqa: E402  family members, emergency card, BMI, camera and microphone test, share the app
 import ak_more  # noqa: E402  doses left, family alerts, report for my doctor, HbA1c, I've arrived, diabetes risk, water, periods, vaccines
+import ak_rx  # noqa: E402  medicine interaction alerts (patients' list, doctor's prescription writer, /rx-pairs)
+import ak_plus  # noqa: E402  ABHA, insurance and claim papers, doctors' articles, mood and stress check, food log
