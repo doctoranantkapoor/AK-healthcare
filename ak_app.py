@@ -744,7 +744,7 @@ def pw_box(label="Password", new=True, err=""):
  show = '<label class="tick-row" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="pwshow" style="width:auto"><span>Show password</span></label>'
  bad = f'<div class="form-err" role="alert">{esc(err)}</div>' if err else ""
  return field + rules + show + bad
-PW_CSS = """<style>
+CSS_PARTS.append("""
 .pwbox{background:#FFF9F9;border:1px solid var(--line,#F3DCDC);border-radius:14px;padding:10px 12px;margin-top:-2px}
 .pwh{font-weight:700;font-size:15px;margin-bottom:6px;color:#231213}
 .pwbox ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
@@ -758,7 +758,8 @@ PW_CSS = """<style>
 .pwex{margin:9px 0 0;font-size:14px;color:#6F5557}.pwex b{color:#231213;font-family:var(--mono,monospace);font-size:15px}
 .pwbox+.tick-row{margin-top:6px}
 .form-err{background:#FDECEC;border:1px solid #F5B5B5;color:#8E1B1B;border-radius:12px;padding:10px 12px;font-weight:600}
-</style>"""
+""")  # password steps: in the cached /app.css
+PW_CSS = ""
 # Live ticks; the server checks again on submit, so nothing depends on this script.
 PW_JS = """<script>(function(){var c=document.getElementById('pwshow'),p=document.getElementById('pw');if(c&&p)c.onchange=function(){p.type=c.checked?'text':'password';};
 var L=document.getElementById('pwrules');if(!p||!L)return;var f=p.form,tried=false;
