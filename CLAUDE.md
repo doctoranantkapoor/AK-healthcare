@@ -142,7 +142,27 @@ Migration `20261203140000_abha_insurance_articles_mind_food` (applied). Every ne
 - **Food log** `/food` (`food_logs`): meals per day, last 6 days, a simple healthy-plate card.
 - Health hub rows: Food log (Every day), Mood and stress check (Check yourself), ABHA + My insurance (My records); /doctor hub
   and the owners' Clinic list: Health articles; Clinic list also: Medicine pairs the app checks.
-- Still to do from the owner's list: the opt-in fingerprint/face lock for owner accounts, doctor photos (owner will send).
+- Still to do from the owner's list: doctor photos (owner will send).
+
+## Fingerprint / face lock for doctor accounts (2026-12-06) — `ak_lock.py`, migration `20261206150000_owner_fingerprint_lock` (applied). Opt-in
+- A doctor turns it on at `/security` (Me row + Clinic list row "Fingerprint lock", owner accounts only) with the phone's
+  fingerprint, face or screen lock (WebAuthn platform key, `userVerification: required`; up to 5 phones/computers per
+  account). Then a password alone is not enough: **the database** treats the account as a patient until this sign-in
+  session is unlocked, for 12 hours (`lock_ok()` inside `is_owner()`, `is_staff()`, `staff_doctor()`, the 4 feedback/
+  app_reports policies, and `push_save` for owner accounts). Unlocking is per Supabase session (JWT `session_id`), so a
+  new sign-in asks again. With no keys, `lock_ok()` is true and nothing changes.
+- Server side (no extra library): `cbor()` reads the attestation, `cose_key()` takes P-256 / RSA / Ed25519 keys (stored as
+  SPKI DER base64 in `owner_locks`), `check_client()` checks type, challenge and origin, `check_auth_data()` checks the
+  rpId hash (host without `www.`) and the UP+UV flags, `verify_sig()` checks the signature. Then `lock_add()` /
+  `lock_verified()` (both need `APP_PAY_SECRET`; `lock_verified` refuses a sign counter that went backwards) record the
+  session in `owner_lock_sessions`. Challenges live 5 minutes in the signed cookie `lkc` (bound to session + user, used once).
+- App side: `A.authed` calls `LOCK_GATE` → `ak_lock.gate()`: a locked owner goes to `/lock?next=…` (JSON calls get 423),
+  except `/lock*`. The signed cookie `lk` only remembers "off" (5 min) or "unlocked until" to save a database trip; it
+  can't unlock anything. The /lock page runs no background scripts (`g.lock_page`).
+- Lost phone: another unlocked owner switches it off at /security → Other doctors (`lock_reset`); removing your last
+  phone also switches it off. Incoming calls still ring by push; the doctor unlocks, then answers.
+- Tests: harness `lock_rpc` + `test_lock.py` (software authenticator, 60 checks incl. wrong origin/challenge/rp/UV, bad
+  signature, replay, 12-hour expiry, reset) and a Playwright run with Chrome's virtual authenticator.
 
 ## Membership (2026-12-06) — `ak_member.py`, migration `20261206120000_membership` (applied). **OFF until the owner switches it on**
 - Owners switch it on/off and set price (₹99–99,999, default ₹1,999/year), discount (0–50%, default 15) and doctor-chat days
@@ -345,7 +365,7 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   20261203100000_refills_buddies_trackers, 20261203120000_speed_indexes_policies (indexes on 10 foreign keys,
   `(select auth.uid())`/`(select auth.jwt())` in the feedback/app_reports policies; performance advisor clean except
   "unused index" notes and the old app_code backup tables), 20261203121000_feedback_owner_by_email,
-  20261203140000_abha_insurance_articles_mind_food, 20261206120000_membership.
+  20261203140000_abha_insurance_articles_mind_food, 20261206120000_membership, 20261206150000_owner_fingerprint_lock.
 - **Feedback owner** (fixed 2026-12-03): the feedback policies and the app used a fixed account id
   (`6ed2a32e…`) that no longer exists in auth.users, so nobody could read patients' feedback/contact messages.
   Now Dr. Anant's sign-in email decides (DB: same email as the app_reports policies; app: `fb_owner()` =

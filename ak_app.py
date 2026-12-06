@@ -438,6 +438,7 @@ def set_session(resp, d):
 def clear_session(resp):
  for k in ("at", "rt"):
   resp.delete_cookie(k)
+LOCK_GATE = []  # ak_lock adds the doctors' fingerprint-lock check here (a locked doctor account goes to /lock)
 def authed(fn):
  @functools.wraps(fn)
  def wrapper(*a, **k):
@@ -445,7 +446,8 @@ def authed(fn):
   if not u:
    return redirect("/login")
   g.user = u
-  resp = make_response(fn(*a, **k))
+  stop = LOCK_GATE[0]() if LOCK_GATE else None
+  resp = make_response(stop if stop is not None else fn(*a, **k))
   if u["new"]:
    set_session(resp, u["new"])
   if g.get("seed"):
@@ -697,6 +699,8 @@ def page(body, tab=None, signed_in=False, script=""):
   rem += WHEN_JS
  if signed_in and (request.cookies.get("akstaff") or ((getattr(g, "user", None) or {}).get("email") or "").lower() in OWNER_EMAILS):
   rem += ak_calls.RING_JS  # owners and clinic doctors: incoming calls ring on any page
+ if g.get("lock_page"):
+  rem = ""  # the fingerprint-lock page: nothing runs in the background until the doctor unlocks
  return (
  '<!doctype html><html lang="en"' + (f' class="{TEXT_SIZES[text_size()][1]}"' if text_size() != "normal" else "") + '><head><meta charset="utf-8">'
  '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
@@ -1674,6 +1678,7 @@ def account_page():
  + ak_home.rows((
  ("/visits", ak_home.I_CAL, "My bookings", "Your appointments, past and upcoming"),
  *ak_member.account_rows(),
+ *ak_lock.account_rows(),
  ("/family", ak_home.I_TEAM, "My family", "Book for your children, parents or partner"),
  ("/payments", I_RUPEE, "Payments and receipts", "Every payment, with a receipt to download"),
  ("/reports", ak_home.I_DOC, "My reports", "X-rays, scans and test reports"),
@@ -4005,3 +4010,4 @@ import ak_rx  # noqa: E402  medicine interaction alerts (patients' list, doctor'
 import ak_plus  # noqa: E402  ABHA, insurance and claim papers, doctors' articles, mood and stress check, food log
 import ak_front  # noqa: E402  the signed-out front page and the "What do you need help with?" chooser
 import ak_member  # noqa: E402  membership: off until an owner switches it on; discount applied by the database
+import ak_lock  # noqa: E402  doctors' opt-in fingerprint/face lock (WebAuthn); the database enforces it
