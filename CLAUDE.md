@@ -407,9 +407,10 @@ Timezone Asia/Kolkata.
   HaveIBeenPwned; the owner found "Not an easy or leaked password" confusing ("how will he know?") and asked to delete
   it, so it was removed (server and phone) along with its Privacy line. Don't bring it back unless the owner asks.
 - **Password steps** (owner's request 2026-12-06: simple, always shown): every new-password box (sign-up
-  `/login?mode=up`, `/reset`) shows `pw_box()` with "Your password needs 3 things:" and numbered steps (`PW_RULES`):
-  1 at least 6 letters or numbers, 2 a number, 3 a symbol like @ # $ !, then "Example: Asha@1990 (use your own name and
-  numbers)" (`PW_EXAMPLE`; that exact example is refused with `PW_COPY`). `PW_JS` turns each number into a red tick
-  live (red text after a failed try); submit is blocked until all 3 are ticked. The server repeats the checks
-  (`pw_error()` → `pw_problems()`). Sign-in has no list (old passwords still work). Errors re-render the form inline
+  `/login?mode=up`, `/reset`) shows `pw_box()` with "Your password needs 5 things:" and numbered steps (`PW_RULES`,
+  each with a small example line): 1 at least 6 characters, 2 a capital letter (uppercase, like A B C), 3 a small letter
+  (lowercase, like a b c), 4 a number, 5 a symbol like @ # $ ! (owner asked for uppercase + lowercase + number + symbol),
+  then "Example: Asha@1990 (use your own name and numbers)" (`PW_EXAMPLE`; that exact example is refused with
+  `PW_COPY`). `PW_JS` turns each number into a red tick live (red text after a failed try); submit is blocked until all 5
+  are ticked. The server repeats the checks (`pw_error()` → `pw_problems()` with `PW_TESTS`). Sign-in has no list (old passwords still work). Errors re-render the form inline
   (`login_page()`, name and email kept) in plain words (`sign_err()`).

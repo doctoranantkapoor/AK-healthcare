@@ -709,11 +709,14 @@ def page(body, tab=None, signed_in=False, script=""):
  '<script>if(location.hash.indexOf("type=recovery")>0&&location.pathname!=="/reset"){location.replace("/reset"+location.hash)}</script>'
  f"{script}</body></html>"
  )
-# Password rules (owner's wish 2026-12-06: only three simple steps, no leaked-password check), shown as numbered steps
+# Password rules (owner's wish 2026-12-06: five simple steps, no leaked-password check), shown as numbered steps
 # under every new-password box (sign-up and reset), each ticked live as the person types. The server checks the same.
-PW_RULES = (("len", "At least 6 letters or numbers"), ("num", "A number, like 1 2 3"), ("sym", "A symbol, like @ # $ !"))
+PW_RULES = (("len", "At least 6 characters", "letters, numbers or symbols"), ("up", "A capital letter (uppercase)", "like A B C"),
+            ("low", "A small letter (lowercase)", "like a b c"), ("num", "A number", "like 1 2 3"), ("sym", "A symbol", "like @ # $ !"))
+PW_TESTS = {"len": lambda v: len(v) >= 6, "up": lambda v: bool(re.search(r"[A-Z]", v)), "low": lambda v: bool(re.search(r"[a-z]", v)),
+            "num": lambda v: bool(re.search(r"\d", v)), "sym": lambda v: bool(re.search(r"[^A-Za-z0-9\s]", v))}
 PW_EXAMPLE = "Asha@1990"
-PW_NEEDS = "Please follow the 3 steps under the password box."
+PW_NEEDS = f"Please follow the {len(PW_RULES)} steps under the password box."
 PW_COPY = "Please use your own name and numbers, not the example."
 def pw_error(pw):
  """One plain message when a new password can't be used, else ""."""
@@ -724,22 +727,15 @@ def pw_error(pw):
  return ""
 def pw_problems(pw):
  """The steps this new password does not meet yet (same as the list on the page)."""
- out = []
- if len(pw) < 6:
-  out.append(PW_RULES[0][1])
- if not re.search(r"\d", pw):
-  out.append(PW_RULES[1][1])
- if not re.search(r"[^A-Za-z0-9\s]", pw):
-  out.append(PW_RULES[2][1])
- return out
+ return [t for k, t, _ in PW_RULES if not PW_TESTS[k](pw)]
 def pw_box(label="Password", new=True, err=""):
- """Password field + Show password; for a new password also the 3 numbered steps and an example."""
+ """Password field + Show password; for a new password also the numbered steps and an example."""
  field = (f'<label>{label}<input name="password" id="pw" type="password" autocomplete="{"new-password" if new else "current-password"}"'
           f' required{" aria-describedby=pwrules" if new else ""}></label>')
  rules = ""
  if new:
-  rules = ('<div class="pwbox" id="pwrules" aria-live="polite"><div class="pwh">Your password needs 3 things:</div><ul>'
-           + "".join(f'<li data-r="{k}"><i aria-hidden="true">{n}</i><span>{t}</span></li>' for n, (k, t) in enumerate(PW_RULES, 1)) + "</ul>"
+  rules = (f'<div class="pwbox" id="pwrules" aria-live="polite"><div class="pwh">Your password needs {len(PW_RULES)} things:</div><ul>'
+           + "".join(f'<li data-r="{k}"><i aria-hidden="true">{n}</i><span><span>{t}</span><small>{ex}</small></span></li>' for n, (k, t, ex) in enumerate(PW_RULES, 1)) + "</ul>"
            f'<p class="pwex"><span>Example:</span> <b>{PW_EXAMPLE}</b> <span>(use your own name and numbers)</span></p></div>')
  show = '<label class="tick-row" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="pwshow" style="width:auto"><span>Show password</span></label>'
  bad = f'<div class="form-err" role="alert">{esc(err)}</div>' if err else ""
@@ -750,6 +746,7 @@ CSS_PARTS.append("""
 .pwbox ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
 .pwbox li{display:flex;align-items:center;gap:10px;font-size:15.5px;color:#4E3A3C}
 .pwbox li i{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid #D9BDBD;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:800;line-height:1;color:#8A7072}
+.pwbox li small{display:block;font-size:13.5px;font-weight:500;color:#6F5557;margin-top:1px}
 .pwbox li.ok{color:#231213;font-weight:600}
 .pwbox li.ok i{background:#D32F2F;border-color:#D32F2F;color:#fff;font-size:0}
 .pwbox li.ok i::before{content:"✓";font-size:13px}
@@ -763,7 +760,7 @@ PW_CSS = ""
 # Live ticks; the server checks again on submit, so nothing depends on this script.
 PW_JS = """<script>(function(){var c=document.getElementById('pwshow'),p=document.getElementById('pw');if(c&&p)c.onchange=function(){p.type=c.checked?'text':'password';};
 var L=document.getElementById('pwrules');if(!p||!L)return;var f=p.form,tried=false;
-var R={len:function(v){return v.length>=6},num:function(v){return /\\d/.test(v)},sym:function(v){return /[^A-Za-z0-9\\s]/.test(v)}};
+var R={len:function(v){return v.length>=6},up:function(v){return /[A-Z]/.test(v)},low:function(v){return /[a-z]/.test(v)},num:function(v){return /\\d/.test(v)},sym:function(v){return /[^A-Za-z0-9\\s]/.test(v)}};
 function mark(k,ok){L.querySelector('[data-r='+k+']').className=ok?'ok':(tried?'no':'');}
 function upd(){var all=true,v=p.value;for(var k in R){var ok=R[k](v);mark(k,ok);if(!ok)all=false;}return all;}
 p.addEventListener('input',upd);
