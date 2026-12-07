@@ -284,6 +284,10 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   form still unknown: Apple refuses sole proprietorships and trade names as organizations ("enroll as an individual"),
   and health apps must come from a legal entity (5.1.1(ix)), so if Kapoor Clinic is one person's business, Apple may
   need a company/LLP/partnership; Google Play only needs a D-U-N-S whose name and address match the payments profile.
+  Owner agreed 2026-12-07 for the D-U-N-S and store forms: legal name Kapoor Clinic + clinic address, contact person
+  Dr. Anil Kumar Kapoor with his mobile (forms only; never public, never asked for in chat), the AK Healthcare email;
+  "AK Healthcare" is only the app name. On the D&B India form, "Apple Developer" asks for an Apple tracking number
+  that Apple doesn't document: pick "Google Developer" there, or use Apple's own lookup tool (same number, free).
 - Still to do: Windows MSIX (needs the 3 Partner Center identity values), iPhone/iPad app (native wrapper with APNs push,
   built on a GitHub Actions Mac once the Apple account exists; a bare web wrapper is rejected under guideline 4.2),
   a reviewer test account at submission.
