@@ -301,6 +301,10 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   **D-U-N-S requested 2026-12-07** on the D&B India form (reason Google Developer; contact Dr. Anil, Kapoor Clinic, Palia
   Kalan, UP; free standard route, up to 30 business days, number comes by email): reference DR120720263883431716. The form
   rejects symbols (quotes, brackets, colons, dashes, dots) in the Purpose box: use plain words.
+  **Store mail check** (owner 2026-12-07: "check every day"): the Gmail connector here is the owner's personal Gmail,
+  not the AK Healthcare Gmail, so the owner forwards the AK Healthcare Gmail to it (Gmail settings → Forwarding). Each
+  improvement run (step 1b of the scheduled task) searches for D&B, Apple, Google Play, Microsoft and Samsung mail and
+  reports it first; read only, never reply/forward/delete, never store codes, passwords or the AK Healthcare address here.
 - Still to do: Windows MSIX (needs the 3 Partner Center identity values), iPhone/iPad app (native wrapper with APNs push,
   built on a GitHub Actions Mac once the Apple account exists; a bare web wrapper is rejected under guideline 4.2),
   a reviewer test account at submission.
