@@ -305,7 +305,10 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   **AK Healthcare Gmail itself** (the owner reconnected it; the owner's personal Gmail is no longer visible), so no
   forwarding is needed. Apple's auto-reply for case 103036378714 arrived 2026-12-07; no real answer yet. Each
   improvement run (step 1b of the scheduled task) searches for D&B, Apple, Google Play, Microsoft and Samsung mail and
-  reports it first; read only, never reply/forward/delete, never store codes, passwords or the AK Healthcare address here.
+  reports it first. Owner 2026-12-07: "If it has come, you can start the procedure": when D&B, Apple or a store writes,
+  the run does our part (saves the D-U-N-S, updates the store guide, gives the owner simple steps) and writes any reply as a
+  Gmail DRAFT for the owner to send. Never send, sign in, pay, accept agreements or click email links; never store codes,
+  passwords or the AK Healthcare address here.
 - Still to do: Windows MSIX (needs the 3 Partner Center identity values), iPhone/iPad app (native wrapper with APNs push,
   built on a GitHub Actions Mac once the Apple account exists; a bare web wrapper is rejected under guideline 4.2),
   a reviewer test account at submission.
