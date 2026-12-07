@@ -288,7 +288,8 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   Dr. Anil Kumar Kapoor with his mobile (forms only; never public, never asked for in chat), the AK Healthcare email;
   "AK Healthcare" is only the app name. On the D&B India form, "Apple Developer" asks for an Apple tracking number
   that Apple doesn't document: pick "Google Developer" there, or use Apple's own lookup tool (same number, free).
-  Done by the owner 2026-12-07: an Apple Account for AK Healthcare with the AK Healthcare Gmail (next: D-U-N-S through
+  Done by the owner 2026-12-07: an Apple Account for AK Healthcare with the AK Healthcare Gmail, **in Dr. Siddharth Kapoor's name** (owner, same day: the Apple enrollment is in his name, not Dr. Anil's;
+  Apple may phone the person who enrols, so his own mobile goes on Apple's form, never public) (next: D-U-N-S through
   Apple's lookup tool, then Apple Developer enrollment once the number reaches Apple). **In India, Apple enrollment
   (and its D-U-N-S lookup) works only in the Apple Developer app on an iPhone/iPad/Mac**: the web page just says
   "Enroll with the Apple Developer app". So the D-U-N-S goes through the D&B India form ("Google Developer" reason);
