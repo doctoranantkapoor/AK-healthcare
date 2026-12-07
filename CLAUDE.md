@@ -61,7 +61,10 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
   "I want thrice a day"): a scheduled task fires into this Claude session at ~2:43 AM, 10:43 AM and 6:43 PM IST (cron
   `CRON_TZ=Asia/Kolkata 43 2,10,18 * * *`); each run looks at apps the previous runs didn't. **The app must update every
   day** (owner, same day): if nothing reached production since midnight IST, the 6:43 PM run must ship at least one real,
-  useful improvement (never a meaningless change; never failing work). It compares a few apps, builds at most 1–2 small safe gaps,
+  useful improvement (never a meaningless change; never failing work). **New features found are added, not just noted**
+  (owner: "new features came, so it should be updated"): each run builds the best 1–2 allowed ones (bigger ones over
+  several runs, deployed when complete); money/partner/legal items get a "Shall I add this?" in the report and are built
+  once the owner says yes. It compares a few apps, builds at most 1–2 small safe gaps,
   runs `tests/run_all.sh`, deploys only if everything passes, and reports. Money, legal, partner, medicine-advice and
   other owner decisions are only suggested, never built. Since 2026-12-07 (owner: "compare ... our design, our logo,
   everything") it also screenshots our main pages and compares design, logo, grouping and how organized it looks with
