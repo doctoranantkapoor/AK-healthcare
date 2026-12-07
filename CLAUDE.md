@@ -288,6 +288,8 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   Dr. Anil Kumar Kapoor with his mobile (forms only; never public, never asked for in chat), the AK Healthcare email;
   "AK Healthcare" is only the app name. On the D&B India form, "Apple Developer" asks for an Apple tracking number
   that Apple doesn't document: pick "Google Developer" there, or use Apple's own lookup tool (same number, free).
+  Done by the owner 2026-12-07: an Apple Account for AK Healthcare with the AK Healthcare Gmail (next: D-U-N-S through
+  Apple's lookup tool, then Apple Developer enrollment once the number reaches Apple).
 - Still to do: Windows MSIX (needs the 3 Partner Center identity values), iPhone/iPad app (native wrapper with APNs push,
   built on a GitHub Actions Mac once the Apple account exists; a bare web wrapper is rejected under guideline 4.2),
   a reviewer test account at submission.
