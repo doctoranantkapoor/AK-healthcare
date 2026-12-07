@@ -16,7 +16,7 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 ## Video calls (in-app, WhatsApp-style) — code in `ak_calls.py`, rules in SQL (`supabase/migrations/202612010*`)
 - Patient opens `/booking/<id>` → at the booked time (10 min before to 60 min after) **Start video call** opens the full-screen
   call `/call/<id>`. The doctor comes from the booking. The patient only ever sees the booked doctor's name.
-- Starting a call rings the **two owner accounts** (`OWNER_EMAILS`), even with the app closed: web push "📹 Patient calling: <name>"
+- Starting a call rings **every owner account** (`OWNER_EMAILS`), even with the app closed: web push "📹 Patient calling: <name>"
   (vibrate, Answer/Decline), **repeated every ~7 s while the patient waits, for about 1 min 30 s (90 s) before it counts as missed** (`call_ring_due`, driven by the patient's polls), and an in-app ringing
   overlay (`RING_JS`, shown to owners and to users with the `akstaff` cookie set on /manage). Answer → `/call/answer/<call>`.
 - Owner's rules: **every consultation is exactly 10 minutes** from the first answer (auto-ends, enforced in `call_tidy`);
@@ -52,8 +52,9 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - Supabase is on the FREE plan: ~1 GB storage total, so recordings (~3 MB/min) fill it after ~5 hours of calls.
 - Local testing: a fake-backend harness + Playwright multi-browser test was used (fake camera flags); see git history.
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
-  in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/s1` with example.com emails) and runs
-  `test_plus`, `test_lock`, `test_well`, `test_refs`, `test_member` and `crawl.js` (every page in Chromium) → "ALL PASSED".
+  in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
+  o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member` and `crawl.js` (every page in Chromium) → "ALL PASSED".
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
 - **Daily improvement run** (owner's request 2026-12-07: "compare it every day and see what to add"): a scheduled task
@@ -234,25 +235,37 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
 ## Doctor chat — code in `ak_chat.py`, rules in SQL (`doctor_chat` policies, `chat_unlocked`, `chat_open`)
 - The chat appears only **after the appointment time has passed AND it is paid** (online or clinic-confirmed), and only
   with that appointment's doctor: Dr. Anil only, Dr. Siddharth only, or both. Typed and voice messages (≤5 min, `chat-audio`).
-- Patient can send for 7 days after the appointment (`SEND_DAYS` / `chat_open`); history stays readable; doctor can always reply. Doctors (owner
-  accounts, mapped by email in `DOCS`) see only their own patients. Messages are permanent (no edit/delete trigger).
-- Pages: `/chat` (list), `/chat/d/<anil|sid>` (patient), `/chat/p/<patient uuid>` (doctor). Two panes ≥860px, one pane below.
-- New-message push notifications go to the other side (doctor by account email via `push_targets`). Unread counts via `chat_reads`.
-- `is_staff()` always includes the two owner accounts.
-- **Dr. Siddharth has two owner accounts** (owner's decision 2026-12-02): his Gmail spelled "siddarth" (no "h", the
-  original) and "siddharth" (with "h"). Both are in `OWNER_EMAILS`, both map to `sid` (`ak_chat.DOC_EMAILS` / `EMAIL_DOC`,
-  SQL `staff_doctor()`), and doctor alerts go to every account of that doctor (`ak_chat.push_doc`). In the SQL the list is
-  in `is_owner`, `is_staff`, `staff_doctor`, `owner_name`, `push_targets`, `call_doctors` (labels the "h" one "(second
-  account)") and `call_invite` (migration `20261202120000_siddharth_second_account`); staff add/remove policies use
-  `is_owner()`. A new owner email means updating all of these. So "the two owner accounts" below = three logins, two doctors.
+- Patient can send for 7 days after the appointment (`SEND_DAYS` / `chat_open`); history stays readable; doctor can always reply.
+  Messages are permanent (no edit/delete trigger).
+- **All owners read, only that doctor answers (owner's rule 2026-12-07)**: a patient's message to Dr. Anil (or Dr. Siddharth)
+  pushes to EVERY owner account (`push_to("owners")`, title "💬 <patient> → Dr. Anil Kapoor") and every owner sees every
+  chat in `/chat` (`clinic_threads()`, rows "For Dr. …"), but only that doctor's accounts can reply; other owners get a
+  read-only view ("Only Dr. … can answer this chat. You can read it."; API role `viewer` → 403 on text/voice). DB:
+  `chat_read` and the `chat-audio` read policy add `(select is_owner())`; `chat_send` still needs `doctor = staff_doctor()`.
+  The same for doctor checks (`dc_read` + `dental photo read` add owners; `dc_answer` unchanged; `/checks` lists all for
+  owners, read-only `check_page` for others; new-check push to all owners). Test: `tests/test_chatshare.py` (36).
+- Pages: `/chat` (list), `/chat/d/<anil|sid>` (patient), `/chat/p/<patient uuid>_<anil|sid>` (owners; `/chat/p/<uuid>` alone
+  still opens that doctor's own chat). Two panes ≥860px, one pane below. Unread counts via `chat_reads` (per account).
+- `is_staff()` always includes the owner accounts.
+- **Owner accounts (owner's decisions 2026-12-02 and 2026-12-07): 7 logins.** `A.OWNER_EMAILS`: doctoranantkapoor (Dr. Anant
+  Kapoor: owner, **not a doctor** in chats/checks/notes/articles since 2026-12-07; still the only feedback reader,
+  `A.FEEDBACK_OWNER`), doctorsiddarthkapoor + doctorsiddharthkapoor (Dr. Siddharth → `sid`), kapoor.anil23@yahoo.com +
+  kapoorartianil508@gmail.com (both Dr. Anil → `anil`), chandnikapoor.mbd@gmail.com + drchandnikapoor@gmail.com (Chandni
+  Kapoor: owner, not a doctor; the drchandni one had no account yet on 2026-12-07, it becomes an owner when it signs up).
+  Doctor mapping: `ak_chat.DOC_EMAILS` / `EMAIL_DOC` and SQL `staff_doctor()`. In the SQL the owner list is in
+  `owner_account`, `is_owner`, `is_staff`, `owner_name` (names), `lock_others`, `lock_reset`, `push_targets`,
+  `call_doctors` and `call_invite` (labels "(Yahoo)", "(Gmail)", "(second account)") — migration
+  `20261207060000_more_owners_shared_chats`. A new owner email means updating all of these + `OWNER_EMAILS`.
+  Owners who are not doctors get everything an owner gets (bookings, recordings, dose calculator, settings, call rings,
+  fingerprint lock) and read chats/checks, but cannot write visit notes or articles (they need `staff_doctor()`).
 
 ## AI that beats a generic chatbot (2026-12-01) — `ak_ai.py`, `ak_checks.py`
 The owner's goal: answers ChatGPT can't give. Four parts:
 1. **Doctor check** (`ak_checks.py`, table `doctor_checks`, migration `20261201140000_doctor_checks`): under every AI answer
    (Ask AI page) the patient taps *Ask the doctor to check*; Dr. Anil (or Dr. Siddharth for teeth,
-   auto-picked by `DENTAL`) gets a push, opens `/checks/<id>`, marks the AI answer correct or writes their own; the patient
+   auto-picked by `DENTAL`) answers (every owner gets the push and can read it since 2026-12-07), opens `/checks/<id>`, marks the AI answer correct or writes their own; the patient
    sees "✓ Checked by Dr. …" / "✎ Answer from Dr. …". The AI answer is HMAC-signed with the server secret, so a patient
-   can't send a made-up "AI answer". DB rules: only that doctor reads/answers, the patient can't write verdict/reply
+   can't send a made-up "AI answer". DB rules: only that doctor answers (all owners read), the patient can't write verdict/reply
    (column grants), the DB stamps `answered_by/at`, max 3 waiting per patient (`dc_open_count`). **Free: the owner
    decided on 2026-12-01 not to charge for doctor checks or teeth photo checks.** Don't add a fee unless asked.
 2. **The AI knows the patient** (`ak_ai.record_text()`): age, blood group, allergies, 30-day readings with averages and
@@ -289,7 +302,7 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
 `agreed()`, and show `AI_NOTE`.
 
 ## Child dose calculator (2026-12-01) — `ak_dose.py`, `/dose`, owner accounts only
-- **Only the two owner accounts** (`OWNER_EMAILS`) can open it (`allowed()`; owner's decision — not staff, never
+- **Only owner accounts** (`OWNER_EMAILS`) can open it (`allowed()`; owner's decision — not staff, never
   patients, who are sent home). Links: owner panel, the Clinic list on the owners' home. Nothing is stored: child name/age/sex/
   weight stay in the browser and on the printed slip.
 - **Areas** (`CATS`: fever, headache, joints, heart, chest, stomach, skin, ENT, teeth, urine, TB) list their illnesses
@@ -396,11 +409,17 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   `(select auth.uid())`/`(select auth.jwt())` in the feedback/app_reports policies; performance advisor clean except
   "unused index" notes and the old app_code backup tables), 20261203121000_feedback_owner_by_email,
   20261203140000_abha_insurance_articles_mind_food, 20261206120000_membership, 20261206150000_owner_fingerprint_lock,
-  20261206170000_sleep_activity.
+  20261206170000_sleep_activity, 20261207060000_more_owners_shared_chats.
 - **Feedback owner** (fixed 2026-12-03): the feedback policies and the app used a fixed account id
   (`6ed2a32e…`) that no longer exists in auth.users, so nobody could read patients' feedback/contact messages.
   Now Dr. Anant's sign-in email decides (DB: same email as the app_reports policies; app: `fb_owner()` =
-  `ak_chat.DOC_EMAILS["anil"]`). Only that account reads everyone's feedback and marks it done; patients see their own.
+  `A.FEEDBACK_OWNER`). Only that account reads everyone's feedback and marks it done; patients see their own.
+- **Emails (checked 2026-12-07)**: the app sends no email of its own (all alerts are web push). Supabase Auth sends the
+  password-reset link (`/forgot`) and, if switched on, the sign-up confirmation. There is **no custom SMTP**: Supabase's
+  built-in sender only delivers to the Supabase organisation's team members and a few emails per hour
+  ([docs](https://supabase.com/docs/guides/auth/auth-smtp)), so patients' reset emails fail (`email_address_not_authorized`).
+  Sign-up confirmation looks off (accounts are confirmed within a minute). Fix needs the owner: an email provider
+  (e.g. Resend/Brevo/Zoho, free tiers) + DNS records on akhealthcare.site (GoDaddy) + SMTP settings in Supabase Auth.
 
 ## App features (routes in ak_app.py)
 Dashboard, vitals (incl. Bluetooth live readings), sugar log, medicines + dose tracking, visits/appointments, care team,
@@ -457,6 +476,10 @@ Timezone Asia/Kolkata.
 - **No leaked-password check (owner's decision 2026-12-06)**: the app used to check new passwords against
   HaveIBeenPwned; the owner found "Not an easy or leaked password" confusing ("how will he know?") and asked to delete
   it, so it was removed (server and phone) along with its Privacy line. Don't bring it back unless the owner asks.
+  On 2026-12-07 the owner asked again to delete "that leaked passwords thing" (keep the uppercase/password steps): the last
+  three unused Hindi lines about it were removed; Supabase Auth's own "Leaked password protection" stays OFF (the security
+  advisor warns about it; that is expected). A "found in a data breach" pop-up on a phone comes from Google Password
+  Manager / Chrome, not from this app.
 - **Password steps** (owner's request 2026-12-06: simple, always shown): every new-password box (sign-up
   `/login?mode=up`, `/reset`) shows `pw_box()` with "Your password needs 5 things:" and numbered steps (`PW_RULES`,
   each with a small example line): 1 at least 6 characters, 2 a capital letter (uppercase, like A B C), 3 a small letter
