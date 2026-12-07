@@ -12,7 +12,7 @@ def flash(r): return r.headers.get("Set-Cookie", "")
 p1, p2 = s("tok-p1"), s("tok-p2")
 G = lambda x, u: x.get(B + u, allow_redirects=False)
 P = lambda x, u, d: x.post(B + u, data=d, allow_redirects=False)
-t = text(G(p1, "/health"))
+t = text(G(p1, "/health/body"))
 check("health hub rows", "Sleep" in t and "Walking and exercise" in t and "Calm breathing" in t, t[:300])
 # sleep
 t = text(G(p1, "/sleep"))

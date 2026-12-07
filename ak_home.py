@@ -9,7 +9,7 @@
 """
 import json
 
-from flask import g
+from flask import abort, g
 
 import ak_app as A
 import ak_chat
@@ -68,17 +68,12 @@ def sec(title, sid=None):
     return f'<div class="hsec"{f" id={sid}" if sid else ""}>{title}</div>'
 
 
-def jump(items):
-    """A row of chips at the top of a long hub that jump to its groups. items = (id, title); titles match sec()."""
-    return '<nav class="jump" aria-label="Jump to">' + "".join(f'<a href="#{i}">{t}</a>' for i, t in items) + "</nav>"
-
-
-# Organized layout (owner's request 2026-12-07 "very organized, professional"): jump chips on long hubs, grouped
+# Organized layout (owner's request 2026-12-07 "very organized, professional"): My health as five big buttons, grouped
 # Clinic list, grouped Me page and a summary strip on the clinic dashboard. Served in the cached /app.css.
 A.CSS_PARTS.append("""
-.jump{display:flex;flex-wrap:wrap;gap:8px;padding:2px 0 4px;margin:0 0 -4px}
-.jump a{flex:none;padding:7px 13px;border-radius:99px;background:#fff;border:1px solid var(--line,#F3DCDC);color:#8E1B1B;font-weight:700;font-size:13.5px;text-decoration:none;white-space:nowrap}
-.jump a:active,.jump a:hover{background:#FDECEC;border-color:#F4A3A3}
+.bigs.h5{grid-template-columns:1fr 1fr}.bigs.h5 .bigb:last-child{grid-column:span 2}
+@media (min-width:760px){.bigs.h5{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.back{display:inline-flex;align-items:center;gap:4px;padding:4px 0}
 .hsec[id],h3[id],details[id]{scroll-margin-top:76px}
 .mstats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media(min-width:700px){.mstats{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -204,45 +199,44 @@ def doctor_hub():
     return A.page(body, "/doctor", True)
 
 
-@app.get("/health")
-@A.authed
-def health_hub():
-    (done, nslots), vitals = A.par(med_counts, A.load_vitals)
-    pct = round(done / nslots * 100) if nslots else 0
-    body = (
-        "<h2>My health</h2>"
-        + health_score(pct, vitals, nslots)
-        + jump((("every", "Every day"), ("body", "Body and mind"), ("wrong", "Something wrong?"),
-                ("check", "Check yourself"), ("records", "My records")))
-        + sec("Every day", "every")
-        + rows((
+# My health in five small pages (owner 2026-12-07: "health page has so many things, I will get confused"). /health shows
+# five big buttons; each opens /health/<key> with only its own rows. Every row from the old long page is still here (26).
+# key, title, icon, what is inside (on the big button), intro line on its page
+HEALTH_GROUPS = (
+    ("daily", "Every day", I_CAL, "Readings, sugar, medicines, water, food", "Things you log or check every day."),
+    ("body", "Body and mind", I_SMILE, "Check-in, sleep, walking, breathing, periods", "How you feel, sleep and move."),
+    ("unwell", "Something wrong?", I_BODY, "Health check, where it hurts, teeth photos", "Not feeling well? Start here."),
+    ("tests", "Check yourself", I_RISK, "BMI, diabetes risk, mood check", "Quick checks you can do yourself in a few minutes."),
+    ("records", "My records", I_DOC, "Reports, vaccines, ABHA, insurance, emergency card", "Your reports, cards and papers in one place."),
+)
+
+
+def group_rows(key):
+    return {
+        "daily": (
             ("/vitals", I_PULSE, "My readings", "Blood pressure, heart rate, oxygen, weight"),
             ("/sugar", I_DROP, "Sugar", "Log your sugar from a glucose meter"),
             ("/meds", I_PILL, "My medicines", "Reminders and today's doses"),
             ("/water", I_GLASS, "Water", "Count your glasses of water today"),
             ("/food", I_FOOD, "Food log", "Write what you eat each day"),
-        ))
-        + sec("Body and mind", "body")
-        + rows((
+        ),
+        "body": (
             ("/pulse", I_SMILE, "Daily check-in", "How you feel today, in four taps"),
             *__import__("ak_well").hub_rows(),
             ("/cycle", I_CYCLE, "Periods", "Track your periods and see the next one"),
-        ))
-        + sec("Something wrong?", "wrong")
-        + rows((
+        ),
+        "unwell": (
             ("/check", I_CLIP, "Smart health check", "Answer a few questions and know what to do"),
             ("/bodymap", I_BODY, "Tap where it hurts", "Pick the place on a body picture"),
             ("/teeth", A.TOOTH, "Teeth photo check", "Photos of your teeth, checked by the AI and the dentist"),
             ("/shops", I_PIN, "Find a medicine shop", "Nearby shops that are open now"),
-        ))
-        + sec("Check yourself", "check")
-        + rows((
+        ),
+        "tests": (
             ("/bmi", I_HEART, "BMI and healthy weight", "Is your weight healthy for your height?"),
             ("/risk", I_RISK, "Diabetes risk check", "Four questions, one minute"),
             ("/mind", I_MIND, "Mood and stress check", "Private questions doctors use, 2 minutes"),
-        ))
-        + sec("My records", "records")
-        + rows((
+        ),
+        "records": (
             ("/report", I_CLIP, "Report for my doctor", "Your readings and medicines on one page"),
             ("/reports", I_DOC, "My reports", "X-rays, scans and test reports"),
             ("/vaccines", I_SYRINGE, "Vaccines", "Vaccines you and your family have had"),
@@ -252,9 +246,35 @@ def health_hub():
             ("/journey", I_FLAG, "My health plan", "A simple plan for your health goals"),
             ("/insights", I_BULB, "AI insights", "What your readings say, in simple words"),
             ("/export", I_DOWN, "Download my data", "A copy of everything you saved"),
-        ))
-    )
+        ),
+    }[key]
+
+
+@app.get("/health")
+@A.authed
+def health_hub():
+    (done, nslots), vitals = A.par(med_counts, A.load_vitals)
+    pct = round(done / nslots * 100) if nslots else 0
+    tiles = "".join(f'<a class="bigb" href="/health/{k}"><span class="bi">{ico(d)}</span><b>{t}</b><small>{inside}</small></a>'
+                    for k, t, d, inside, _ in HEALTH_GROUPS)
+    body = "<h2>My health</h2>" + f'<div class="bigs h5">{tiles}</div>' + health_score(pct, vitals, nslots)
     return A.page(body, "/health", True)
+
+
+@app.get("/health/<key>")
+@A.authed
+def health_group(key):
+    grp = next((x for x in HEALTH_GROUPS if x[0] == key), None)
+    if not grp:
+        abort(404)
+    _, title, _, _, intro = grp
+    body = (f'<div class="row noprint"><a class="link back" href="/health">← <span>My health</span></a></div>'
+            f'<h2>{title}</h2><p class="muted">{intro}</p>' + rows(group_rows(key)))
+    return A.page(body, "/health", True)
+
+
+for _k, _t, _d, _i, _x in HEALTH_GROUPS:
+    A.PAGE_ICONS.setdefault(f"/health/{_k}", _d)
 
 
 # ------------------------------------------------------------------ Hindi for the lines above
@@ -859,6 +879,16 @@ HI_PAIRS = (
     ("That is already your password. Please sign in with it.", "यह पहले से आपका पासवर्ड है। इसी से साइन इन करें।"),
     # ---- organized layout (2026-12-07): group names, dashboard strip, folded lists
     ("Body and mind", "शरीर और मन"),
+    ("Readings, sugar, medicines, water, food", "रीडिंग, शुगर, दवाइयाँ, पानी, खाना"),
+    ("Check-in, sleep, walking, breathing, periods", "चेक-इन, नींद, चलना, साँस, पीरियड्स"),
+    ("Health check, where it hurts, teeth photos", "सेहत जाँच, कहाँ दर्द है, दाँतों की फ़ोटो"),
+    ("BMI, diabetes risk, mood check", "BMI, डायबिटीज़ का खतरा, मूड जाँच"),
+    ("Reports, vaccines, ABHA, insurance, emergency card", "रिपोर्ट, टीके, ABHA, बीमा, इमरजेंसी कार्ड"),
+    ("Things you log or check every day.", "जो चीज़ें आप रोज़ लिखते या जाँचते हैं।"),
+    ("How you feel, sleep and move.", "आप कैसा महसूस करते हैं, कैसे सोते और चलते हैं।"),
+    ("Not feeling well? Start here.", "तबीयत ठीक नहीं? यहाँ से शुरू करें।"),
+    ("Quick checks you can do yourself in a few minutes.", "छोटी जाँचें जो आप कुछ ही मिनट में ख़ुद कर सकते हैं।"),
+    ("Your reports, cards and papers in one place.", "आपकी रिपोर्ट, कार्ड और कागज़, एक जगह।"),
     ("Clinic · Patients", "क्लिनिक · मरीज़"),
     ("Clinic · Doctor tools", "क्लिनिक · डॉक्टर के टूल"),
     ("Clinic · Settings", "क्लिनिक · सेटिंग्स"),

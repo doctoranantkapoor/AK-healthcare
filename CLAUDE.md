@@ -352,12 +352,17 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
     doctor checks cards only when there are some. Don't add more sections to Home; put new things in a hub.
   - **/doctor** hub: upcoming appointment, `doctors_card` (both doctors, fees, book buttons; no phone numbers), then
     rows: My bookings, Chat with your doctor, Doctor checks, Care team.
-  - **/health** hub: health score + today's tip, then **jump chips** (`jump()`, wrap to two lines) to five groups with
-    anchors (`sec(title, id)`): Every day `#every` (readings, sugar, medicines, water, food), Body and mind `#body`
-    (check-in, sleep, walking, calm breathing, periods), Something wrong? `#wrong` (smart health check, tap where it
-    hurts, teeth photo check, medicine shop), Check yourself `#check` (BMI, diabetes risk, mood check), My records
-    `#records` (report for my doctor, reports, vaccines, ABHA, insurance, emergency card, health plan, AI insights,
-    download my data). 26 rows; `tests/test_organized.py` checks nothing is lost.
+  - **/health** hub (owner 2026-12-07: "health page has so many things, I will get confused"): only **five big
+    buttons** (`HEALTH_GROUPS`, `.bigs.h5`, the last one full width) and then the health score + today's tip. Each
+    button opens its own small page `/health/<key>` (`health_group()`, `group_rows(key)`, "← My health" back link,
+    the My health tab stays lit): Every day `daily` (readings, sugar, medicines, water, food), Body and mind `body`
+    (check-in, sleep, walking, calm breathing, periods), Something wrong? `unwell` (smart health check, tap where it
+    hurts, teeth photo check, medicine shop), Check yourself `tests` (BMI, diabetes risk, mood check), My records
+    `records` (report for my doctor, reports, vaccines, ABHA, insurance, emergency card, health plan, AI insights,
+    download my data). 26 rows over the five pages; `tests/test_organized.py` checks nothing is lost. A new health
+    feature goes into one of these groups, not onto /health itself.
+  - **Bottom menu stays at 5 tabs** (owner offered more tabs on 2026-12-07; declined for now): phone guidelines say
+    3–5, and a 6th tab doesn't fit with Hindi labels or Extra large text. Split a crowded hub into sub-pages instead.
   - **Me** (/account), grouped since 2026-12-07: *My account* (bookings, payments, family, membership when on),
     *My records* (reports, emergency card, download my data), *Settings* (language, owners' fingerprint lock, reminders
     card, text size), *Help and privacy* (help, feedback, privacy, share), *My details* (personal details form), Sign out.

@@ -9,7 +9,7 @@ def scan_text(html, u):
         if h(t) not in d and t not in miss: miss[t] = u
 def scan(x, u): scan_text(x.get(B + u).text, u)
 def post(x, u, data): scan_text(x.post(B + u, data=data).text, u)
-for u in ("/sleep", "/move", "/breathe", "/health", "/report"): scan(p1, u)
+for u in ("/sleep", "/move", "/breathe", "/health", "/health/daily", "/health/body", "/health/unwell", "/health/tests", "/health/records", "/report"): scan(p1, u)
 post(p1, "/sleep/save", {"h": "7", "m": "30", "q": "3", "night": "0"})
 post(p1, "/sleep/save", {"h": "5", "m": "0", "q": "1", "night": "1"})
 post(p1, "/sleep/save", {"h": "20"})

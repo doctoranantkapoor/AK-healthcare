@@ -12,11 +12,17 @@ G = lambda x, u: x.get(B + u, allow_redirects=False).text
 p1, o1, s1 = s("tok-p1"), s("tok-o1"), s("tok-s1")
 
 h = G(p1, "/health")
-check("My health: jump chips to every group", all(f'href="#{i}"' in h for i in ("every", "body", "wrong", "check", "records")))
-check("My health: every group has its anchor", all(f"id={i}" in h for i in ("every", "body", "wrong", "check", "records")))
-check("My health: 'Body and mind' group holds check-in, sleep, walking, breathing, periods",
-      all(u in h.split("id=body")[1].split("id=wrong")[0] for u in ('"/pulse"', '"/sleep"', '"/move"', '"/breathe"', '"/cycle"')))
-check("My health: nothing lost (26 rows)", h.count('class="mrow"') == 26, h.count('class="mrow"'))
+KEYS = ("daily", "body", "unwell", "tests", "records")
+check("My health: five big buttons, one per group", all(f'href="/health/{k}"' in h for k in KEYS) and h.count('class="bigb"') == 5, h.count('class="bigb"'))
+check("My health: no long list on the main page", 'class="mrow"' not in h)
+sub = {k: G(p1, f"/health/{k}") for k in KEYS}
+check("My health: each group has its own page with a way back", all('href="/health"' in sub[k] and 'class="mrow"' in sub[k] for k in KEYS))
+check("My health: 'Body and mind' page holds check-in, sleep, walking, breathing, periods",
+      all(u in sub["body"] for u in ('"/pulse"', '"/sleep"', '"/move"', '"/breathe"', '"/cycle"')))
+check("My health: nothing lost (26 rows over the five pages)", sum(sub[k].count('class="mrow"') for k in KEYS) == 26,
+      [sub[k].count('class="mrow"') for k in KEYS])
+check("My health: an unknown group is a 404", p1.get(B + "/health/nothing", allow_redirects=False).status_code == 404)
+check("My health: group pages light the My health tab", all(re.search(r'<a[^>]*href="/health"[^>]*aria-current', sub[k]) for k in KEYS))
 
 a = G(p1, "/account")
 order = [a.find(f'<div class="hsec">{t}</div>') for t in ("My account", "My records", "Settings", "Help and privacy", "My details")]

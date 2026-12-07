@@ -157,7 +157,7 @@ check("food deleted", len(re.findall(r'/food/(\d+)/delete', get(p1, "/food").tex
 check("other patient sees no food", "Poha" not in text(get(p2, "/food")))
 
 # ---------------------------------------------------------------- hubs and menus
-t = text(get(p1, "/health"))
+t = " ".join(text(get(p1, "/health/" + k)) for k in ("daily", "tests", "records"))
 check("health hub rows", all(x in t for x in ("Food log", "Mood and stress check", "ABHA health ID", "My insurance")))
 check("doctor hub has articles", "Health articles" in text(get(p1, "/doctor")))
 o1.cookies.set("at", "x"); p1.cookies.set("at", "x")

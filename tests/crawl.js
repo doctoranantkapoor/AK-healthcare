@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 const SP = process.argv[2], BASE = 'http://localhost:5056';
 const ROLES = { anon: null, patient: 'tok-p1', anil: 'tok-o1', sid: 'tok-o2', staff: 'tok-s1', owner: 'tok-o4' };
 const SEEDS = ['/', '/login', '/login?up=1', '/forgot', '/reset', '/about', '/pricing', '/contact', '/privacy', '/terms', '/refunds', '/delivery', '/help',
-  '/account', '/doctor', '/health', '/vitals', '/sugar', '/meds', '/visits', '/care', '/telehealth', '/reports', '/reports/all', '/check', '/helper', '/insights', '/journey', '/plans',
+  '/account', '/doctor', '/health', '/health/daily', '/health/body', '/health/unwell', '/health/tests', '/health/records', '/vitals', '/sugar', '/meds', '/visits', '/care', '/telehealth', '/reports', '/reports/all', '/check', '/helper', '/insights', '/journey', '/plans',
   '/pulse', '/shops', '/feedback', '/bodymap', '/chat', '/chat/d/anil', '/chat/d/sid', '/checks', '/teeth', '/dose', '/manage', '/recordings', '/booking/1', '/booking/2',
   '/booking/3', '/booking/4', '/manifest.webmanifest', '/sw.js', '/icon-192.png', '/i18n/hi.json', '/refund-policy', '/contact-us', '/export', '/water', '/cycle', '/vaccines', '/risk', '/report', '/report?days=90', '/buddies', '/booking/6', '/abha', '/insurance', '/insurance/claim', '/articles', '/articles/new', '/mind', '/mind?t=gad7', '/food', '/rx-pairs', '/sleep', '/move', '/breathe', '/refs', '/security', '/membership/settings', '/doctors', '/payments', '/family', '/risk?age=50&sex=male&waist=101&act=30&fam=20'];
 const SKIP = /^\/(logout|lang\/|call\/|j\/|api\/|journey\/\d|plan\/|recordings\/\d)/;

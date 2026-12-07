@@ -521,7 +521,7 @@ def app_css():
  r.headers["Cache-Control"] = "public, max-age=31536000, s-maxage=31536000, immutable"
  return r
 # Pages safe to fetch early: they only read. Never calls, payments, sign-out, language/text-size switches or downloads.
-_SAFE = ["/", "/doctor", "/health", "/helper", "/account", "/meds", "/vitals", "/sugar", "/visits", "/telehealth", "/reports",
+_SAFE = ["/", "/doctor", "/health", "/health/:key", "/helper", "/account", "/meds", "/vitals", "/sugar", "/visits", "/telehealth", "/reports",
          "/chat", "/chat/d/:d", "/articles", "/articles/:id", "/doctors", "/doctors/:d", "/water", "/food", "/mind", "/abha",
          "/insurance", "/family", "/emergency-card", "/report", "/bmi", "/risk", "/cycle", "/vaccines", "/buddies", "/notes",
          "/notes/:id", "/checks", "/checks/:id", "/teeth", "/bodymap", "/check", "/pulse", "/plans", "/insights", "/journey",
@@ -672,7 +672,7 @@ def head_icon():
 def page_head(body):
  """Turn a page's opening title (and its intro line) into the shared header banner."""
  try:
-  m = re.match(r'\s*((?:<style>.*?</style>\s*)*(?:<div class="row noprint"[^>]*>(?:<a [^>]*>[^<]*</a>)+</div>)?)', body, re.S)
+  m = re.match(r'\s*((?:<style>.*?</style>\s*)*(?:<div class="row noprint"[^>]*>(?:<a [^>]*>(?:[^<]|<span>[^<]*</span>)*</a>)+</div>)?)', body, re.S)
   pre, rest = m.group(1), body[m.end():]
   if rest.startswith(_MASCOT_ROW + MASCOT):
    return pre + '<div class="phead">' + head_icon() + rest[len(_MASCOT_ROW + MASCOT):]
