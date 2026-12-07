@@ -1851,12 +1851,21 @@ def delete():
  db_delete(table, rid)
  back = {"vitals": "/vitals", "medicines": "/meds", "appointments": "/visits", "care_team": "/care"}[table]
  return go(back, "Deleted")
-FEEDBACK_OWNER = "doctoranantkapoor@gmail.com"  # same email as the feedback / app_reports policies in the database
+# Owner 2026-12-07: all feedback and problem reports go to Chandni Kapoor (an owner; patients can't book her). She gets
+# a push for each new message; she and Dr. Anant read everyone's feedback and mark it done. Same emails as the
+# feedback / app_reports policies in the database (migration 20261207140000_feedback_to_chandni).
+FEEDBACK_TO = "chandnikapoor.mbd@gmail.com"
+FEEDBACK_READERS = {FEEDBACK_TO, "doctoranantkapoor@gmail.com"}
 def fb_owner():
- """Dr. Anant's account (by sign-in email, as in the DB policy): the only one that reads everyone's feedback.
- It used a fixed account id before 2026-12-03, but that account no longer exists. Since 2026-12-07 this account is
- not mapped to a doctor (both Anil Kapoor accounts are Dr. Anil), so the email is written here directly."""
- return (g.user.get("email") or "").lower() == FEEDBACK_OWNER
+ """True for the accounts that read everyone's feedback (by sign-in email, as in the DB policy)."""
+ return (g.user.get("email") or "").lower() in FEEDBACK_READERS
+def fb_alert(kind, msg):
+ """Push the new message to Chandni Kapoor's phones (needs notifications on there; never fails the send)."""
+ try:
+  push_to(FEEDBACK_TO, {"t": "fb", "tag": "ak-feedback", "title": "📝 " + FB_KINDS[kind],
+   "body": (g.user.get("name") or "A patient") + ": " + (msg[:110] + "…" if len(msg) > 110 else msg), "url": "/feedback"}, ttl=86400)
+ except Exception:
+  pass
 FB_KINDS = {"problem": "Something went wrong", "idea": "An idea", "praise": "Something I like"}
 @app.route("/feedback", methods=["GET", "POST"])
 @authed
@@ -1867,6 +1876,7 @@ def feedback():
   if kind not in FB_KINDS or not msg:
    return go("/feedback", "Write a few words first.", True)
   db_insert("feedback", {"kind": kind, "message": msg, "page": request.form.get("page", "")[:80] or None, "sender": g.user["name"] or None})
+  fb_alert(kind, msg)
   return go("/feedback", "Thank you. We read every message.")
  kind = request.args.get("kind", "problem")
  kind = kind if kind in FB_KINDS else "problem"
@@ -4069,6 +4079,7 @@ def cf_hook():
 
 
 import ak_calls  # noqa: E402  in-app video calls, push notifications, recordings, reminders
+push_to = ak_calls.push_to  # used by fb_alert (the tests swap it for a recorder)
 import ak_chat  # noqa: E402  doctor chat (text and voice) for patients with a paid booking
 import ak_ai  # noqa: E402  the AI knows the patient's record, health alerts, next-step buttons
 import ak_checks  # noqa: E402  a real doctor checks AI answers; teeth photo check

@@ -127,10 +127,12 @@ def clinic_tools(staff_rows):
             return sum(r["unread"] for r in ak_chat.clinic_threads()) if owner else 0
         except Exception:
             return 0
-    pend, new, waiting = A.par(
+    fb = email in A.FEEDBACK_READERS  # Chandni Kapoor (and Dr. Anant): everyone's feedback and problem reports
+    pend, new, waiting, fbnew = A.par(
         lambda: len(A.db_get("bookings", status="eq.awaiting_confirmation", select="id")),
         unread,
         lambda: len(A.db_get("doctor_checks", status="eq.waiting", select="id")) if owner else 0,
+        lambda: len(A.db_get("feedback", status="eq.new", select="id")) if fb else 0,
     )
     chip = lambda n, word: f'<span class="chip bad">{n} <span>{word}</span></span>' if n else ""
     patients = [("/manage", I_CLINIC, "Bookings list", "Bookings, payments and video calls", chip(pend, "to confirm"))]
@@ -140,6 +142,8 @@ def clinic_tools(staff_rows):
     patients += [("/chat", I_CHAT, "Patient chats", "Messages from patients to both doctors", chip(new, "new")),
                  ("/checks", I_SHIELD, "AI answers to check", "Patients ask a doctor to check an AI answer or teeth photos.", chip(waiting, "waiting")),
                  ("/recordings", I_VIDEO, "Call recordings", "Watch or delete recorded calls")]
+    if fb:
+        patients.append(("/feedback", I_MAIL, "Feedback and problems", "Messages and problem reports from patients", chip(fbnew, "new")))
     tools = [("/dose", I_PILL, "Child dose calculator", "Doses by weight and age, and medicines for common illnesses"),
              ("/rx-pairs", I_PILL, "Medicine pairs the app checks", "The interaction alerts patients and doctors see"),
              __import__("ak_refs").clinic_row(),
@@ -338,6 +342,8 @@ HI_PAIRS = (
     ("AI answers to check", "जाँचने के लिए AI जवाब"),
     ("Call recordings", "कॉल रिकॉर्डिंग"),
     ("Watch or delete recorded calls", "रिकॉर्ड की गई कॉल देखें या हटाएँ"),
+    ("Feedback and problems", "फ़ीडबैक और समस्याएँ"),
+    ("Messages and problem reports from patients", "मरीज़ों के संदेश और समस्याओं की रिपोर्ट"),
     ("Child dose calculator", "बच्चों की खुराक कैलकुलेटर"),
     ("Doses by weight and age, and medicines for common illnesses", "वज़न और उम्र के हिसाब से खुराक, और आम बीमारियों की दवाइयाँ"),
     ("to confirm", "पुष्टि बाकी"),

@@ -15,7 +15,8 @@ A.OWNER_EMAILS.clear(); A.OWNER_EMAILS.update({ANIL_EMAIL, SID_EMAIL, SID2_EMAIL
 CH.DOCS["anil"] = CH.DOCS["anil"][:2] + (ANIL_EMAIL,); CH.DOCS["sid"] = CH.DOCS["sid"][:2] + (SID_EMAIL,)
 CH.DOC_EMAILS.clear(); CH.DOC_EMAILS.update({"anil": (ANIL_EMAIL,), "sid": (SID_EMAIL, SID2_EMAIL)})
 CH.EMAIL_DOC.clear(); CH.EMAIL_DOC.update({e: k for k, es in CH.DOC_EMAILS.items() for e in es})
-A.FEEDBACK_OWNER = ANIL_EMAIL  # the fake feedback policy below uses this account
+A.FEEDBACK_TO = OWNER4_EMAIL  # Chandni Kapoor gets every feedback message (owner 2026-12-07)
+A.FEEDBACK_READERS.clear(); A.FEEDBACK_READERS.update({OWNER4_EMAIL, ANIL_EMAIL})  # ANIL_EMAIL stands in for Dr. Anant here
 from flask import request, Response
 
 PORT = 5056
@@ -502,8 +503,8 @@ def fake_table(T, method, params, body, u):
             if not ok: return deny
             if any(r["booking_id"] == b["id"] for r in rows): return R({"message": "duplicate key"}, 409)
             rows.append(dict(body, user_id=uid, created_at=now)); return R([], 201)
-    if T == "feedback":  # policies: insert own; read own or owner email (Dr. Anant); owner email updates
-        fb_own = u["email"].lower() == ANIL_EMAIL
+    if T == "feedback":  # policies: insert own; read own or a feedback reader (Chandni, Dr. Anant); readers update
+        fb_own = u["email"].lower() in A.FEEDBACK_READERS
         if method == "GET":
             vis = rows if fb_own else [r for r in rows if r["user_id"] == uid]
             return R(sorted(_match(vis, params), key=lambda r: r["created_at"], reverse=True))
@@ -833,7 +834,7 @@ if os.environ.get("NEWF"):
 
     def _rec_push(who, data, ttl=60):
         PUSHES.append(dict(data, who=str(who))); return 1
-    for _mod in (_M, _V, CH, _K):
+    for _mod in (_M, _V, CH, _K, A):
         _mod.push_to = _rec_push
 
     @A.app.post("/fake/run")

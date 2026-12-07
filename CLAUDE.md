@@ -54,7 +54,7 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized` and `crawl.js` (every page in Chromium) → "ALL PASSED".
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback` and `crawl.js` (every page in Chromium) → "ALL PASSED".
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
 - **Improvement run, 3 times a day** (owner's request 2026-12-07: "compare it every day and see what to add", later
@@ -274,13 +274,16 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   Indra Nagar, Palia Kalan, Kheri (UP); owner and in-charge Dr. Anil Kumar Kapoor; allopathic OPD, general and dental,
   X-ray and ultrasound, no beds. Clinical establishment registration RMEE2108430 (valid till 04/12/2030); **ABDM HFR ID
   IN0911572051**. Doctors on the board: Dr. A. K. Kapoor (reg. 17204, HPR 71-6502-6474-3044), Dr. Siddharth Kapoor
-  (reg. 8047, HPR 71-3030-7417-0046), **Dr. Chandni Kapoor (reg. 6996, HPR 71-2411-6106-5739)** (in the app she is
-  an owner, not a bookable doctor: asked the owner). Constants `CLINIC_*` in `ak_app.py`; `CLINIC_CARD` on /contact and
+  (reg. 8047, HPR 71-3030-7417-0046), **Dr. Chandni Kapoor (reg. 6996, HPR 71-2411-6106-5739)** (owner 2026-12-07:
+  she stays an owner, **patients cannot book her, no fee, no treating** in the app; she handles feedback, see below). Constants `CLINIC_*` in `ak_app.py`; `CLINIC_CARD` on /contact and
   /about; clinic-visit bookings show the address. The two doctors' registration numbers were put in `doctor_profiles`.
   **The board's mobile number is Dr. Anil's personal number: never on the website, store pages or in this repo.**
   Owner 2026-12-07: store name **"AK Healthcare"**, company type "hospital"; the owner made a separate AK Healthcare
-  email for store contact (address not given to me). Legal name and legal form on the business papers (what the
-  stores show as the seller and what D-U-N-S must match) still unknown.
+  email for store contact (address not given to me). The name on the registration paper is **"Kapoor Clinic"**
+  (owner, same day): use it as the legal name for D-U-N-S and the store accounts (Apple shows it as the seller). Legal
+  form still unknown: Apple refuses sole proprietorships and trade names as organizations ("enroll as an individual"),
+  and health apps must come from a legal entity (5.1.1(ix)), so if Kapoor Clinic is one person's business, Apple may
+  need a company/LLP/partnership; Google Play only needs a D-U-N-S whose name and address match the payments profile.
 - Still to do: Windows MSIX (needs the 3 Partner Center identity values), iPhone/iPad app (native wrapper with APNs push,
   built on a GitHub Actions Mac once the Apple account exists; a bare web wrapper is rejected under guideline 4.2),
   a reviewer test account at submission.
@@ -301,8 +304,8 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   still opens that doctor's own chat). Two panes ≥860px, one pane below. Unread counts via `chat_reads` (per account).
 - `is_staff()` always includes the owner accounts.
 - **Owner accounts (owner's decisions 2026-12-02 and 2026-12-07): 6 logins.** `A.OWNER_EMAILS`: doctoranantkapoor (Dr. Anant
-  Kapoor: owner, **not a doctor** in chats/checks/notes/articles since 2026-12-07; still the only feedback reader,
-  `A.FEEDBACK_OWNER`), doctorsiddarthkapoor + doctorsiddharthkapoor (Dr. Siddharth → `sid`), kapoor.anil23@yahoo.com +
+  Kapoor: owner, **not a doctor** in chats/checks/notes/articles since 2026-12-07; reads all feedback with Chandni,
+  `A.FEEDBACK_READERS`), doctorsiddarthkapoor + doctorsiddharthkapoor (Dr. Siddharth → `sid`), kapoor.anil23@yahoo.com +
   kapoorartianil508@gmail.com (both Dr. Anil → `anil`), chandnikapoor.mbd@gmail.com (Chandni Kapoor: owner, not a doctor).
   **SAFETY RULE: never add an owner email that has no account yet.** Sign-up does not prove the person owns the email
   (Supabase "Confirm email" is off because the built-in sender can't reach patients) and this repo is public, so a listed
@@ -484,11 +487,14 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   "unused index" notes and the old app_code backup tables), 20261203121000_feedback_owner_by_email,
   20261203140000_abha_insurance_articles_mind_food, 20261206120000_membership, 20261206150000_owner_fingerprint_lock,
   20261206170000_sleep_activity, 20261207060000_more_owners_shared_chats, 20261207080000_owners_only_existing_accounts,
-  20261207120000_delete_my_account.
-- **Feedback owner** (fixed 2026-12-03): the feedback policies and the app used a fixed account id
-  (`6ed2a32e…`) that no longer exists in auth.users, so nobody could read patients' feedback/contact messages.
-  Now Dr. Anant's sign-in email decides (DB: same email as the app_reports policies; app: `fb_owner()` =
-  `A.FEEDBACK_OWNER`). Only that account reads everyone's feedback and marks it done; patients see their own.
+  20261207120000_delete_my_account, 20261207140000_feedback_to_chandni.
+- **Feedback goes to Chandni Kapoor (owner 2026-12-07: "all the feedbacks and all the problems")**: every message on
+  /feedback (problems, ideas, praise, contact and payment questions) pushes "📝 <kind>" + sender + first 110 characters
+  to `A.FEEDBACK_TO` = chandnikapoor.mbd@gmail.com (`fb_alert()`; arrives only on phones where she turned on
+  notifications in the app: she had none on 2026-12-07). Her Home Clinic list has *Feedback and problems* with a
+  "N new" chip. She and Dr. Anant (`A.FEEDBACK_READERS`, `fb_owner()`) read everyone's feedback and mark it done;
+  everyone else sees only their own. DB: the feedback and app_reports policies use the same two emails (with
+  `lock_ok()`). Before 2026-12-03 these used a fixed account id that no longer existed. Test: `tests/test_feedback.py` (18).
 - **Emails (checked 2026-12-07)**: the app sends no email of its own (all alerts are web push). Supabase Auth sends the
   password-reset link (`/forgot`) and, if switched on, the sign-up confirmation. Supabase's built-in sender only delivers
   to the Supabase organisation's team members ([docs](https://supabase.com/docs/guides/auth/auth-smtp)), so before
