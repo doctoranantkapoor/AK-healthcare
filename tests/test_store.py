@@ -47,8 +47,8 @@ check("manifest: phone and wide screenshots", {s["form_factor"] for s in man.get
 check("manifest: shortcuts", len(man.get("shortcuts", [])) >= 3)
 r = requests.get(B + "/icon-512.png")
 check("icon 512 served as PNG", r.status_code == 200 and r.content[:8] == b"\x89PNG\r\n\x1a\n")
-r = requests.get(B + man["screenshots"][0]["src"])
-check("screenshot file served", r.status_code == 200 and r.content[:4] == b"\x89PNG")
+bad = [x["src"] for x in man["screenshots"] if requests.get(B + x["src"]).content[:4] != b"\x89PNG"]
+check("every screenshot file exists (public/shots)", not bad, bad)
 al = requests.get(B + "/.well-known/assetlinks.json")
 check("Android link file is JSON", al.status_code == 200 and isinstance(al.json(), list) and "json" in al.headers.get("Content-Type", ""))
 print(f"\n{ok} passed, {fail} failed")

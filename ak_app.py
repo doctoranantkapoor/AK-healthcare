@@ -3241,9 +3241,13 @@ def _make_png(n):
 
 # App icons (2026-12-07, for the app stores): the logo (white cross + heartbeat on a red square), full-bleed with the
 # drawing inside the safe zone, so the same file works as a normal icon, a maskable Android icon and the Apple icon.
-# Made once from the logo SVG and kept in static/icons (the old drawn-in-code cross is _make_png, kept as a fallback).
+# Made once from the logo SVG (the old drawn-in-code cross is _make_png, kept as a fallback).
+# Picture files live in public/: Vercel serves public/** from its CDN at the same path (/icon-512.png, /shots/...) before
+# the app is asked, and leaves public/ out of the Python function. So the routes below only answer local runs, and
+# nothing may list public/ at run time on Vercel (Flask's static/ folder is not served there either).
 ICON_SIZES = (48, 72, 96, 128, 144, 152, 167, 180, 192, 256, 384, 512, 1024)
-ICON_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "icons")
+PUBLIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "public")
+ICON_DIR = PUBLIC_DIR
 
 
 def _icon_resp(n):
@@ -3278,18 +3282,20 @@ def app_manifest():
  return app.response_class(json.dumps(d), mimetype="application/manifest+json")
 
 
-# Screenshots shown in the install box and used by the store packagers (static/store/). Filled in by store_shots().
-def store_shots():
- out = []
- for f in sorted(os.listdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "store"))) if os.path.isdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "store")) else []:
-  m = re.match(r"(phone|wide)-\d+-(\d+)x(\d+)\.png$", f)
-  if m:
-   out.append({"src": f"/static/store/{f}", "sizes": f"{m.group(2)}x{m.group(3)}", "type": "image/png",
-               "form_factor": "narrow" if m.group(1) == "phone" else "wide"})
- return out
+# Screenshots shown in the install box and used by the store packagers: public/shots/ (fixed list, see PUBLIC_DIR).
+STORE_SHOTS = [{"src": f"/shots/{k}-{i}-{w}x{h}.png", "sizes": f"{w}x{h}", "type": "image/png", "form_factor": ff}
+               for k, w, h, ff, count in (("phone", 1080, 1920, "narrow", 4), ("wide", 1920, 1080, "wide", 2))
+               for i in range(1, count + 1)]
 
 
-STORE_SHOTS = store_shots()
+@app.get("/shots/<name>")
+def store_shot(name):
+ p = os.path.join(PUBLIC_DIR, "shots", name)
+ if not re.fullmatch(r"(phone|wide)-\d-\d+x\d+\.png", name) or not os.path.isfile(p):
+  return ("", 404)
+ r = app.response_class(open(p, "rb").read(), mimetype="image/png")
+ r.headers["Cache-Control"] = "public, max-age=86400"
+ return r
 
 # Android app (Google Play, Samsung): Digital Asset Links let the app open akhealthcare.site full screen with no
 # browser bar. ANDROID_PACKAGE is the app's id in the stores; the fingerprints are public (the upload key's and the

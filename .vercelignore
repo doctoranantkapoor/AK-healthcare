@@ -5,5 +5,5 @@ README.md
 supabase/
 __pycache__/
 tests/
-store/
-android/
+/store/
+/android/

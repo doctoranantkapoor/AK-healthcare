@@ -254,9 +254,13 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   and recordings, doctor checks, memberships. Report files are dropped first through Storage. Test: `tests/test_store.py`.
 - **/install** (public, footer link + Me row): one-tap Install button when the browser offers it (`beforeinstallprompt`),
   steps for iPhone/iPad, Android (Samsung, Nokia, Xiaomi, …), Windows and Mac; opens the visitor's device first.
-- **Manifest** `/manifest.webmanifest`: id, description, categories, shortcuts, `screenshots` from `static/store/`
-  (`phone-N-1080x1920.png`, `wide-N-1920x1080.png`, read by `store_shots()`). Icons 48–1024 px are real files in
-  `static/icons/` (full-bleed red square, logo inside the maskable safe zone); `_icon_resp()` falls back to `_make_png`.
+- **Manifest** `/manifest.webmanifest`: id, description, categories, shortcuts, `screenshots` (`STORE_SHOTS`, a fixed
+  list of `public/shots/phone-N-1080x1920.png` and `wide-N-1920x1080.png`). Icons 48–1024 px are real files
+  `public/icon-N.png` (full-bleed red square, logo inside the maskable safe zone).
+- **Pictures and other static files go in `public/`**: Vercel serves `public/**` from its CDN at the same path and leaves
+  it out of the Python function; Flask's `static/` folder is NOT served on Vercel (found 2026-12-07). The app can't list
+  `public/` at run time, so keep fixed lists (`STORE_SHOTS`, `ak_doctors.PHOTOS`); the Flask routes for `/icon-N.png`
+  and `/shots/…` only answer local test runs.
 - **Android app** (`android/`, Bubblewrap TWA, package `site.akhealthcare.app`, minSdk 24, target 36, notifications on,
   Custom Tabs fallback): see `android/README.md`. Built and signed 2026-12-07 as version 1.0.0 (code 1). **The upload key
   `ak-upload.jks` and its password were given to the owner and are never committed** (`.gitignore` has `*.jks`).
@@ -421,8 +425,8 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   **Nothing is pre-filled and empty fields are hidden: never invent a doctor's qualifications or experience.** The public
   table must never hold phone numbers, emails or who edited it. Shown on the /doctor hub card, the video-call card and
   booking headers (`avatar()`, `facts_line()`); cached 60 s per server. **Photos: the owner said (2026-12-02) they will send
-  the two doctors' photos; do not add any until they do.** Then save them as `static/doctors/anil.jpg` / `sid.jpg` (square,
-  ~400 px) and `avatar()` shows them everywhere; until then the AK/SK initials circle is shown.
+  the two doctors' photos; do not add any until they do.** Then save them as `public/photos/anil.jpg` / `sid.jpg` (square,
+  ~400 px), add the keys to `ak_doctors.PHOTOS`, and `avatar()` shows them everywhere; until then the AK/SK initials circle is shown.
 - **Easier to read**: Me page has *Text size* (Normal / Large / Extra large, cookie `akts`, `/textsize/<size>`), drawn by
   CSS `zoom` on `body` (`html.ts-l` 1.12, `html.ts-xl` 1.25) so every page grows the same way. Focus ring is deep red
   `#B71C1C` (visible on white); muted text and the active tab pass 4.5:1 contrast; toasts are `role=status`/`alert` inside
