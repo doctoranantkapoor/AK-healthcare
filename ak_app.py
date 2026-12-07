@@ -157,7 +157,10 @@ def fee_text(role):
 def person(care, role):
  return next((c for c in care if c["role"] == role), None)
 # Dr. Anil's account + Dr. Siddharth's two spellings (owner's decision 2026-12-02: both are his owner accounts)
-OWNER_EMAILS = {"doctoranantkapoor@gmail.com", "doctorsiddarthkapoor@gmail.com", "doctorsiddharthkapoor@gmail.com"}
+# + Chandni Kapoor and two Anil Kapoor accounts (owner's decision 2026-12-07; owners, but not mapped to a doctor).
+# Same list as the SQL is_owner()/owner_account()/is_staff()/push_targets()/call_doctors()/call_invite()/lock_*().
+OWNER_EMAILS = {"doctoranantkapoor@gmail.com", "doctorsiddarthkapoor@gmail.com", "doctorsiddharthkapoor@gmail.com",
+                "chandnikapoor.mbd@gmail.com", "kapoor.anil23@yahoo.com", "kapoorartianil508@gmail.com"}
 SERVICES = {
  "video": ("video", "Dr. Anil Kapoor", "Video call with Dr. Anil Kapoor", 1200, "Telehealth video call"),
  "video_intl": ("video", "Dr. Anil Kapoor", "International video call with Dr. Anil Kapoor", 2500, "International video call"),

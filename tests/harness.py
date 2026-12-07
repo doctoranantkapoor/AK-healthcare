@@ -10,7 +10,8 @@ import ak_chat as CH
 # Test identities: generic addresses stand in for the two owner accounts, so the tests never use the real ones.
 ANIL_EMAIL, SID_EMAIL = "owner1@example.com", "owner2@example.com"
 SID2_EMAIL = "owner3@example.com"  # Dr. Siddharth's second account
-A.OWNER_EMAILS.clear(); A.OWNER_EMAILS.update({ANIL_EMAIL, SID_EMAIL, SID2_EMAIL})
+OWNER4_EMAIL = "owner4@example.com"  # an owner who is not one of the two doctors (like the 2026-12-07 owners)
+A.OWNER_EMAILS.clear(); A.OWNER_EMAILS.update({ANIL_EMAIL, SID_EMAIL, SID2_EMAIL, OWNER4_EMAIL})
 CH.DOCS["anil"] = CH.DOCS["anil"][:2] + (ANIL_EMAIL,); CH.DOCS["sid"] = CH.DOCS["sid"][:2] + (SID_EMAIL,)
 CH.DOC_EMAILS.clear(); CH.DOC_EMAILS.update({"anil": (ANIL_EMAIL,), "sid": (SID_EMAIL, SID2_EMAIL)})
 CH.EMAIL_DOC.clear(); CH.EMAIL_DOC.update({e: k for k, es in CH.DOC_EMAILS.items() for e in es})
@@ -24,6 +25,7 @@ USERS = {"tok-s1": {"id": "44444444-4444-4444-8444-444444444444", "email": "rece
          "tok-o2": {"id": "33333333-3333-4333-8333-333333333333", "email": SID_EMAIL, "name": "Dr Sid"},
          "tok-o1b": {"id": "22222222-2222-4222-8222-222222222222", "email": ANIL_EMAIL, "name": "Dr Anil"},
          "tok-o3": {"id": "55555555-5555-4555-8555-555555555555", "email": SID2_EMAIL, "name": "Dr Sid (2nd)"},
+         "tok-o4": {"id": "77777777-7777-4777-8777-777777777777", "email": OWNER4_EMAIL, "name": "Chandni Test"},
          "tok-p2": {"id": "66666666-6666-4666-8666-666666666666", "email": "newpatient@example.com", "name": "New Patient"}}
 NOW = lambda: datetime.now(timezone.utc)
 BOOK = {"id": 1, "user_id": "11111111-1111-4111-8111-111111111111", "patient_name": "Test Patient", "kind": "video", "doctor": "Dr. Anil Kapoor",

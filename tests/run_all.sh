@@ -11,6 +11,7 @@ run "NEWF=1" test_plus.py
 run "NEWF=1" test_lock.py
 run "NEWF=1" test_well.py
 run "NEWF=1" test_refs.py
+run "NEWF=1" test_owners.py
 run "MEMB=1 NEWF=1" test_member.py
 if [ "$1" != "--no-crawl" ]; then
   NEWF=1 ./start_more.sh > /dev/null
