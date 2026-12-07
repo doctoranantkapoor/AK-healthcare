@@ -298,6 +298,9 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   contact us." A known Apple-side block for many Indian sign-ups (forums, Nov–Dec 2026): only Apple Developer Support
   (Membership and Account → Program Enrollment, usually email) can unblock it; reply to the same case, don't make new accounts. The owner sent the support request
   by email the same day; case ID 103036378714; waiting for Apple's reply (to the AK Healthcare Gmail).
+  **D-U-N-S requested 2026-12-07** on the D&B India form (reason Google Developer; contact Dr. Anil, Kapoor Clinic, Palia
+  Kalan, UP; free standard route, up to 30 business days, number comes by email): reference DR120720263883431716. The form
+  rejects symbols (quotes, brackets, colons, dashes, dots) in the Purpose box: use plain words.
 - Still to do: Windows MSIX (needs the 3 Partner Center identity values), iPhone/iPad app (native wrapper with APNs push,
   built on a GitHub Actions Mac once the Apple account exists; a bare web wrapper is rejected under guideline 4.2),
   a reviewer test account at submission.
