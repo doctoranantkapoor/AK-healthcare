@@ -294,6 +294,9 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   (and its D-U-N-S lookup) works only in the Apple Developer app on an iPhone/iPad/Mac**: the web page just says
   "Enroll with the Apple Developer app". So the D-U-N-S goes through the D&B India form ("Google Developer" reason);
   enrollment later on any Apple device signed in with the AK Healthcare Apple Account.
+  2026-12-07: in the Apple Developer app (iPhone) the enrollment stopped at "This address is not valid. To continue enrolling,
+  contact us." A known Apple-side block for many Indian sign-ups (forums, Nov–Dec 2026): only Apple Developer Support
+  (Membership and Account → Program Enrollment, usually email) can unblock it; reply to the same case, don't make new accounts.
 - Still to do: Windows MSIX (needs the 3 Partner Center identity values), iPhone/iPad app (native wrapper with APNs push,
   built on a GitHub Actions Mac once the Apple account exists; a bare web wrapper is rejected under guideline 4.2),
   a reviewer test account at submission.
