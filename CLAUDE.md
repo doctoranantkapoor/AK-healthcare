@@ -278,7 +278,9 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   an owner, not a bookable doctor: asked the owner). Constants `CLINIC_*` in `ak_app.py`; `CLINIC_CARD` on /contact and
   /about; clinic-visit bookings show the address. The two doctors' registration numbers were put in `doctor_profiles`.
   **The board's mobile number is Dr. Anil's personal number: never on the website, store pages or in this repo.**
-  Store developer name: waiting for the owner to confirm (Kapoor Clinic?) and its company type (Apple wants a legal entity).
+  Owner 2026-12-07: store name **"AK Healthcare"**, company type "hospital"; the owner made a separate AK Healthcare
+  email for store contact (address not given to me). Legal name and legal form on the business papers (what the
+  stores show as the seller and what D-U-N-S must match) still unknown.
 - Still to do: Windows MSIX (needs the 3 Partner Center identity values), iPhone/iPad app (native wrapper with APNs push,
   built on a GitHub Actions Mac once the Apple account exists; a bare web wrapper is rejected under guideline 4.2),
   a reviewer test account at submission.
