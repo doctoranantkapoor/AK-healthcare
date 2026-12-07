@@ -15,6 +15,7 @@ A.OWNER_EMAILS.clear(); A.OWNER_EMAILS.update({ANIL_EMAIL, SID_EMAIL, SID2_EMAIL
 CH.DOCS["anil"] = CH.DOCS["anil"][:2] + (ANIL_EMAIL,); CH.DOCS["sid"] = CH.DOCS["sid"][:2] + (SID_EMAIL,)
 CH.DOC_EMAILS.clear(); CH.DOC_EMAILS.update({"anil": (ANIL_EMAIL,), "sid": (SID_EMAIL, SID2_EMAIL)})
 CH.EMAIL_DOC.clear(); CH.EMAIL_DOC.update({e: k for k, es in CH.DOC_EMAILS.items() for e in es})
+A.FEEDBACK_OWNER = ANIL_EMAIL  # the fake feedback policy below uses this account
 from flask import request, Response
 
 PORT = 5056
@@ -591,7 +592,7 @@ def fake_http(method, path, token=None, **kw):
         S["dental"][key] = body; return R({"Key": path})
     if path.startswith("/storage/v1/object/authenticated/dental-photos/"):
         key = path.split("dental-photos/", 1)[1]
-        ok = key.startswith(u["id"] + "/") or any(key in c["photos"] and c["doctor"] == DOCME for c in S["checks"].values())
+        ok = key.startswith(u["id"] + "/") or any(key in c["photos"] and (c["doctor"] == DOCME or OWN(u)) for c in S["checks"].values())
         if not ok or key not in S["dental"]: return R({"error": "not found"}, 404)
         r = R({}); r.content = S["dental"][key]; r.headers = {"content-type": "image/jpeg"}; return r
     if path.startswith("/rest/v1/bookings") and method == "POST":
@@ -682,7 +683,7 @@ def fake_http(method, path, token=None, **kw):
         if table == "staff": return R([{"email": "reception@example.com"}] if u and u["email"] in ("reception@example.com", ANIL_EMAIL, SID_EMAIL) else [])  # the real staff list is empty; owners still get in
         if table == "doctor_chat":
             doc_of_me = CH.EMAIL_DOC.get(u["email"])
-            rows = [m for m in S["chat"] if m["patient_id"] == u["id"] or m["doctor"] == doc_of_me]
+            rows = [m for m in S["chat"] if m["patient_id"] == u["id"] or m["doctor"] == doc_of_me or OWN(u)]  # every owner reads (2026-12-07)
             for k, v in params.items():
                 if isinstance(v, str) and v.startswith("gt."): rows = [r for r in rows if int(r[k]) > int(v[3:])]
             rows = sorted(rows, key=lambda m: m["id"], reverse=params.get("order") == "id.desc")
@@ -698,7 +699,7 @@ def fake_http(method, path, token=None, **kw):
             return R(sorted(allv, key=lambda v: v["measured_at"], reverse=True))
         if table == "doctor_checks":
             DOCME = CH.EMAIL_DOC.get(u["email"])
-            rows = [c for c in S["checks"].values() if c["user_id"] == u["id"] or c["doctor"] == DOCME]
+            rows = [c for c in S["checks"].values() if c["user_id"] == u["id"] or c["doctor"] == DOCME or OWN(u)]  # every owner reads (2026-12-07)
             for k, v in params.items():
                 if isinstance(v, str) and v.startswith("eq."): rows = [r for r in rows if str(r.get(k)) == v[3:]]
                 if isinstance(v, str) and v.startswith("gte."): rows = [r for r in rows if str(r.get(k) or "") >= v[4:]]
@@ -794,6 +795,14 @@ def fake_audio(p):
     return Response(S["audio"][p], mimetype="audio/webm")
 
 
+@A.app.post("/fake/sign")
+def fake_sign():
+    """Tests only: the server's signature for an AI answer, so a test can send a real doctor check."""
+    import ak_checks
+    d = request.get_json(force=True)
+    return {"sig": ak_checks.sign("answer", d["q"], d["a"])}
+
+
 @A.app.get("/fake/checks")
 def fake_checks():
     return json.dumps({k: {x: y for x, y in v.items()} for k, v in S["checks"].items()}, default=str)
@@ -809,11 +818,11 @@ def fake_state():
 
 PUSHES = []
 if os.environ.get("NEWF"):
-    import ak_more as _M, ak_visit as _V
+    import ak_more as _M, ak_visit as _V, ak_checks as _K
 
     def _rec_push(who, data, ttl=60):
         PUSHES.append(dict(data, who=str(who))); return 1
-    for _mod in (_M, _V, CH):
+    for _mod in (_M, _V, CH, _K):
         _mod.push_to = _rec_push
 
     @A.app.post("/fake/run")

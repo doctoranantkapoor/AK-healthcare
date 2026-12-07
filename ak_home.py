@@ -105,23 +105,22 @@ def clinic_tools(staff_rows):
     owner = email in A.OWNER_EMAILS
     if not (owner or staff_rows):
         return ""
-    doc = ak_chat.my_doctor()
-
     def unread():
         try:
-            return sum(r["unread"] for r in ak_chat.doctor_threads(doc)) if doc else 0
+            return sum(r["unread"] for r in ak_chat.clinic_threads()) if owner else 0
         except Exception:
             return 0
     pend, new, waiting = A.par(
         lambda: len(A.db_get("bookings", status="eq.awaiting_confirmation", select="id")),
         unread,
-        lambda: len(A.db_get("doctor_checks", doctor=f"eq.{doc}", status="eq.waiting", select="id")) if doc else 0,
+        lambda: len(A.db_get("doctor_checks", status="eq.waiting", select="id")) if owner else 0,
     )
     chip = lambda n, word: f'<span class="chip bad">{n} <span>{word}</span></span>' if n else ""
     items = [("/manage", I_CLINIC, "Bookings list", "Bookings, payments and video calls", chip(pend, "to confirm"))]
-    if doc:
-        items += [("/chat", I_CHAT, "Patient chats", "Messages from your patients", chip(new, "new")),
-                  ("/checks", I_SHIELD, "AI answers to check", "Patients ask you to check an AI answer or their teeth photos.", chip(waiting, "waiting"))]
+    if owner:
+        # every owner reads patient chats and checks; only the doctor they were sent to answers (owner's rule 2026-12-07)
+        items += [("/chat", I_CHAT, "Patient chats", "Messages from patients to both doctors", chip(new, "new")),
+                  ("/checks", I_SHIELD, "AI answers to check", "Patients ask a doctor to check an AI answer or teeth photos.", chip(waiting, "waiting"))]
     if owner:
         items += [("/doctors", I_DOCTOR, "Doctor profiles", "Qualifications and experience that patients see"),
                   ("/recordings", I_VIDEO, "Call recordings", "Watch or delete recorded calls"),
@@ -1437,5 +1436,26 @@ HI_PAIRS = (
     ("Government of India health advice.", "भारत सरकार की स्वास्थ्य सलाह।"),
     ("These sites are in English. For your own treatment, always ask your doctor.",
      "ये साइटें अंग्रेज़ी में हैं। अपने इलाज के लिए हमेशा अपने डॉक्टर से पूछें।"),
+    # shared patient chats and doctor checks (owner's rule 2026-12-07)
+    ("Every owner account can read these chats. Only the doctor the patient wrote to can answer.",
+     "हर मालिक अकाउंट ये चैट पढ़ सकता है। जवाब सिर्फ़ वही डॉक्टर दे सकते हैं जिन्हें मरीज़ ने लिखा है।"),
+    ("No patient chats yet. A chat opens after a patient's paid appointment or video call with a doctor.",
+     "अभी कोई मरीज़ चैट नहीं है। मरीज़ की डॉक्टर के साथ पेमेंट की हुई अपॉइंटमेंट या वीडियो कॉल के बाद चैट खुलती है।"),
+    ("For Dr. Anil Kapoor", "डॉ. अनिल कपूर के लिए"),
+    ("For Dr. Siddharth Kapoor", "डॉ. सिद्धार्थ कपूर के लिए"),
+    ("Only Dr. Anil Kapoor can answer this chat. You can read it.", "इस चैट का जवाब सिर्फ़ डॉ. अनिल कपूर दे सकते हैं। आप इसे पढ़ सकते हैं।"),
+    ("Only Dr. Siddharth Kapoor can answer this chat. You can read it.", "इस चैट का जवाब सिर्फ़ डॉ. सिद्धार्थ कपूर दे सकते हैं। आप इसे पढ़ सकते हैं।"),
+    ("Messages from patients to both doctors", "दोनों डॉक्टरों को मरीज़ों के संदेश"),
+    ("Patients ask a doctor to check an AI answer or teeth photos.", "मरीज़ डॉक्टर से AI का जवाब या दाँतों की फ़ोटो जाँचने को कहते हैं।"),
+    ("Patients ask a doctor to check an AI answer or their teeth photos.", "मरीज़ डॉक्टर से AI का जवाब या अपने दाँतों की फ़ोटो जाँचने को कहते हैं।"),
+    ("Patients ask Dr. Anil Kapoor or Dr. Siddharth Kapoor to check an AI answer or their teeth photos. "
+     "Every owner account can read them. Only the doctor it was sent to can answer.",
+     "मरीज़ डॉ. अनिल कपूर या डॉ. सिद्धार्थ कपूर से AI का जवाब या अपने दाँतों की फ़ोटो जाँचने को कहते हैं। "
+     "हर मालिक अकाउंट इन्हें पढ़ सकता है। जवाब सिर्फ़ वही डॉक्टर दे सकते हैं जिन्हें यह भेजा गया है।"),
+    ("Only Dr. Anil Kapoor can answer this.", "इसका जवाब सिर्फ़ डॉ. अनिल कपूर दे सकते हैं।"),
+    ("Only Dr. Siddharth Kapoor can answer this.", "इसका जवाब सिर्फ़ डॉ. सिद्धार्थ कपूर दे सकते हैं।"),
+    ("You can read it.", "आप इसे पढ़ सकते हैं।"),
+    ("Back to the list", "सूची पर वापस"),
+    ("Only the doctor it was sent to can answer.", "जवाब सिर्फ़ वही डॉक्टर दे सकते हैं जिन्हें यह भेजा गया है।"),
 )
 HI = json.dumps({_hash(en): hi for en, hi in HI_PAIRS}, ensure_ascii=False, separators=(",", ":"))

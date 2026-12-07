@@ -3,7 +3,10 @@
 Owner's rules: the chat appears only AFTER the appointment (in-person visit or telehealth video call) has taken place
 and it is paid (online, or confirmed by the clinic). An appointment with Dr. Anil Kapoor opens a chat with Dr. Anil
 only; with Dr. Siddharth Kapoor, only Dr. Siddharth; both -> both. The patient can send messages for 7 days after
-the appointment time; the chat history stays readable and the doctor can always reply. Doctors (the owner accounts) see only their own patients. All of this is enforced in the database
+the appointment time; the chat history stays readable and the doctor can always reply.
+Owner's rule (2026-12-07): every owner account can READ every patient chat (both doctors) and gets the new-message
+notification, but only the doctor the patient wrote to can ANSWER (Dr. Anil Kapoor = his Yahoo and Gmail accounts,
+Dr. Siddharth Kapoor = both spellings of his Gmail). All of this is enforced in the database
 (`doctor_chat` policies, `chat_unlocked`, `chat_open`, `chat-audio` storage policies); this file is the app screens.
 
 Layout: one screen at a time on phones, two panes (chat list + conversation) on tablets and computers.
@@ -20,13 +23,17 @@ from ak_calls import api, jresp, push_to, rpc  # noqa: F401  (jresp kept for sym
 
 app = A.app
 esc = A.esc
-DOCS = {"anil": ("Dr. Anil Kapoor", "Doctor", "doctoranantkapoor@gmail.com"),
+DOCS = {"anil": ("Dr. Anil Kapoor", "Doctor", "kapoor.anil23@yahoo.com"),
         "sid": ("Dr. Siddharth Kapoor", "Dentist", "doctorsiddarthkapoor@gmail.com")}
-# every account that belongs to each doctor: Dr. Siddharth signs in with either spelling (same list as staff_doctor() in SQL)
-DOC_EMAILS = {"anil": ("doctoranantkapoor@gmail.com",),
+# every account that belongs to each doctor (same list as staff_doctor() in SQL). Owner's decision 2026-12-07: both
+# "Anil Kapoor" accounts are Dr. Anil Kapoor; Dr. Anant Kapoor's account is an owner but not one of the two doctors.
+# Dr. Siddharth signs in with either spelling.
+DOC_EMAILS = {"anil": ("kapoor.anil23@yahoo.com", "kapoorartianil508@gmail.com"),
               "sid": ("doctorsiddarthkapoor@gmail.com", "doctorsiddharthkapoor@gmail.com")}
 EMAIL_DOC = {e: k for k, emails in DOC_EMAILS.items() for e in emails}
 UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+# a clinic chat address: /chat/p/<patient id>_<anil|sid> (the doctor part may be left out by that doctor)
+KEY_RE = re.compile(r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:_(anil|sid))?")
 AUDIO_TYPES = {"audio/webm": "webm", "audio/ogg": "ogg", "audio/mp4": "m4a", "audio/mpeg": "mp3", "audio/wav": "wav"}
 MAX_VOICE = 300  # seconds
 SEND_DAYS = 7  # the patient can send messages for this many days after the appointment (same as chat_open in SQL)
@@ -44,6 +51,11 @@ def send_days():
 def my_doctor():
     """The doctor this signed-in account is (owner accounts only), else None."""
     return EMAIL_DOC.get((g.user.get("email") or "").lower())
+
+
+def is_owner():
+    """Owner accounts read every patient chat; only the matching doctor answers."""
+    return (g.user.get("email") or "").lower() in A.OWNER_EMAILS
 
 
 def push_doc(doc, data, ttl=86400):
@@ -110,37 +122,47 @@ def patient_threads():
     return rows
 
 
-def doctor_threads(doc):
-    """Chat list for a doctor: their patients with messages first, then patients they can start a chat with."""
-    name_ilike = "ilike.*siddharth*" if doc == "sid" else "ilike.*anil*"
+def clinic_threads():
+    """Chat list for owner accounts: every patient chat with either doctor, newest first (owner's rule 2026-12-07: all
+    owners read, only that doctor answers). A doctor also sees their patients they can start a chat with."""
+    me = my_doctor()
     msgs, bookings, rd = A.par(
-        lambda: A.db_get("doctor_chat", doctor=f"eq.{doc}", select="id,patient_id,sender,kind,body,created_at", order="id.desc", limit="600"),
-        lambda: A.db_get("bookings", doctor=name_ilike, status="neq.cancelled", select="user_id,patient_name,doctor,kind,status,paid_at,starts_at",
-                         order="starts_at.desc", limit="400"),
+        lambda: A.db_get("doctor_chat", select="id,patient_id,doctor,sender,kind,body,created_at", order="id.desc", limit="1000"),
+        lambda: A.db_get("bookings", status="neq.cancelled", select="user_id,patient_name,doctor,kind,status,paid_at,starts_at",
+                         order="starts_at.desc", limit="600"),
         reads)
     names, allowed = {}, []
     for b in bookings:
         names.setdefault(b["user_id"], b.get("patient_name") or "Patient")
-        if counts(b) and doc_of(b) == doc and b["user_id"] not in allowed:
+        if me and counts(b) and doc_of(b) == me and b["user_id"] not in allowed:
             allowed.append(b["user_id"])
+
+    def row(pid, d, last, unread):
+        return {"key": f"{pid}_{d}", "pid": pid, "doc": d, "href": f"/chat/p/{pid}_{d}", "name": names.get(pid, "Patient"),
+                "sub": "Patient" if last else "No messages yet", "last": last, "unread": unread, "can": d == me, "mine": d == me,
+                "to": DOCS[d][0]}
     seen, rows = set(), []
     for m in msgs:
-        pid = m["patient_id"]
-        if pid in seen:
+        k = (m["patient_id"], m["doctor"])
+        if k in seen or m["doctor"] not in DOCS:
             continue
-        seen.add(pid)
-        unread = sum(1 for x in msgs if x["patient_id"] == pid and x["sender"] == "patient" and x["id"] > rd.get((pid, doc), 0))
-        rows.append({"key": pid, "href": f"/chat/p/{pid}", "name": names.get(pid, "Patient"), "sub": "Patient", "last": m, "unread": unread, "can": True})
+        seen.add(k)
+        unread = sum(1 for x in msgs if (x["patient_id"], x["doctor"]) == k and x["sender"] == "patient" and x["id"] > rd.get(k, 0))
+        rows.append(row(m["patient_id"], m["doctor"], m, unread))
     for pid in allowed:
-        if pid not in seen:
-            rows.append({"key": pid, "href": f"/chat/p/{pid}", "name": names.get(pid, "Patient"), "sub": "No messages yet", "last": None, "unread": 0, "can": True})
+        if (pid, me) not in seen:
+            rows.append(row(pid, me, None, 0))
     return rows
+
+
+def doctor_threads(doc=None):
+    """Kept for older callers: the clinic chat list."""
+    return clinic_threads()
 
 
 def unread_total():
     try:
-        doc = my_doctor()
-        return sum(r["unread"] for r in (doctor_threads(doc) if doc else patient_threads()))
+        return sum(r["unread"] for r in (clinic_threads() if is_owner() else patient_threads()))
     except Exception:
         return 0
 
@@ -159,6 +181,7 @@ CHAT_CSS = """<style>
 .av.p{background:linear-gradient(135deg,#C62828,#8E1B1B)}
 .ci .meta{min-width:0;flex:1}.ci .top{display:flex;justify-content:space-between;gap:8px}.ci .top b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ci .tm{font-size:12px;color:var(--muted);flex:none}.ci .last{color:var(--muted);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ci .to{display:block;font-size:12px;font-weight:700;color:#B71C1C;margin-top:1px}
 .ci .badge{background:#D32F2F;color:#fff;border-radius:99px;font:800 12px var(--body);min-width:22px;height:22px;display:inline-grid;place-items:center;padding:0 7px;flex:none}
 .conv{display:flex;flex-direction:column;min-height:0;min-width:0}
 .chead{display:flex;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:#fff}
@@ -186,7 +209,7 @@ CHAT_CSS = """<style>
 
 def list_html(rows, active, doctor_view):
     if not rows:
-        empty = ("No patients can chat with you yet. A chat opens after a patient's paid appointment or video call with you."
+        empty = ("No patient chats yet. A chat opens after a patient's paid appointment or video call with a doctor."
                  if doctor_view else "Chat with your doctor opens after your appointment or video call, once it is paid. "
                  "You can then chat only with the doctor you saw.")
         return f'<div class="muted sm" style="padding:16px">{esc(empty)}</div>' + ('' if doctor_view else '<div style="padding:0 16px 16px"><a class="btn" href="/visits">Book an appointment</a></div>')
@@ -195,18 +218,19 @@ def list_html(rows, active, doctor_view):
         last = r["last"]
         prev = ("🎤 Voice message" if last and last["kind"] == "voice" else (last["body"] or "")) if last else r["sub"]
         if last and ((last["sender"] == "doctor") == doctor_view):
-            prev = "You: " + prev
+            prev = ("You: " if r.get("mine", True) else "Doctor: ") + prev
         badge = f'<span class="badge">{r["unread"]}</span>' if r["unread"] else ""
         tm = when_text(last["created_at"]) if last else ""
+        to = f'<span class="to">For {esc(r["to"])}</span>' if r.get("to") else ""
         out += (f'<a class="ci{" on" if r["key"] == active else ""}" href="{r["href"]}"><span class="av{" p" if doctor_view else ""}">{initials(r["name"])}</span>'
                 f'<span class="meta"><span class="top"><b>{esc(r["name"])}</b><span class="tm">{tm}</span></span>'
-                f'<span class="top"><span class="last">{esc(prev)}</span>{badge}</span></span></a>')
+                f'<span class="top"><span class="last">{esc(prev)}</span>{badge}</span>{to}</span></a>')
     return out
 
 
 def chat_page(rows, active, doctor_view, conv_html="", script=""):
     head = '<h1>Patient chats</h1>' if doctor_view else '<h1>Chat with your doctor</h1>'
-    sub = ('<div class="muted sm">Only your own patients appear here.</div>' if doctor_view
+    sub = ('<div class="muted sm">Every owner account can read these chats. Only the doctor the patient wrote to can answer.</div>' if doctor_view
            else '<div class="muted sm">You can chat only with the doctor you booked.</div>')
     body = (CHAT_CSS + f'<div class="chatwrap{" inconv" if conv_html else ""}" id="chatwrap"><aside class="chatlist">{head}{sub}{list_html(rows, active, doctor_view)}</aside>'
             + (conv_html or '<section class="conv nochat"><div>💬<br>Choose a chat to open it.</div></section>') + "</div>"
@@ -280,9 +304,9 @@ def conv_script(api_base, doctor_view):
 @app.get("/chat")
 @A.authed
 def chat_home():
-    doc = my_doctor()
-    rows = doctor_threads(doc) if doc else patient_threads()
-    return chat_page(rows, None, bool(doc))
+    clinic = is_owner()
+    rows = clinic_threads() if clinic else patient_threads()
+    return chat_page(rows, None, clinic)
 
 
 @app.get("/chat/d/<doc>")
@@ -305,20 +329,26 @@ def chat_with_doctor(doc):
 @app.get("/chat/p/<pid>")
 @A.authed
 def chat_with_patient(pid):
-    """Doctor's chat with one of their patients."""
-    doc = my_doctor()
-    if not doc:
+    """One patient's chat with one doctor, for owner accounts. Only that doctor can answer; the others read."""
+    if not is_owner():
         return A.go("/chat", "That page is for the doctors only.", True)
-    if not UUID_RE.fullmatch(pid):
+    m = KEY_RE.fullmatch(pid)
+    if not m:
         return A.go("/chat", "Chat not found.", True)
-    rows = doctor_threads(doc)
-    row = next((r for r in rows if r["key"] == pid), None)
+    me, p = my_doctor(), m.group(1)
+    rows = clinic_threads()
+    doc = m.group(2) or me or next((r["doc"] for r in rows if r["pid"] == p), None)
+    row = next((r for r in rows if r["pid"] == p and r["doc"] == doc), None)
     if not row:
-        return A.go("/chat", "This patient has no booking with you, so you cannot chat with them.", True)
-    api_base = f"/api/chat/p/{pid}"
-    html = conv_html(api_base, row["name"], f"Patient · chat with {DOCS[doc][0]}", "/chat", True, row["name"],
-                     bool(rpc("chat_unlocked", p=pid, d=doc)), "This patient has no paid booking with you.")
-    return chat_page(rows, pid, True, html, conv_script(api_base, True))
+        return A.go("/chat", "This patient has no booking with you, so you cannot chat with them." if doc and doc == me
+                    else "Chat not found.", True)
+    api_base = f"/api/chat/p/{p}_{doc}"
+    if doc == me:
+        can, closed = bool(rpc("chat_unlocked", p=p, d=doc)), "This patient has no paid booking with you."
+    else:
+        can, closed = False, f"Only {DOCS[doc][0]} can answer this chat. You can read it."
+    html = conv_html(api_base, row["name"], f"Patient · chat with {DOCS[doc][0]}", "/chat", True, row["name"], can, closed)
+    return chat_page(rows, row["key"], True, html, conv_script(api_base, True))
 
 
 # ------------------------------------------------------------------ API
@@ -326,9 +356,13 @@ def thread(side, key):
     """(patient_id, doctor, my_role) for this request, or a 404."""
     if side == "d" and key in DOCS:
         return g.user["id"], key, "patient"
-    doc = my_doctor() if side == "p" else None
-    if doc and UUID_RE.fullmatch(key):
-        return key, doc, "doctor"
+    m = KEY_RE.fullmatch(key) if side == "p" and is_owner() else None
+    if m:
+        me = my_doctor()
+        doc = m.group(2) or me
+        if doc:
+            # "viewer": an owner reading another doctor's chat (they cannot send; the database refuses it too)
+            return m.group(1), doc, "doctor" if doc == me else "viewer"
     raise A.Fail("Chat not found", 404)
 
 
@@ -350,13 +384,21 @@ def msg_json(m, role, urls):
     d = A.parse_ts(m["created_at"])
     n = A.now()
     day = "Today" if d.date() == n.date() else d.strftime("%a %d %b").replace(" 0", " ")
-    return {"id": m["id"], "me": m["sender"] == role, "kind": m["kind"], "body": m.get("body") or "",
+    side = "doctor" if role == "viewer" else role  # owners reading a chat see the clinic side on the right
+    return {"id": m["id"], "me": m["sender"] == side, "kind": m["kind"], "body": m.get("body") or "",
             "url": urls.get(m.get("audio_path") or "", ""), "secs": m.get("audio_secs") or 0,
             "time": d.strftime("%I:%M %p").lstrip("0"), "day": day}
 
 
 def can_send(pid, doc, role):
+    if role == "viewer":
+        return False
     return bool(rpc("chat_open" if role == "patient" else "chat_unlocked", p=pid, d=doc))
+
+
+def only_doctor(doc, role):
+    if role == "viewer":
+        raise A.Fail(f"Only {DOCS[doc][0]} can answer this chat.", 403)
 
 
 @app.get("/api/chat/<side>/<key>/msgs")
@@ -380,8 +422,9 @@ def api_chat_msgs(side, key):
 
 def notify(pid, doc, role, preview):
     if role == "patient":
-        push_doc(doc, {"t": "chat", "tag": f"chat-{pid}", "title": f"💬 {g.user.get('name') or 'A patient'}",
-                       "body": preview, "url": f"/chat/p/{pid}"}, ttl=86400)
+        # every owner account is told (owner's rule 2026-12-07); only the doctor named in the title can answer
+        push_to("owners", {"t": "chat", "tag": f"chat-{pid}-{doc}", "title": f"💬 {g.user.get('name') or 'A patient'} → {DOCS[doc][0]}",
+                           "body": preview, "url": f"/chat/p/{pid}_{doc}"}, ttl=86400)
     else:
         push_to(pid, {"t": "chat", "tag": f"chat-{doc}", "title": f"💬 {DOCS[doc][0]}", "body": preview, "url": f"/chat/d/{doc}"}, ttl=86400)
 
@@ -399,6 +442,7 @@ def insert(row):
 @api
 def api_chat_text(side, key):
     pid, doc, role = thread(side, key)
+    only_doctor(doc, role)
     text = str((request.get_json(silent=True) or {}).get("text", "")).strip()[:2000]
     if not text:
         raise A.Fail("Type a message first.")
@@ -411,6 +455,7 @@ def api_chat_text(side, key):
 @api
 def api_chat_voice(side, key):
     pid, doc, role = thread(side, key)
+    only_doctor(doc, role)
     ctype = (request.headers.get("Content-Type") or "").split(";")[0].strip()
     if ctype not in AUDIO_TYPES:
         raise A.Fail("This kind of recording is not supported.")
@@ -449,17 +494,17 @@ def api_chat_read(side, key):
 def home_card():
     """Home page card: the patient's doctor chats (or the doctor's patient chats) with unread counts."""
     try:
-        doc = my_doctor()
-        rows = doctor_threads(doc) if doc else patient_threads()
+        clinic = is_owner()
+        rows = clinic_threads() if clinic else patient_threads()
     except Exception:
         return ""
     if not rows:
         return ""
     unread = sum(r["unread"] for r in rows)
-    if doc:
+    if clinic:
         tag = f'<span class="chip" style="background:#D32F2F;color:#fff">{unread} new</span>' if unread else ""
         return (f'<a class="card rowlink" href="/chat" style="border-color:#D32F2F"><div class="between"><b>💬 Patient chats</b>{tag}</div>'
-                '<span class="muted sm">Messages from your patients</span></a>')
+                '<span class="muted sm">Messages from patients to both doctors</span></a>')
     items = ""
     for r in rows:
         tag = f'<span class="chip" style="background:#D32F2F;color:#fff">{r["unread"]} new</span>' if r["unread"] else '<span class="link">Chat</span>'

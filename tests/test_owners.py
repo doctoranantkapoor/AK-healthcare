@@ -1,4 +1,4 @@
-"""An owner who is not one of the two doctors (like the 3 owners added on 2026-12-07)."""
+"""An owner who is not one of the two doctors (like Dr. Anant Kapoor and Chandni Kapoor since 2026-12-07)."""
 import re, requests
 B = "http://localhost:5056"; ok = fail = 0
 def check(n, c, x=""):
@@ -11,7 +11,7 @@ o4, p1 = s("tok-o4"), s("tok-p1")
 G = lambda x, u: x.get(B + u, allow_redirects=False)
 home = G(o4, "/").text
 check("home has the Clinic list", "Bookings list" in home and 'href="/dose"' in home and 'href="/recordings"' in home and 'href="/refs"' in home)
-check("no doctor-only rows (chats, AI checks)", 'href="/chat"' not in home.split("Clinic")[1].split("</div></div>")[0] if "Clinic" in home else False)
+check("reads patient chats and AI checks (owner's rule 2026-12-07)", 'href="/chat"' in home and 'href="/checks"' in home)
 for u in ("/manage", "/dose", "/recordings", "/refs", "/rx-pairs", "/security", "/membership/settings", "/doctors", "/articles", "/chat", "/checks"):
     r = G(o4, u)
     check(f"opens {u}", r.status_code in (200, 302, 303) and "Something went wrong" not in r.text, (r.status_code, r.text[:200]))

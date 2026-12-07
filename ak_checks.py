@@ -6,8 +6,8 @@
   doctor an answer the AI never gave.
 - Teeth photo check (/teeth): the patient takes up to 3 photos; the AI says what it can see (not a diagnosis); the
   patient can send the photos to Dr. Siddharth Kapoor, who answers like any other check. Photos are stored only when sent.
-- Rules live in the database (supabase/migrations/20261201140000_doctor_checks.sql): only the named doctor can read and
-  answer, the patient can never write the verdict, at most 3 questions waiting per patient, photos in the patient's
+- Rules live in the database (supabase/migrations/20261201140000_doctor_checks.sql): only the named doctor can
+  answer (every owner account can read, owner's rule 2026-12-07), the patient can never write the verdict, at most 3 questions waiting per patient, photos in the patient's
   own folder of the private `dental-photos` bucket, readable by the doctor only once sent to them.
 """
 import base64
@@ -73,11 +73,16 @@ def check_form(q, a):
     )
 
 
+def is_owner():
+    return (g.user.get("email") or "").lower() in A.OWNER_EMAILS
+
+
 def notify_doctor(row):
+    """Every owner account is told (owner's rule 2026-12-07); only the doctor named in the title can answer."""
     teeth = row["kind"] == "teeth"
-    push_doc(row["doctor"], {
+    push_to("owners", {
         "t": "check", "tag": f"check-{row['id']}",
-        "title": "🦷 Teeth photos to check" if teeth else "✓ Please check an AI answer",
+        "title": (f"🦷 Teeth photos for {doc_name(row['doctor'])}" if teeth else f"✓ AI answer to check for {doc_name(row['doctor'])}"),
         "body": f"{row.get('patient_name') or 'A patient'}: {row['question'][:90]}", "url": f"/checks/{row['id']}"}, ttl=86400)
 
 
@@ -110,19 +115,21 @@ def check_new():
 def _row(c, doctor_view):
     who = esc(c.get("patient_name") or "A patient") if doctor_view else esc(doc_name(c["doctor"]))
     kind = "Teeth photos" if c["kind"] == "teeth" else "AI answer"
+    to = f' · <span>For {esc(doc_name(c["doctor"]))}</span>' if doctor_view else ""
     return (f'<a class="item rowlink" href="/checks/{c["id"]}"><div style="min-width:0"><b class="clip">{esc(c["question"][:90])}</b>'
-            f'<div class="muted sm"><span>{kind}</span> · {who} · {A.fmt_dt(c["created_at"])}</div></div>{status_chip(c)}</a>')
+            f'<div class="muted sm"><span>{kind}</span> · {who}{to} · {A.fmt_dt(c["created_at"])}</div></div>{status_chip(c)}</a>')
 
 
 @app.get("/checks")
 @A.authed
 def checks_list():
-    doc = my_doctor()
-    if doc:
-        rows = A.db_get("doctor_checks", doctor=f"eq.{doc}", select="id,patient_name,doctor,kind,question,status,verdict,created_at", order="created_at.desc", limit="80")
+    if is_owner():
+        # every owner reads every check; only the doctor it was sent to answers (owner's rule 2026-12-07)
+        rows = A.db_get("doctor_checks", select="id,patient_name,doctor,kind,question,status,verdict,created_at", order="created_at.desc", limit="120")
         wait = [r for r in rows if r["status"] == "waiting"]
         done = [r for r in rows if r["status"] != "waiting"]
-        body = ('<h2>Answers to check</h2><p class="muted">Patients asked you to check an AI answer or their teeth photos. They see your name on your reply.</p>'
+        body = ('<h2>Answers to check</h2><p class="muted">Patients ask Dr. Anil Kapoor or Dr. Siddharth Kapoor to check an AI answer or their teeth photos. '
+                'Every owner account can read them. Only the doctor it was sent to can answer.</p>'
                 f'<div class="card"><div class="between"><h3>Waiting</h3><span class="chip {"bad" if wait else ""}">{len(wait)}</span></div>'
                 + ("".join(_row(c, True) for c in wait) or '<p class="muted">Nothing waiting. You will get a notification when a patient asks.</p>') + "</div>"
                 + (f'<div class="card"><h3>Answered</h3>{"".join(_row(c, True) for c in done)}</div>' if done else ""))
@@ -141,12 +148,11 @@ def checks_list():
 def home_card():
     """Dashboard: doctors see how many answers wait for them; patients see their recent checks."""
     try:
-        doc = my_doctor()
-        if doc:
-            n = len(A.db_get("doctor_checks", doctor=f"eq.{doc}", status="eq.waiting", select="id"))
+        if is_owner():
+            n = len(A.db_get("doctor_checks", status="eq.waiting", select="id"))
             chip = f'<span class="chip bad">{n} waiting</span>' if n else '<span class="chip">Nothing waiting</span>'
             return (f'<a class="card rowlink" href="/checks"><div class="between"><b>✓ AI answers to check</b>{chip}</div>'
-                    '<span class="muted sm">Patients ask you to check an AI answer or their teeth photos.</span></a>')
+                    '<span class="muted sm">Patients ask a doctor to check an AI answer or their teeth photos.</span></a>')
         rows = A.db_get("doctor_checks", user_id=f"eq.{g.user['id']}", select="id,patient_name,doctor,kind,question,status,verdict,created_at",
                         created_at=f"gte.{(A.now() - A.timedelta(days=30)).isoformat()}", order="created_at.desc", limit="2")
     except Exception:
@@ -170,12 +176,15 @@ def check_page(cid):
     c = rows[0] if rows else None
     doc = my_doctor()
     is_doc = bool(c and doc and c["doctor"] == doc)
-    if not c or (not is_doc and c["user_id"] != g.user["id"]):
+    mine = bool(c and c["user_id"] == g.user["id"])
+    viewer = bool(c and not is_doc and not mine and is_owner())  # another owner: reads, cannot answer
+    if not c or not (is_doc or mine or viewer):
         return A.go("/checks", "That question was not found.", True)
     dn = doc_name(c["doctor"])
     teeth = c["kind"] == "teeth"
+    clinic = is_doc or viewer
     photos = f'<div class="dcphs">{_photos(c)}</div>' if c.get("photos") else ""
-    asked = (f'<div class="card"><div class="lbl"><span>{"Patient" if is_doc else "You asked"}</span>{": " + esc(c.get("patient_name") or "") if is_doc else ""} · {A.fmt_dt(c["created_at"])}</div>'
+    asked = (f'<div class="card"><div class="lbl"><span>{"Patient" if clinic else "You asked"}</span>{": " + esc(c.get("patient_name") or "") if clinic else ""} · {A.fmt_dt(c["created_at"])}</div>'
              f'<p>{esc(c["question"])}</p>{photos}</div>')
     ai = f'<div class="lbl">{"What the AI saw in the photos" if teeth else "AI answer"}</div>{A.render_answer(c["ai_answer"])}'
     if is_doc:
@@ -187,7 +196,11 @@ def check_page(cid):
         body = (f'<h2>{"Teeth photos to check" if teeth else "Check an AI answer"}</h2>' + asked
                 + f'<div class="card dc-ai">{ai}</div>' + form)
         return A.page(body, "/", True)
-    if c["status"] == "waiting":
+    if c["status"] == "waiting" and viewer:
+        top = (f'<div class="card dcst"><div class="dcbadge wait">⏳ Waiting for {esc(dn)}</div>'
+               f'<p class="muted sm"><span>Only {esc(dn)} can answer this.</span> <span>You can read it.</span></p></div>')
+        rest = asked + f'<div class="card dc-ai">{ai}</div>'
+    elif c["status"] == "waiting":
         top = (f'<div class="card dcst"><div class="dcbadge wait">⏳ Waiting for {esc(dn)}</div>'
                '<p class="muted sm">The doctor will read your question and the AI answer. You will get a notification when they reply. '
                'In an emergency call 112, do not wait.</p></div>')
@@ -202,6 +215,10 @@ def check_page(cid):
         top = (f'<div class="card dcok"><div class="dcbadge">✎ Answer from {esc(dn)}</div>{A.render_answer(c["reply"] or "")}'
                f'<div class="muted sm"><span>Answered</span> {A.fmt_dt(c["answered_at"])}. <span>Follow the doctor\'s answer.</span></div></div>')
         rest = asked + f'<details class="card"><summary><h3>The AI\'s first answer</h3></summary>{ai}</details>'
+    if viewer:
+        body = (f'<h2>{"Teeth photos to check" if teeth else "Check an AI answer"}</h2>' + top + rest
+                + '<div class="row"><a class="btn ghost" href="/checks">Back to the list</a></div>')
+        return A.page(body, "/", True)
     book = ('<a class="btn" href="/visits?service=sid#book">Book Dr. Siddharth Kapoor</a>' if c["doctor"] == "sid"
             else '<a class="btn" href="/telehealth">Video call Dr. Anil Kapoor</a>')
     body = (f'<h2>{"Teeth photo check" if teeth else "Doctor check"}</h2>' + top + rest
@@ -224,7 +241,7 @@ def check_answer(cid):
     rows = A.db("PATCH", "doctor_checks", {"id": f"eq.{cid}", "doctor": f"eq.{doc}"},
                 {"status": "answered", "verdict": verdict, "reply": reply or None}, "return=representation")
     if not rows:
-        return A.go("/checks", "That question was not found.", True)
+        return A.go("/checks", "Only the doctor it was sent to can answer.", True)
     push_to(rows[0]["user_id"], {"t": "check", "tag": f"check-{cid}", "title": f"✓ {DOCS[doc][0]} checked your question",
                                  "body": rows[0]["question"][:90], "url": f"/checks/{cid}"}, ttl=86400)
     return A.go("/checks", "Your answer was sent to the patient")
