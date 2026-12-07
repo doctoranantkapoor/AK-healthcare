@@ -1,0 +1,832 @@
+"""Local test server: the real app with Supabase replaced by an in-memory fake that mirrors the SQL rules."""
+import json, os, secrets, sys
+from datetime import datetime, timedelta, timezone
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import app as entry  # noqa
+import ak_app as A
+import ak_calls as C
+import ak_chat as CH
+# Test identities: generic addresses stand in for the two owner accounts, so the tests never use the real ones.
+ANIL_EMAIL, SID_EMAIL = "owner1@example.com", "owner2@example.com"
+SID2_EMAIL = "owner3@example.com"  # Dr. Siddharth's second account
+A.OWNER_EMAILS.clear(); A.OWNER_EMAILS.update({ANIL_EMAIL, SID_EMAIL, SID2_EMAIL})
+CH.DOCS["anil"] = CH.DOCS["anil"][:2] + (ANIL_EMAIL,); CH.DOCS["sid"] = CH.DOCS["sid"][:2] + (SID_EMAIL,)
+CH.DOC_EMAILS.clear(); CH.DOC_EMAILS.update({"anil": (ANIL_EMAIL,), "sid": (SID_EMAIL, SID2_EMAIL)})
+CH.EMAIL_DOC.clear(); CH.EMAIL_DOC.update({e: k for k, es in CH.DOC_EMAILS.items() for e in es})
+from flask import request, Response
+
+PORT = 5056
+CALL_SECS = int(os.environ.get("CALL_SECS", "600"))
+A.SB_URL = f"http://localhost:{PORT}/fake"
+USERS = {"tok-s1": {"id": "44444444-4444-4444-8444-444444444444", "email": "reception@example.com", "name": "Reception"}, "tok-p1": {"id": "11111111-1111-4111-8111-111111111111", "email": "patient@example.com", "name": "Test Patient"},
+         "tok-o1": {"id": "22222222-2222-4222-8222-222222222222", "email": ANIL_EMAIL, "name": "Dr Anil"},
+         "tok-o2": {"id": "33333333-3333-4333-8333-333333333333", "email": SID_EMAIL, "name": "Dr Sid"},
+         "tok-o1b": {"id": "22222222-2222-4222-8222-222222222222", "email": ANIL_EMAIL, "name": "Dr Anil"},
+         "tok-o3": {"id": "55555555-5555-4555-8555-555555555555", "email": SID2_EMAIL, "name": "Dr Sid (2nd)"},
+         "tok-p2": {"id": "66666666-6666-4666-8666-666666666666", "email": "newpatient@example.com", "name": "New Patient"}}
+NOW = lambda: datetime.now(timezone.utc)
+BOOK = {"id": 1, "user_id": "11111111-1111-4111-8111-111111111111", "patient_name": "Test Patient", "kind": "video", "doctor": "Dr. Anil Kapoor",
+        "starts_at": NOW().isoformat(), "amount": 1200, "status": "confirmed", "utr": None, "room": None, "pay_id": "cf_123",
+        "contact_phone": "9999999999", "paid_at": NOW().isoformat(), "created_at": NOW().isoformat()}
+B2 = dict(BOOK, id=2, kind="appointment", doctor="Dr. Siddharth Kapoor", starts_at=(NOW() + timedelta(days=1, hours=2)).isoformat(), amount=900, status="awaiting_payment", pay_id=None, paid_at=None)
+B3 = dict(BOOK, id=3, kind="appointment", doctor="Dr. Anil Kapoor", starts_at=(NOW() + timedelta(days=2, hours=3)).isoformat(), amount=1000, status="confirmed", pay_id="cf_456")
+B4 = dict(BOOK, id=4, kind="video", doctor="Dr. Anil Kapoor", starts_at=(NOW() + timedelta(hours=3, minutes=20)).isoformat(), amount=1200, status="confirmed", pay_id="cf_789")
+B5 = dict(BOOK, id=5, kind="appointment", doctor="Dr. Siddharth Kapoor", starts_at=(NOW() - timedelta(hours=3)).isoformat(), amount=900, status="confirmed", pay_id="cf_999")
+B6 = dict(BOOK, id=6, kind="appointment", doctor="Dr. Anil Kapoor", starts_at=(NOW() + timedelta(minutes=50)).isoformat(), amount=1000, status="confirmed", pay_id="cf_606")
+EXTRA = {2: B2, 3: B3, 4: B4, 5: B5} if os.environ.get("EXTRA") else {}
+if os.environ.get("NEWF"): EXTRA[6] = B6
+S = {"checks": {}, "dental": {}, "chat": [], "reads": {}, "audio": {}, "bookings": {1: BOOK, **EXTRA}, "calls": {}, "storage": {}, "nid": 1, "guests": {}, "gid": 1, "links": {}, "lid": 1}
+def lock_ok(u):
+    """Mirrors SQL lock_ok(): no keys for this account, or this session (the token here) unlocked in the last 12 hours."""
+    if not u or not any(r["user_id"] == u["id"] for r in S.setdefault("locks", [])): return True
+    v = S.setdefault("lsess", {}).get(u.get("tok") or u.get("token"))
+    return bool(v and v[0] == u["id"] and NOW() - v[1] < timedelta(hours=12))
+OWN = lambda u: bool(u) and u["email"] in A.OWNER_EMAILS and lock_ok(u)
+
+
+class R:
+    def __init__(self, data, status=200):
+        self.status_code, self._d, self.ok, self.text, self.headers = status, data, 200 <= status < 300, json.dumps(data), {}
+
+    def json(self):
+        return self._d
+
+
+def cstart(bid):
+    t = [c["answered_at"] for c in S["calls"].values() if c["booking_id"] == bid and c.get("answered_at")]
+    return min(t) if t else None
+
+
+def tidy():
+    for c in S["calls"].values():
+        if c["status"] == "ringing" and NOW() - c["created"] > timedelta(seconds=90):
+            c.update(status="missed")
+        cs = cstart(c["booking_id"])
+        if c["status"] == "active" and cs and NOW() - cs >= timedelta(seconds=CALL_SECS):
+            c.update(status="ended", final=True)
+    for g in S["guests"].values():
+        if g["status"] in ("invited", "joined") and S["calls"][g["call"]]["status"] != "active":
+            g["status"] = "left"
+    for k in [k for k, l in S["links"].items() if S["guests"][l["from"]]["status"] != "joined" or S["guests"][l["to"]]["status"] != "joined"]:
+        del S["links"][k]
+
+
+def view(c, uid, gid):
+    me = S["guests"].get(gid) if gid else None
+    role = "guest" if gid else "patient" if c["patient_id"] == uid else "doctor" if c["answered_by"] == uid else "owner"
+    joined = [g for g in sorted(S["guests"].values(), key=lambda g: g["id"]) if g["call"] == c["id"] and g["status"] == "joined"]
+    if role == "patient":
+        guests = [dict(id=g["id"], ver=g["ver_p"], offer=g["offer_p"], answer=g["answer_p"]) for g in joined]
+    elif role == "doctor":
+        guests = [dict(id=g["id"], name=g["name"], ver=g["ver_d"], offer=g["offer_d"], answer=g["answer_d"]) for g in joined]
+    else:
+        guests = []
+    out = dict(id=c["id"], status=c["status"], final=c["final"], ver=c["ver"], role=role, guests=guests,
+               offer=c["offer"] if role in ("patient", "doctor") else None, answer=c["answer"] if role in ("patient", "doctor") else None,
+               patient=None if role == "patient" else c["patient_name"], doctor=c["doctor"])
+    if me:
+        out["me"] = dict(id=me["id"], status=me["status"], ver_p=me["ver_p"], answer_p=me["answer_p"], ver_d=me["ver_d"], answer_d=me["answer_d"])
+        out["peers"] = [dict(id=g["id"]) for g in joined if g["id"] != me["id"]]
+        out["links_out"] = [dict(to=l["to"], ver=l["ver"], answer=l["answer"]) for l in S["links"].values() if l["from"] == me["id"]]
+        out["links_in"] = [dict(id=l["id"], ver=l["ver"], offer=l["offer"], **{"from": l["from"]}) for l in S["links"].values() if l["to"] == me["id"]]
+    cs = cstart(c["booking_id"])
+    out["left"] = None if not cs else max(0, int((cs + timedelta(seconds=CALL_SECS) - NOW()).total_seconds() + 0.999))
+    return out
+
+
+def gid_by_user(call, uid):
+    return next((g["id"] for g in S["guests"].values() if g["call"] == call and g.get("user") == uid), None)
+
+
+def gid_by_token(t):
+    g = next((g for g in S["guests"].values() if g.get("token") == t), None)
+    return g["id"] if g and g["status"] in ("invited", "joined") and S["calls"][g["call"]]["status"] == "active" else None
+
+
+def guest_offer(gid, to, sdp):
+    g = S["guests"].get(gid)
+    if not g or g["status"] != "joined": return None
+    g["offer_" + to], g["answer_" + to] = sdp, None; g["ver_" + to] += 1; return g["ver_" + to]
+
+
+def link_offer(gid, to, sdp):
+    me = S["guests"].get(gid)
+    if not me or me["status"] != "joined" or to >= gid or S["guests"].get(to, {}).get("status") != "joined": return None
+    l = next((l for l in S["links"].values() if l["from"] == gid and l["to"] == to), None)
+    if not l:
+        l = S["links"][S["lid"]] = dict(id=S["lid"], **{"from": gid}, to=to, ver=0, offer=None, answer=None); S["lid"] += 1
+    l.update(offer=sdp, answer=None, ver=l["ver"] + 1); return l["ver"]
+
+
+def link_answer(gid, lid, sdp, ver):
+    l = S["links"].get(lid)
+    if l and l["to"] == gid and l["ver"] == ver and l["offer"]:
+        l["answer"] = sdp; return True
+    return False
+
+
+def leave(gid):
+    g = S["guests"].get(gid)
+    if g: g["status"] = "left"
+    tidy(); return bool(g)
+
+
+def lock_rpc(fn, a, u):
+    L, SS = S.setdefault("locks", []), S.setdefault("lsess", {})
+    if not u: return {"_err": "permission denied"}
+    sid, owner = u.get("tok"), u["email"] in A.OWNER_EMAILS
+    def secret():
+        if a.get("p_secret") != A.PAY_SECRET: raise PermissionError
+    try:
+        if fn == "lock_state":
+            v = SS.get(sid)
+            return {"on": any(r["user_id"] == u["id"] for r in L), "until": (v[1] + timedelta(hours=12)).isoformat() if v and v[0] == u["id"] else None}
+        if fn == "lock_add":
+            secret()
+            if not owner: return "not_owner"
+            if not lock_ok(u): return "locked"
+            if sum(1 for r in L if r["user_id"] == u["id"]) >= 5: return "full"
+            if any(r["cred_id"] == a["p_cred"] for r in L): return "exists"
+            L.append({"id": len(L) + 1 + S.setdefault("lock_n", 0), "user_id": u["id"], "cred_id": a["p_cred"], "public_key": a["p_key"], "alg": a["p_alg"], "sign_count": 0,
+                      "label": (a.get("p_label") or "Phone")[:60], "created_at": NOW().isoformat(), "last_used_at": None})
+            S["lock_n"] += 1
+            SS[sid] = (u["id"], NOW()); return "ok"
+        if fn == "lock_verified":
+            secret()
+            r = next((r for r in L if r["cred_id"] == a["p_cred"] and r["user_id"] == u["id"]), None)
+            if not r: return "unknown"
+            if r["sign_count"] > 0 and (a.get("p_count") or 0) <= r["sign_count"]: return "replay"
+            r.update(sign_count=max(r["sign_count"], a.get("p_count") or 0), last_used_at=NOW().isoformat())
+            SS[sid] = (u["id"], NOW()); return "ok"
+        if fn == "lock_remove":
+            if not lock_ok(u): return "locked"
+            r = next((r for r in L if r["id"] == a["p_id"] and r["user_id"] == u["id"]), None)
+            if not r: return "missing"
+            L.remove(r)
+            if not any(x["user_id"] == u["id"] for x in L):
+                for k in [k for k, v in SS.items() if v[0] == u["id"]]: SS.pop(k)
+            return "ok"
+        if fn == "lock_others":
+            if not OWN(u): return []
+            out = []
+            for t, x in USERS.items():
+                if x["id"] != u["id"] and x["email"] in A.OWNER_EMAILS and any(r["user_id"] == x["id"] for r in L) and x["id"] not in [o["user"] for o in out]:
+                    out.append({"user": x["id"], "name": x["name"], "keys": sum(1 for r in L if r["user_id"] == x["id"])})
+            return out
+        if fn == "lock_reset":
+            if not OWN(u): return "not_allowed"
+            if a["p_user"] == u["id"]: return "self"
+            if not any(x["id"] == a["p_user"] and x["email"] in A.OWNER_EMAILS for x in USERS.values()): return "not_allowed"
+            L[:] = [r for r in L if r["user_id"] != a["p_user"]]
+            for k in [k for k, v in SS.items() if v[0] == a["p_user"]]: SS.pop(k)
+            return "ok"
+    except PermissionError:
+        return {"_err": "not allowed"}
+    return {"_err": "unknown function"}
+
+
+@A.app.post("/fake/lock-age")
+def fake_lock_age():
+    """Tests: pretend this session was unlocked `hours` ago."""
+    d = request.get_json(force=True)
+    v = S.setdefault("lsess", {}).get(d["sid"])
+    if v: S["lsess"][d["sid"]] = (v[0], NOW() - timedelta(hours=d["hours"]))
+    return {"ok": bool(v)}
+
+
+def rpc(fn, a, u):
+    tidy()
+    if fn in ("due_refills", "due_missed", "due_visit_reminders", "due_followups"):
+        return S.get("fake_" + fn, [])
+    uid = u["id"] if u else None
+    if fn == "call_start":
+        b = S["bookings"].get(a["p_booking"])
+        if not b or b["user_id"] != uid: return {"error": "notfound"}
+        if any(c["final"] for c in S["calls"].values() if c["booking_id"] == b["id"]): return {"error": "done"}
+        cs = cstart(b["id"])
+        if cs and NOW() - cs >= timedelta(seconds=CALL_SECS): return {"error": "done"}
+        for c in sorted(S["calls"].values(), key=lambda c: -c["id"]):
+            if c["booking_id"] == b["id"] and c["status"] in ("ringing", "active"): return {"id": c["id"], "status": c["status"]}
+        i = S["nid"]; S["nid"] += 1
+        S["calls"][i] = dict(id=i, booking_id=b["id"], patient_id=uid, patient_name=b["patient_name"], doctor="anil", status="ringing", final=False,
+                             created=NOW(), answered_by=None, answered_at=None, ver=0, offer=None, answer=None, rec_mime=None, rec_chunks=0, rec_bytes=0, rec_secs=None)
+        return {"id": i, "status": "ringing", "new": True}
+    if fn == "push_save": return True
+    if fn in ("chat_unlocked", "chat_open"):
+        ok = [b for b in S["bookings"].values() if b["user_id"] == a["p"] and b["status"] != "cancelled" and (b.get("paid_at") or b["status"] == "confirmed")
+              and (("siddharth" in b["doctor"].lower()) if a["d"] == "sid" else ("anil" in b["doctor"].lower()))]
+        if fn == "chat_open":
+            md = max([m["chat_days"] for m in S.get("members", []) if m["user_id"] == a["p"] and m["status"] == "active"
+                      and datetime.fromisoformat(m["starts_at"]) <= NOW() < datetime.fromisoformat(m["ends_at"])] or [0])
+            ok = [b for b in ok if datetime.fromisoformat(b["starts_at"]).date() >= NOW().date()
+                  or (md and NOW() - datetime.fromisoformat(b["starts_at"]) <= timedelta(days=md))]
+        return bool(ok)
+    if fn == "call_invites":
+        return [dict(id=g["call"], patient="Test Patient", doctor="anil") for g in S["guests"].values()
+                if g.get("user") == uid and g["status"] == "invited" and S["calls"][g["call"]]["status"] == "active"]
+    if fn == "member_start":
+        st = S.setdefault("msettings", {"on": False, "price": 1999, "discount": 15, "chat_days": 30})
+        if not uid: raise Exception("sign in")
+        if not st["on"]: return {"_err": "Membership is not available."}
+        M = S.setdefault("members", [])
+        mid = len(M) + 1
+        M.append({"id": mid, "user_id": uid, "amount": st["price"], "discount": st["discount"], "chat_days": st["chat_days"], "status": "awaiting_payment",
+                  "starts_at": None, "ends_at": None, "pay_id": None, "paid_at": None, "created_at": NOW().isoformat()})
+        return {"id": mid, "amount": st["price"]}
+    if fn == "member_confirm":
+        if a.get("p_secret") != A.PAY_SECRET: raise Exception("not allowed")
+        m = next((m for m in S.get("members", []) if m["id"] == a["p_id"]), None)
+        if not m: return "missing"
+        if m["status"] == "active": return "ok" if m["pay_id"] == a["p_pay_id"] else "already_paid"
+        if round(a["p_amount"]) != m["amount"]: return "bad_amount"
+        st = max([NOW()] + [datetime.fromisoformat(x["ends_at"]) for x in S["members"] if x["user_id"] == m["user_id"] and x["status"] == "active" and datetime.fromisoformat(x["ends_at"]) > NOW()])
+        m.update(status="active", pay_id=a["p_pay_id"], paid_at=NOW().isoformat(), starts_at=st.isoformat(), ends_at=(st + timedelta(days=365)).isoformat())
+        return "ok"
+    if fn == "pay_confirm_amount":
+        if a.get("p_secret") != A.PAY_SECRET: raise Exception("not allowed")
+        b = S["bookings"].get(a["p_booking"])
+        if not b: return "missing"
+        if b["status"] == "cancelled": return "cancelled"
+        if b["status"] == "confirmed": return "ok" if b.get("pay_id") == a["p_pay_id"] else "already_paid"
+        if round(a["p_amount"]) != b["amount"]: return "bad_amount"
+        b.update(status="confirmed", pay_id=a["p_pay_id"], pay_order_id=a["p_order"], paid_at=NOW().isoformat())
+        return "ok"
+    if fn.startswith("lock_"):
+        return lock_rpc(fn, a, u)
+    # link guests (no account)
+    if fn == "call_tjoin":
+        gid = gid_by_token(a["p_token"])
+        if not gid: return {"error": "gone"}
+        g = S["guests"][gid]; g["status"] = "joined"; return {"ok": True, "call": g["call"], "patient": "Test Patient"}
+    if fn == "call_tpoll":
+        g = next((g for g in S["guests"].values() if g.get("token") == a["p_token"]), None)
+        return view(S["calls"][g["call"]], None, g["id"]) if g else {"error": "notfound"}
+    if fn == "call_tguest_offer": return guest_offer(gid_by_token(a["p_token"]), a["p_to"], a["p_sdp"])
+    if fn == "call_tlink_offer": return link_offer(gid_by_token(a["p_token"]), a["p_to"], a["p_sdp"])
+    if fn == "call_tlink_answer": return link_answer(gid_by_token(a["p_token"]), a["p_link"], a["p_sdp"], a["p_ver"])
+    if fn == "call_tleave": return leave(gid_by_token(a["p_token"]))
+    c = S["calls"].get(a.get("p_call"))
+    if not c: return {"error": "notfound"}
+    mygid = gid_by_user(c["id"], uid)
+    if fn == "call_poll":
+        if not (c["patient_id"] == uid or OWN(u) or mygid): return {"error": "notfound"}
+        return view(c, uid, mygid if mygid and c["answered_by"] != uid else None)
+    if fn == "call_answer":
+        if not OWN(u): return {"error": "notallowed"}
+        if c["status"] == "active" and c["answered_by"] == uid: return {"ok": True}
+        if c["status"] == "active": return {"error": "taken"}
+        if c["status"] != "ringing": return {"error": "gone"}
+        c.update(status="active", answered_by=uid, answered_at=NOW()); return {"ok": True}
+    if fn == "call_offer":
+        if c["status"] == "active" and c["answered_by"] == uid:
+            c.update(offer=a["p_sdp"], answer=None, ver=c["ver"] + 1); return c["ver"]
+        return None
+    if fn == "call_answer_sdp":
+        if c["status"] == "active" and c["patient_id"] == uid and c["ver"] == a["p_ver"] and c["offer"]:
+            c["answer"] = a["p_sdp"]; return True
+        return False
+    if fn == "call_reset":
+        if c["status"] == "active" and c["patient_id"] == uid:
+            c.update(offer=None, answer=None, ver=c["ver"] + 1); return True
+        return False
+    if fn == "call_end":
+        if c["patient_id"] == uid:
+            if c["status"] == "ringing": c["status"] = "cancelled"
+        elif OWN(u):
+            if c["status"] in ("ringing", "active"): c.update(final=c["status"] == "active", status="declined" if c["status"] == "ringing" else "ended")
+        return {"ok": True}
+    if fn == "call_rec":
+        if c["answered_by"] == uid:
+            c.update(rec_mime=a["p_mime"], rec_chunks=max(c["rec_chunks"], a["p_chunks"]), rec_bytes=max(c["rec_bytes"], a["p_bytes"]), rec_secs=max(c["rec_secs"] or 0, a["p_secs"]))
+            return True
+        return False
+    if fn == "call_ring_due":
+        if c["patient_id"] == uid and c["status"] == "ringing" and NOW() - c.get("rang_at", c["created"]) > timedelta(seconds=6):
+            c["rang_at"] = NOW(); S.setdefault("rings", []).append(c["id"]); return True
+        return False
+    if fn == "call_rec_deleted":
+        c.update(rec_chunks=0, rec_bytes=0, rec_secs=None); return True
+    if fn == "call_doctors":
+        if c["answered_by"] != uid: return []
+        return [dict(user=x["id"], name="Dr. Siddharth Kapoor" if x["id"] == "33333333-3333-4333-8333-333333333333" else "Dr. Anil Kapoor", email=x["email"],
+                     status=next((g["status"] for g in S["guests"].values() if g["call"] == c["id"] and g.get("user") == x["id"]), None))
+                for x in USERS.values() if OWN(x) and x["id"] != uid]
+    if fn == "call_invite":
+        if not (c["status"] == "active" and c["answered_by"] == uid): return {"error": "notallowed"}
+        gid = gid_by_user(c["id"], a["p_user"])
+        if not gid:
+            gid = S["gid"]; S["gid"] += 1; S["guests"][gid] = dict(id=gid, call=c["id"], user=a["p_user"], name="Dr. Siddharth Kapoor", ver_p=0, ver_d=0)
+        S["guests"][gid].update(status="invited", offer_p=None, answer_p=None, offer_d=None, answer_d=None)
+        return {"ok": True, "user": a["p_user"], "name": "Dr. Siddharth Kapoor"}
+    if fn == "call_invite_link":
+        if not (c["status"] == "active" and c["answered_by"] == uid): return {"error": "notallowed"}
+        gid = S["gid"]; S["gid"] += 1; t = secrets.token_hex(18)
+        S["guests"][gid] = dict(id=gid, call=c["id"], user=None, token=t, name="Invited doctor", status="invited", ver_p=0, ver_d=0,
+                                offer_p=None, answer_p=None, offer_d=None, answer_d=None)
+        return {"ok": True, "token": t}
+    if fn == "call_join":
+        if not mygid or S["guests"][mygid]["status"] not in ("invited", "joined"): return {"error": "gone"}
+        S["guests"][mygid]["status"] = "joined"; return {"ok": True}
+    if fn == "call_guest_offer": return guest_offer(mygid, a["p_to"], a["p_sdp"])
+    if fn == "call_link_offer": return link_offer(mygid, a["p_to"], a["p_sdp"])
+    if fn == "call_link_answer": return link_answer(mygid, a["p_link"], a["p_sdp"], a["p_ver"])
+    if fn == "call_guest_answer":
+        g = S["guests"].get(a["p_guest"]); x = "p" if c["patient_id"] == uid else "d" if c["answered_by"] == uid else None
+        if g and x and g["status"] == "joined" and g["ver_" + x] == a["p_ver"] and g["offer_" + x]:
+            g["answer_" + x] = a["p_sdp"]; return True
+        return False
+    if fn == "call_leave": return leave(mygid)
+    if fn == "call_guest_decline":
+        if mygid: S["guests"][mygid]["status"] = "declined"
+        return True
+    if fn == "dc_open_count":
+        return sum(1 for c in S["checks"].values() if c["user_id"] == u["id"] and c["status"] == "waiting")
+    raise Exception("rpc " + fn)
+
+
+def _match(rows, params):
+    for k, v in params.items():
+        if k in ("select", "order", "limit", "on_conflict"): continue
+        v = str(v)
+        if v.startswith("eq."): rows = [r for r in rows if str(r.get(k)).lower() == v[3:].lower()]
+        elif v.startswith("neq."): rows = [r for r in rows if str(r.get(k)) != v[4:]]
+        elif v.startswith("in.("): vals = v[4:-1].split(","); rows = [r for r in rows if str(r.get(k)) in vals]
+        elif v == "is.true": rows = [r for r in rows if r.get(k) is True]
+        elif v.startswith("gte."): rows = [r for r in rows if str(r.get(k) or "") >= v[4:]]
+    o = params.get("order", "")
+    if o:
+        f, _, d = o.partition(".")
+        rows = sorted(rows, key=lambda r: str(r.get(f) or ""), reverse=d == "desc")
+    return rows[:int(params.get("limit", 1000))]
+
+
+def fake_table(T, method, params, body, u):
+    """The new tables, with the same rules as the SQL policies and triggers."""
+    D = S.setdefault("tbl", {})
+    rows = D.setdefault(T, [])
+    uid = u["id"]; own = OWN(u); docme = CH.EMAIL_DOC.get(u["email"])
+    now = NOW().isoformat()
+    if T == "medicines":  # PATCH
+        ms = [m for m in _match(S.get("meds", []), params) if m["user_id"] == uid]
+        for m in ms: m.update(body)
+        return R([])
+    if T == "profiles":
+        P = S.setdefault("prof", {"11111111-1111-4111-8111-111111111111": {"user_id": "11111111-1111-4111-8111-111111111111", "blood_group": "B+", "allergies": "Penicillin", "emergency_name": "Asha", "emergency_phone": "9876543210", "birth_date": "1980-05-01", "phone": "9999999999"}})
+        if method == "GET": return R(_match([p for p in P.values() if p["user_id"] == uid], params))
+        if method == "POST": P[uid] = {**(P.get(uid) or {}), **body, "user_id": uid}; return R([])
+    if T == "medicine_logs":
+        if method == "GET": return R(_match([r for r in rows if r["user_id"] == uid], params))
+        if method == "POST":
+            body = dict(body, id=len(rows) + 1, user_id=uid); rows.append(body)
+            for m in S.get("meds", []):
+                if m["id"] == body["medicine_id"] and m["user_id"] == uid and m.get("stock") is not None: m["stock"] = max(m["stock"] - 1, 0)
+            return R([], 201)
+        if method == "DELETE":
+            for r in _match([r for r in rows if r["user_id"] == uid], params):
+                rows.remove(r)
+                for m in S.get("meds", []):
+                    if m["id"] == r["medicine_id"] and m["user_id"] == uid and m.get("stock") is not None: m["stock"] = min(m["stock"] + 1, 10000)
+            return R([])
+    deny = R({"message": "new row violates row-level security policy"}, 403)
+    if T == "med_buddies":
+        me = u["email"].lower()
+        mine = [r for r in rows if r["user_id"] == uid or r["buddy_email"] == me]
+        if method == "GET": return R(_match(mine, params))
+        if method == "POST":
+            if set(body) - {"buddy_email", "my_name"} or body["buddy_email"] == me: return deny
+            if any(r["user_id"] == uid and r["buddy_email"] == body["buddy_email"] for r in rows): return R({"message": "duplicate key value violates unique constraint"}, 409)
+            if sum(1 for r in rows if r["user_id"] == uid) >= 3: return R({"message": "You can keep up to 3 of these."}, 400)
+            rows.append(dict(body, user_id=uid, created_at=now)); return R([], 201)
+        if method == "DELETE":
+            for r in _match(mine, params): rows.remove(r)
+            return R([])
+    if T == "visit_arrivals":
+        staffish = own or u["email"] == "reception@example.com"
+        if method == "GET": return R(_match([r for r in rows if r["user_id"] == uid or staffish], params))
+        if method == "POST":
+            b = S["bookings"].get(body.get("booking_id"))
+            if set(body) - {"booking_id"} or not b or b["user_id"] != uid or b["kind"] != "appointment" or b["status"] != "confirmed": return deny
+            st = datetime.fromisoformat(b["starts_at"])
+            if not (st - timedelta(hours=3) <= NOW() <= st + timedelta(hours=2)): return deny
+            if any(r["booking_id"] == b["id"] for r in rows): return R({"message": "duplicate key"}, 409)
+            rows.append(dict(booking_id=b["id"], user_id=uid, arrived_at=now)); return R([], 201)
+    if T in ("water_logs", "cycle_logs", "vaccinations"):
+        mine = [r for r in rows if r["user_id"] == uid]
+        cols = {"water_logs": {"day", "glasses"}, "cycle_logs": {"start_date", "end_date"}, "vaccinations": {"person", "vaccine", "dose", "given_on", "note"}}[T]
+        if method == "GET": return R(_match(mine, params))
+        if method == "POST":
+            if set(body) - cols: return deny
+            if T == "water_logs" and any(r["day"] == body["day"] for r in mine): return R({"message": "duplicate key"}, 409)
+            if T == "cycle_logs" and any(r["start_date"] == body["start_date"] for r in mine): return R({"message": "duplicate key"}, 409)
+            if T != "water_logs" and len(mine) >= 300: return R({"message": "You can keep up to 300 of these."}, 400)
+            S["nid"] += 1
+            rows.append(dict(body, user_id=uid, id=S["nid"] + 1000, created_at=now)); return R([], 201)
+        if method == "PATCH":
+            if set(body) - ({"glasses", "day"} if T == "water_logs" else {"end_date"}): return deny
+            for r in _match(mine, params): r.update(body)
+            return R([])
+        if method == "DELETE":
+            for r in _match(mine, params): rows.remove(r)
+            return R([])
+    if T in ("sleep_logs", "activity_logs"):  # mirrors the SQL: own rows, one per day, column grants, checks
+        mine = [r for r in rows if r["user_id"] == uid]
+        ins = {"sleep_logs": {"day", "hours", "quality"}, "activity_logs": {"day", "minutes", "steps"}}[T]
+        def ok(b):
+            if T == "sleep_logs":
+                return 0 <= float(b.get("hours", 0)) <= 16 and b.get("quality") in (None, 1, 2, 3)
+            return 0 <= int(b.get("minutes", 0)) <= 720 and (b.get("steps") is None or 0 <= int(b["steps"]) <= 100000)
+        if method == "GET": return R(_match(mine, params))
+        if method == "POST":
+            if set(body) - ins or not ok(body): return deny
+            if any(r["day"] == body["day"] for r in mine): return R({"message": "duplicate key"}, 409)
+            rows.append(dict(body, user_id=uid, updated_at=now)); return R([], 201)
+        if method == "PATCH":
+            if set(body) - (ins - {"day"}) or not ok(body): return deny
+            for r in _match(mine, params): r.update(body)
+            return R([])
+        if method == "DELETE":
+            for r in _match(mine, params): rows.remove(r)
+            return R([])
+    if T in ("insurance_policies", "mind_checks", "food_logs"):
+        mine = [r for r in rows if r["user_id"] == uid]
+        if method == "GET": return R(_match(mine, params))
+        if method == "POST":
+            cols = {"insurance_policies": {"kind", "insurer", "policy_no", "member_id", "tpa", "helpline", "covers", "sum_insured", "valid_until"},
+                    "mind_checks": {"kind", "score"}, "food_logs": {"day", "meal", "what"}}[T]
+            if set(body) - cols: return deny
+            lim = {"insurance_policies": 10, "mind_checks": 500, "food_logs": 5000}[T]
+            if len(mine) >= lim: return R({"message": f"You can keep up to {lim} of these."}, 400)
+            if T == "mind_checks" and not (0 <= body["score"] <= (27 if body["kind"] == "phq9" else 21)): return R({"message": "check"}, 400)
+            rows.append(dict(body, id=len(rows) + 1, user_id=uid, created_at=now)); return R([], 201)
+        if method == "DELETE":
+            for r in _match(mine, params): rows.remove(r)
+            return R([])
+    if method == "GET" and T != "feedback":
+        if T == "family_members": vis = [r for r in rows if r["user_id"] == uid]
+        else: vis = [r for r in rows if r["user_id"] == uid or own]
+        return R(_match(vis, params))
+    if T == "visit_notes":
+        if method == "POST":
+            if not own or not docme or set(body) - {"booking_id", "complaint", "diagnosis", "medicines", "tests", "advice", "follow_up"}: return deny
+            b = S["bookings"].get(body["booking_id"])
+            if not b: return R({"message": "Booking not found"}, 400)
+            if any(r["booking_id"] == b["id"] for r in rows): return R({"message": "duplicate key"}, 409)
+            rows.append(dict(body, user_id=b["user_id"], doctor=docme, created_at=now, updated_at=now, follow_up_sent=False)); return R([], 201)
+        if method == "PATCH":
+            for r in _match(rows, params):
+                if r["doctor"] != docme or set(body) - {"complaint", "diagnosis", "medicines", "tests", "advice", "follow_up"}: continue
+                r.update(body); r["updated_at"] = now
+            return R([])
+    if T == "visit_intake":
+        if method == "POST":
+            b = S["bookings"].get(body.get("booking_id"))
+            if not b or b["user_id"] != uid or b["status"] == "cancelled": return deny
+            if any(r["booking_id"] == b["id"] for r in rows): return R({"message": "duplicate key"}, 409)
+            rows.append(dict(body, user_id=uid, updated_at=now)); return R([], 201)
+        if method == "PATCH":
+            for r in _match([r for r in rows if r["user_id"] == uid], params): r.update(body); r["updated_at"] = now
+            return R([])
+    if T == "visit_ratings":
+        if method == "POST":
+            b = S["bookings"].get(body.get("booking_id"))
+            ok = b and b["user_id"] == uid and b["status"] != "cancelled" and (b.get("paid_at") or b["status"] == "confirmed") and b["starts_at"] <= now
+            if not ok: return deny
+            if any(r["booking_id"] == b["id"] for r in rows): return R({"message": "duplicate key"}, 409)
+            rows.append(dict(body, user_id=uid, created_at=now)); return R([], 201)
+    if T == "feedback":  # policies: insert own; read own or owner email (Dr. Anant); owner email updates
+        fb_own = u["email"].lower() == ANIL_EMAIL
+        if method == "GET":
+            vis = rows if fb_own else [r for r in rows if r["user_id"] == uid]
+            return R(sorted(_match(vis, params), key=lambda r: r["created_at"], reverse=True))
+        if method == "POST":
+            rows.append(dict(body, id=len(rows) + 1, user_id=uid, status="new", created_at=now)); return R([], 201)
+        if method == "PATCH":
+            if not fb_own: return R([])
+            for r in _match(rows, params): r.update(body)
+            return R([])
+    if T == "family_members":
+        if method == "POST":
+            if sum(1 for r in rows if r["user_id"] == uid) >= 10: return R({"message": "You can add up to 10 family members"}, 400)
+            rows.append(dict(body, id=len(rows) + 100, user_id=uid, created_at=now)); return R([], 201)
+        if method == "DELETE":
+            for r in _match([r for r in rows if r["user_id"] == uid], params): rows.remove(r)
+            return R([])
+    return R({"message": "permission denied"}, 403)
+
+
+def fake_http(method, path, token=None, **kw):
+    u = dict(USERS[token], tok=token) if token in USERS else None
+    body = kw.get("data")
+    if path == "/auth/v1/signup":
+        d = json.loads(body)
+        S.setdefault("signups", []).append(d)
+        if d["email"] == "taken@example.com":
+            return R({"msg": "User already registered"}, 422)
+        return R({"id": "new"})
+    if path == "/auth/v1/token" and "password" in (body or ""):
+        return R({"error": "invalid_grant", "error_description": "Invalid login credentials"}, 400)
+    if path.startswith("/rest/v1/rpc/"):
+        out = rpc(path.rsplit("/", 1)[1], json.loads(body or "{}"), u)
+        if isinstance(out, dict) and "_err" in out: return R({"message": out["_err"]}, 400)
+        return R(out)
+    if path.startswith("/rest/v1/owner_locks"):
+        if method != "GET" or not u: return R({"message": "permission denied"}, 403)
+        return R(_match([dict(r) for r in S.setdefault("locks", []) if r["user_id"] == u["id"]], kw.get("params") or {}))
+    if path.startswith("/rest/v1/app_settings"):
+        st = S.setdefault("msettings", {"on": False, "price": 1999, "discount": 15, "chat_days": 30})
+        if method == "GET": return R([{"value": dict(st)}])
+        if method == "PATCH":
+            if not OWN(u): return R([])
+            v = json.loads(body)["value"]
+            if not (99 <= v["price"] <= 99999 and 0 <= v["discount"] <= 50 and 7 <= v["chat_days"] <= 365): return R({"message": "Please check the membership settings."}, 400)
+            st.update(v); return R([{"key": "membership", "value": dict(st)}])
+    if path.startswith("/rest/v1/memberships") and method == "GET":
+        rows = [m for m in S.setdefault("members", []) if m["user_id"] == u["id"] or OWN(u)]
+        return R(_match(rows, kw.get("params") or {}))
+    if path.startswith("/storage/v1/object/chat-audio/") and method == "POST":
+        S["audio"][path.split("chat-audio/", 1)[1]] = body; return R({"Key": path})
+    if path == "/storage/v1/object/sign/chat-audio":
+        return R([{"path": p, "signedURL": f"/object/sign/chat-audio/{p}?token=t"} for p in json.loads(body)["paths"]])
+    if path.startswith("/rest/v1/doctor_chat") and method == "POST":
+        row = json.loads(body); uid = u["id"]
+        doc_of_me = CH.EMAIL_DOC.get(u["email"])
+        if row["sender"] == "patient":
+            allowed = row["patient_id"] == uid and rpc("chat_open", {"p": uid, "d": row["doctor"]}, u)
+        else:
+            allowed = doc_of_me == row["doctor"] and rpc("chat_unlocked", {"p": row["patient_id"], "d": row["doctor"]}, u)
+        if not allowed: return R({"message": "new row violates row-level security policy"}, 403)
+        row.update(id=len(S["chat"]) + 1, sender_id=uid, created_at=NOW().isoformat()); S["chat"].append(row); return R([row], 201)
+    if path.startswith("/rest/v1/ai_agreements"):  # mirrors the SQL: only the version is sent, the DB stamps who and when
+        AG = S.setdefault("agree", {("11111111-1111-4111-8111-111111111111", 1): NOW().isoformat()})
+        if method == "POST":
+            row = json.loads(body)
+            if set(row) - {"version"}: return R({"message": "permission denied for table ai_agreements"}, 403)
+            if (u["id"], row["version"]) in AG: return R({"message": "duplicate key"}, 409)
+            AG[(u["id"], row["version"])] = NOW().isoformat(); return R([], 201)
+        want = (kw.get("params") or {}).get("version", "")
+        return R([{"version": v, "agreed_at": t} for (uid, v), t in AG.items() if uid == u["id"] and (not want or want == f"eq.{v}")])
+    DOCME = CH.EMAIL_DOC.get(u["email"]) if u else None
+    if path.startswith("/rest/v1/doctor_checks") and method == "POST":
+        row = json.loads(body)
+        bad = set(row) - {"patient_name", "doctor", "kind", "question", "ai_answer", "photos"}
+        waiting = sum(1 for c in S["checks"].values() if c["user_id"] == u["id"] and c["status"] == "waiting")
+        if bad: return R({"message": "permission denied for table doctor_checks"}, 403)
+        if waiting >= 3 or any(not p.startswith(u["id"] + "/") for p in row.get("photos", [])):
+            return R({"message": "new row violates row-level security policy"}, 403)
+        cid = len(S["checks"]) + 1
+        row.update(id=cid, user_id=u["id"], status="waiting", verdict=None, reply=None, answered_by=None, answered_at=None,
+                   created_at=NOW().isoformat(), photos=row.get("photos", []), kind=row.get("kind", "answer"))
+        S["checks"][cid] = row; return R([row], 201)
+    if path.startswith("/rest/v1/doctor_checks") and method == "PATCH":
+        params = kw.get("params") or {}; patch = json.loads(body)
+        c = S["checks"].get(int(params["id"][3:]))
+        if not c or DOCME != c["doctor"] or set(patch) - {"status", "verdict", "reply"}: return R([])
+        c.update(patch); c["answered_at"] = NOW().isoformat(); c["answered_by"] = u["email"]; return R([c])
+    if path.startswith("/storage/v1/object/dental-photos/") and method == "POST":
+        key = path.split("dental-photos/", 1)[1]
+        if not key.startswith(u["id"] + "/"): return R({"error": "denied"}, 403)
+        S["dental"][key] = body; return R({"Key": path})
+    if path.startswith("/storage/v1/object/authenticated/dental-photos/"):
+        key = path.split("dental-photos/", 1)[1]
+        ok = key.startswith(u["id"] + "/") or any(key in c["photos"] and c["doctor"] == DOCME for c in S["checks"].values())
+        if not ok or key not in S["dental"]: return R({"error": "not found"}, 404)
+        r = R({}); r.content = S["dental"][key]; r.headers = {"content-type": "image/jpeg"}; return r
+    if path.startswith("/rest/v1/bookings") and method == "POST":
+        import re as _re
+        row = json.loads(body)
+        # mirrors bookings_insert_guard + bookings_amount_check: the member discount is taken off by the database
+        n_ = NOW()
+        disc = max([m["discount"] for m in S.get("members", []) if m["user_id"] == u["id"] and m["status"] == "active"
+                    and datetime.fromisoformat(m["starts_at"]) <= n_ < datetime.fromisoformat(m["ends_at"])] or [0])
+        row["member_discount"] = disc
+        if disc: row["amount"] = int(row["amount"] * (100 - disc) / 100 + 0.5)
+        dd = lambda base: int(base * (100 - disc) / 100 + 0.5)
+        ok_amt = ((row["kind"] == "video" and row["doctor"] == "Dr. Anil Kapoor" and row["amount"] in (dd(1200), dd(2500)))
+                  or (row["kind"] == "appointment" and row["doctor"] == "Dr. Anil Kapoor" and row["amount"] == dd(1000))
+                  or (row["kind"] == "appointment" and row["doctor"] == "Dr. Siddharth Kapoor" and row["amount"] == dd(900)))
+        ph = row.get("contact_phone")
+        ok_ph = ph is None or _re.fullmatch(r"[0-9]{10}", ph) or _re.fullmatch(r"\+[1-9][0-9]{7,14}", ph)
+        if not ok_amt or not ok_ph: return R({"message": "new row violates check constraint"}, 400)
+        bid = max(S["bookings"]) + 1
+        row.update(id=bid, user_id=u["id"], status="awaiting_payment", utr=None, pay_id=None, paid_at=None, created_at=NOW().isoformat())
+        S["bookings"][bid] = row; return R([row], 201)
+    if path.startswith("/rest/v1/doctor_profiles"):
+        P = S.setdefault("profiles", {k: {"doctor": k, "qualifications": "", "registration": "", "experience_years": None, "languages": "", "focus": "", "about": "", "updated_at": NOW().isoformat()} for k in ("anil", "sid")})
+        if method == "GET": return R(list(P.values()))
+        if method == "PATCH":
+            if not OWN(u): return R([])
+            key = (kw.get("params") or {})["doctor"][3:]; patch = json.loads(body)
+            bad = [c for c in ("qualifications", "registration", "languages", "focus", "about") if len(patch.get(c, "")) > {"qualifications": 200, "registration": 120, "languages": 120, "focus": 300, "about": 1200}[c]]
+            if bad or not (patch.get("experience_years") is None or 0 <= patch["experience_years"] <= 70): return R({"message": "check constraint"}, 400)
+            P[key].update(patch); P[key]["updated_at"] = NOW().isoformat(); return R([P[key]])
+        return R({"message": "permission denied"}, 403)
+    if path.startswith("/rest/v1/articles"):
+        AR = S.setdefault("articles", [])
+        params = kw.get("params") or {}; nowi = NOW().isoformat()
+        me_doc = CH.EMAIL_DOC.get(u["email"]) if u else None
+        if method == "GET":
+            vis = [a for a in AR if a["status"] == "published" or (u and OWN(u))]
+            return R(_match(vis, params))
+        if method == "POST":
+            row = json.loads(body)
+            if not (u and OWN(u) and me_doc) or set(row) - {"title", "summary", "body", "topic", "status", "ai_draft"}:
+                return R({"message": "new row violates row-level security policy"}, 403)
+            row.update(id=len(AR) + 1, doctor=me_doc, created_at=nowi, updated_at=nowi,
+                       published_at=nowi if row.get("status") == "published" else None)
+            row.setdefault("ai_draft", False); AR.append(row); return R([row], 201)
+        if method == "PATCH":
+            patch = json.loads(body)
+            for a in _match(AR, params):
+                if a["doctor"] != me_doc or set(patch) - {"title", "summary", "body", "topic", "status"}: continue
+                was = a["status"]; a.update(patch); a["updated_at"] = nowi
+                if a["status"] == "published" and was != "published": a["published_at"] = nowi
+                if a["status"] == "draft": a["published_at"] = None
+            return R([])
+        if method == "DELETE":
+            for a in _match(AR, params):
+                if a["doctor"] == me_doc: AR.remove(a)
+            return R([])
+    T = path.split("/rest/v1/")[1].split("?")[0] if path.startswith("/rest/v1/") else ""
+    if T in ("visit_notes", "visit_intake", "visit_ratings", "family_members", "medicine_logs", "profiles", "med_buddies", "visit_arrivals",
+             "water_logs", "cycle_logs", "vaccinations", "feedback", "insurance_policies", "mind_checks", "food_logs", "sleep_logs", "activity_logs") or (T == "medicines" and method == "PATCH"):
+        res = fake_table(T, method, kw.get("params") or {}, json.loads(body) if body else None, u)
+        return res
+    if path.startswith("/rest/v1/medicines") and method == "POST":
+        rows = json.loads(body); rows = rows if isinstance(rows, list) else [rows]
+        for r in rows:
+            r.setdefault("active", True); r.update(id=len(S.setdefault("meds", [])) + 1, user_id=u["id"], created_at=NOW().isoformat()); S["meds"].append(r); print("MED", r["name"], r.get("times"), flush=True)
+        return R(rows, 201)
+    if path.startswith("/rest/v1/medicines") and method == "GET":
+        return R([m for m in S.get("meds", []) if m["user_id"] == u["id"]])
+    if path.startswith("/rest/v1/chat_reads") and method == "POST":
+        row = json.loads(body); S["reads"][(u["id"], row["patient_id"], row["doctor"])] = row["last_id"]; return R([], 201)
+    if path.startswith("/storage/v1/object/list/"):
+        pre = json.loads(body)["prefix"] + "/"
+        return R([{"id": k, "name": k[len(pre):]} for k in sorted(S["storage"]) if k.startswith(pre)])
+    if path.startswith("/storage/v1/object/sign/"):
+        return R([{"path": p, "signedURL": f"/object/sign/call-recordings/{p}?token=t"} for p in json.loads(body)["paths"]])
+    if path.startswith("/storage/v1/object/call-recordings/") and method == "POST":
+        if not OWN(u): return R({"error": "denied"}, 403)
+        S["storage"][path.split("call-recordings/", 1)[1]] = body
+        return R({"Key": path})
+    if path == "/storage/v1/object/call-recordings" and method == "DELETE":
+        for p in json.loads(body)["prefixes"]: S["storage"].pop(p, None)
+        return R([])
+    if path.startswith("/rest/v1/"):
+        table = path.split("/rest/v1/")[1].split("?")[0]
+        params = kw.get("params") or {}
+        if method != "GET": return R([])
+        if table == "staff": return R([{"email": "reception@example.com"}] if u and u["email"] in ("reception@example.com", ANIL_EMAIL, SID_EMAIL) else [])  # the real staff list is empty; owners still get in
+        if table == "doctor_chat":
+            doc_of_me = CH.EMAIL_DOC.get(u["email"])
+            rows = [m for m in S["chat"] if m["patient_id"] == u["id"] or m["doctor"] == doc_of_me]
+            for k, v in params.items():
+                if isinstance(v, str) and v.startswith("gt."): rows = [r for r in rows if int(r[k]) > int(v[3:])]
+            rows = sorted(rows, key=lambda m: m["id"], reverse=params.get("order") == "id.desc")
+            for k, v in params.items():
+                if isinstance(v, str) and v.startswith("eq."): rows = [r for r in rows if str(r.get(k)) == v[3:]]
+            return R(rows[:int(params.get("limit", 1000))])
+        if table == "vitals" and os.environ.get("EXTRA"):
+            n = NOW()
+            mk = lambda k, v, v2, h: {"id": 900 + h, "kind": k, "value": v, "value2": v2, "unit": "", "source": "manual", "user_id": u["id"], "measured_at": (n - timedelta(hours=h)).isoformat(), "created_at": (n - timedelta(hours=h)).isoformat()}
+            extra = [mk("glucose", 140 + (h % 5) * 10, None, 24 * d + 5) for d, h in zip(range(1, 17), range(16))] if os.environ.get("NEWF") else []
+            extra += [mk("weight", 72.5, None, 200), mk("weight", 71.0, None, 6)] if os.environ.get("NEWF") else []
+            allv = [mk("blood_pressure", 152, 96, 2, ), mk("glucose", 65, None, 3), mk("blood_pressure", 148, 92, 50), mk("blood_pressure", 146, 94, 98)] + extra
+            return R(sorted(allv, key=lambda v: v["measured_at"], reverse=True))
+        if table == "doctor_checks":
+            DOCME = CH.EMAIL_DOC.get(u["email"])
+            rows = [c for c in S["checks"].values() if c["user_id"] == u["id"] or c["doctor"] == DOCME]
+            for k, v in params.items():
+                if isinstance(v, str) and v.startswith("eq."): rows = [r for r in rows if str(r.get(k)) == v[3:]]
+                if isinstance(v, str) and v.startswith("gte."): rows = [r for r in rows if str(r.get(k) or "") >= v[4:]]
+            rows = sorted(rows, key=lambda r: r["id"], reverse=True)
+            return R(rows[:int(params.get("limit", 1000))])
+        if table == "chat_reads":
+            return R([{"patient_id": k[1], "doctor": k[2], "last_id": v} for k, v in S["reads"].items() if k[0] == u["id"]])
+        if table == "bookings":
+            rows = [r for r in S["bookings"].values() if OWN(u) or u["email"] == "reception@example.com" or r["user_id"] == u["id"]]
+        elif table == "calls":
+            rows = [dict(id=c["id"], booking_id=c["booking_id"], patient_name=c["patient_name"], doctor=c["doctor"], status=c["status"], final=c["final"],
+                         created_at=c["created"].isoformat(), rec_chunks=c["rec_chunks"], rec_bytes=c["rec_bytes"], rec_secs=c["rec_secs"], rec_mime=c["rec_mime"])
+                    for c in sorted(S["calls"].values(), key=lambda c: -c["id"]) if OWN(u) or c["patient_id"] == u["id"]]
+        else:
+            return R([])
+        for k, v in params.items():
+            if isinstance(v, str) and v.startswith("eq."):
+                rows = [r for r in rows if str(r.get(k)).lower() == v[3:].lower()]
+        return R(rows)
+    return R({}, 404)
+
+
+A.http = fake_http
+A.PAY_SECRET = A.PAY_SECRET or "test-secret"  # the lock functions check it like the database does
+
+# Cashfree stand-in (MEMB=1): orders are kept here and every order counts as PAID when asked.
+if os.environ.get("MEMB"):
+    A.CF_ON = True
+    A.PAY_SECRET = A.PAY_SECRET or "test-secret"
+    A.CF_SECRET = "cf-test-secret"
+    ORDERS = {}
+    def fake_cf(method, path, **kw):
+        if method == "POST" and path == "/orders":
+            o = json.loads(kw["data"]); ORDERS[o["order_id"]] = o
+            return R({"payment_session_id": "sess_" + o["order_id"], "order_id": o["order_id"]})
+        if method == "GET" and path.startswith("/orders/"):
+            o = ORDERS.get(path.split("/")[-1])
+            if not o: return R({"message": "order not found"}, 404)
+            return R({"order_status": "PAID", "order_currency": "INR", "order_amount": o["order_amount"]})
+        return R({}, 404)
+    A.cf = fake_cf
+    @A.app.get("/fake/orders")
+    def fake_orders():
+        return {"orders": list(ORDERS.values())}
+
+import requests as _rq
+_real_post = _rq.post
+GEMINI_SEEN = []
+def fake_post(url, *a, **kw):
+    if "generativelanguage" not in url:
+        return _real_post(url, *a, **kw)
+    body = kw.get("json") or {}
+    GEMINI_SEEN.append(body)
+    parts = body["contents"][-1]["parts"]
+    prompt = " ".join(p.get("text", "") for p in parts)
+    if body.get("generationConfig", {}).get("responseMimeType") == "application/json":
+        out = json.dumps({"quality": "good", "quality_tip": "", "summary": "Your front teeth look mostly healthy. There is some yellow build-up near the gums.",
+                          "findings": [{"area": "Lower front teeth", "seen": "Yellow build-up along the gum line", "may_be": "plaque or tartar", "level": "soon"},
+                                       {"area": "Upper left back tooth", "seen": "A small dark spot", "may_be": "a possible cavity", "level": "soon"}],
+                          "care": ["Brush twice a day for two minutes", "Clean between your teeth once a day"],
+                          "see_dentist": "Book a check-up and cleaning in the next few weeks.", "urgent": False})
+    else:
+        used = "PATIENT RECORD" in prompt
+        out = ("A reading of 150/95 is high. **What you can do**\n- Rest and check again.\n- Take paracetamol 500 mg. Give it every 6 hours.\n- Keep taking your metformin as prescribed.\n\nRecord used: " + ("yes" if used else "no")
+               + "\nNEXT: video, shop=Metformin 500, reminder")
+    r = R({"candidates": [{"content": {"parts": [{"text": out}]}}]}); r.status_code = 200; r.ok = True
+    return r
+_rq.post = fake_post
+os.environ.setdefault("GEMINI_API_KEY", "test-key")
+
+@A.app.get("/fake/gemini-last")
+def fake_gemini_last():
+    return json.dumps(GEMINI_SEEN[-1] if GEMINI_SEEN else {})
+
+
+def fake_session():
+    u = USERS.get(request.cookies.get("who"))
+    return {**u, "token": request.cookies.get("who"), "new": None} if u else None
+
+
+A.session = fake_session
+import ak_lock as _L
+_L.sid_of = lambda u: u["token"]  # the fake token stands for one sign-in session
+
+
+@A.app.get("/fake/storage/v1/object/sign/call-recordings/<path:p>")
+def fake_obj(p):
+    return Response(S["storage"][p], mimetype="video/webm")
+
+
+@A.app.get("/fake/storage/v1/object/sign/chat-audio/<path:p>")
+def fake_audio(p):
+    return Response(S["audio"][p], mimetype="audio/webm")
+
+
+@A.app.get("/fake/checks")
+def fake_checks():
+    return json.dumps({k: {x: y for x, y in v.items()} for k, v in S["checks"].items()}, default=str)
+
+
+@A.app.get("/fake/state")
+def fake_state():
+    return {"calls": [{k: v for k, v in c.items() if k in ("id", "status", "final", "rec_chunks", "rec_bytes", "rec_secs", "ver")} for c in S["calls"].values()],
+            "guests": [{k: v for k, v in g.items() if k in ("id", "user", "status", "ver_p", "ver_d")} for g in S["guests"].values()],
+            "links": [{k: v for k, v in l.items() if k in ("id", "from", "to", "ver")} | {"answered": bool(l["answer"])} for l in S["links"].values()],
+            "storage": {k: len(v) for k, v in S["storage"].items()}}
+
+
+PUSHES = []
+if os.environ.get("NEWF"):
+    import ak_more as _M, ak_visit as _V
+
+    def _rec_push(who, data, ttl=60):
+        PUSHES.append(dict(data, who=str(who))); return 1
+    for _mod in (_M, _V, CH):
+        _mod.push_to = _rec_push
+
+    @A.app.post("/fake/run")
+    def fake_run():
+        d = request.get_json(force=True)
+        for k, v in d.items(): S["fake_" + k] = v
+        PUSHES.clear()
+        n = {"refills": _M.send_refills(), "missed": _M.send_missed(), "visits": _V.send_visit_reminders()}
+        for k in d: S.pop("fake_" + k, None)
+        return {"n": n, "pushes": list(PUSHES)}
+
+    @A.app.get("/fake/pushes")
+    def fake_pushes():
+        return {"pushes": PUSHES}
+
+
+if __name__ == "__main__":
+    A.app.run(port=PORT, threaded=True)

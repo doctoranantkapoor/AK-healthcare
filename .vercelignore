@@ -4,3 +4,4 @@ CLAUDE.md
 README.md
 supabase/
 __pycache__/
+tests/

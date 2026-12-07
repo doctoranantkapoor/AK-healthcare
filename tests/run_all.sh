@@ -1,0 +1,22 @@
+#!/bin/bash
+# Runs every test on a fresh fake backend (no real database, test accounts only). Usage: tests/run_all.sh [--no-crawl]
+cd "$(dirname "$0")"
+fail=0
+run() {  # run <env> <test file>
+  env $1 ./start_more.sh > /dev/null || { echo "harness did not start"; tail -20 srv_more.log; exit 1; }
+  out=$(python3 "$2" 2>&1 | tail -1); echo "$2: $out"
+  case "$out" in *" 0 failed"*) ;; *) fail=1 ;; esac
+}
+run "NEWF=1" test_plus.py
+run "NEWF=1" test_lock.py
+run "NEWF=1" test_well.py
+run "NEWF=1" test_refs.py
+run "MEMB=1 NEWF=1" test_member.py
+if [ "$1" != "--no-crawl" ]; then
+  NEWF=1 ./start_more.sh > /dev/null
+  out=$(timeout 580 node crawl.js 2>&1 | tail -1); echo "crawl.js: $out"
+  case "$out" in *"problems: 0"*) ;; *) fail=1 ;; esac
+fi
+n=$(grep -c Traceback srv_more.log); echo "server errors in the last run: $n"; [ "$n" = 0 ] || fail=1
+pkill -f "^python3 harness.py"
+[ $fail = 0 ] && echo "ALL PASSED" || { echo "SOME FAILED"; exit 1; }

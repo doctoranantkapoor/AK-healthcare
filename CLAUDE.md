@@ -51,6 +51,15 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
   the JSON reply has `doses` and `followups` counts. `call_reminders.kind` allows `day`/`hour` too.
 - Supabase is on the FREE plan: ~1 GB storage total, so recordings (~3 MB/min) fill it after ~5 hours of calls.
 - Local testing: a fake-backend harness + Playwright multi-browser test was used (fake camera flags); see git history.
+- **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
+  in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/s1` with example.com emails) and runs
+  `test_plus`, `test_lock`, `test_well`, `test_refs`, `test_member` and `crawl.js` (every page in Chromium) → "ALL PASSED".
+  `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
+  in `run_all.sh`; new tables need a fake in `harness.py`.
+- **Daily improvement run** (owner's request 2026-12-07: "compare it every day and see what to add"): a scheduled task
+  fires into this Claude session every night ~2:43 AM IST. It compares a few apps, builds at most 1–2 small safe gaps,
+  runs `tests/run_all.sh`, deploys only if everything passes, and reports. Money, legal, partner, medicine-advice and
+  other owner decisions are only suggested, never built.
 
 ## Medicine reminders that arrive with the app closed (2026-12-02, owner's complaint "reminders are not coming")
 - Before this, dose reminders only showed while the app was open, and "Turn on reminders" asked for permission but never
