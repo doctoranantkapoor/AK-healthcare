@@ -247,11 +247,15 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
 - Pages: `/chat` (list), `/chat/d/<anil|sid>` (patient), `/chat/p/<patient uuid>_<anil|sid>` (owners; `/chat/p/<uuid>` alone
   still opens that doctor's own chat). Two panes ≥860px, one pane below. Unread counts via `chat_reads` (per account).
 - `is_staff()` always includes the owner accounts.
-- **Owner accounts (owner's decisions 2026-12-02 and 2026-12-07): 7 logins.** `A.OWNER_EMAILS`: doctoranantkapoor (Dr. Anant
+- **Owner accounts (owner's decisions 2026-12-02 and 2026-12-07): 6 logins.** `A.OWNER_EMAILS`: doctoranantkapoor (Dr. Anant
   Kapoor: owner, **not a doctor** in chats/checks/notes/articles since 2026-12-07; still the only feedback reader,
   `A.FEEDBACK_OWNER`), doctorsiddarthkapoor + doctorsiddharthkapoor (Dr. Siddharth → `sid`), kapoor.anil23@yahoo.com +
-  kapoorartianil508@gmail.com (both Dr. Anil → `anil`), chandnikapoor.mbd@gmail.com + drchandnikapoor@gmail.com (Chandni
-  Kapoor: owner, not a doctor; the drchandni one had no account yet on 2026-12-07, it becomes an owner when it signs up).
+  kapoorartianil508@gmail.com (both Dr. Anil → `anil`), chandnikapoor.mbd@gmail.com (Chandni Kapoor: owner, not a doctor).
+  **SAFETY RULE: never add an owner email that has no account yet.** Sign-up does not prove the person owns the email
+  (Supabase "Confirm email" is off because the built-in sender can't reach patients) and this repo is public, so a listed
+  email with no account could be claimed by anyone. The owner asked for drchandnikapoor@gmail.com (and possibly another
+  Chandni Gmail) on 2026-12-07; it had no account, so it was added and removed again the same day (migration
+  `20261207080000_owners_only_existing_accounts`). Add it only after Chandni signs up and the owner confirms the account.
   Doctor mapping: `ak_chat.DOC_EMAILS` / `EMAIL_DOC` and SQL `staff_doctor()`. In the SQL the owner list is in
   `owner_account`, `is_owner`, `is_staff`, `owner_name` (names), `lock_others`, `lock_reset`, `push_targets`,
   `call_doctors` and `call_invite` (labels "(Yahoo)", "(Gmail)", "(second account)") — migration
@@ -409,7 +413,7 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   `(select auth.uid())`/`(select auth.jwt())` in the feedback/app_reports policies; performance advisor clean except
   "unused index" notes and the old app_code backup tables), 20261203121000_feedback_owner_by_email,
   20261203140000_abha_insurance_articles_mind_food, 20261206120000_membership, 20261206150000_owner_fingerprint_lock,
-  20261206170000_sleep_activity, 20261207060000_more_owners_shared_chats.
+  20261206170000_sleep_activity, 20261207060000_more_owners_shared_chats, 20261207080000_owners_only_existing_accounts.
 - **Feedback owner** (fixed 2026-12-03): the feedback policies and the app used a fixed account id
   (`6ed2a32e…`) that no longer exists in auth.users, so nobody could read patients' feedback/contact messages.
   Now Dr. Anant's sign-in email decides (DB: same email as the app_reports policies; app: `fb_owner()` =

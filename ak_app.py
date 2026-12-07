@@ -157,10 +157,12 @@ def fee_text(role):
 def person(care, role):
  return next((c for c in care if c["role"] == role), None)
 # Owner accounts (owner's decisions 2026-12-02 and 2026-12-07): Dr. Anant Kapoor; Dr. Siddharth Kapoor (two spellings);
-# Dr. Anil Kapoor (Yahoo + Gmail); Chandni Kapoor (two Gmails). Which doctor an account is: ak_chat.DOC_EMAILS.
+# Dr. Anil Kapoor (Yahoo + Gmail); Chandni Kapoor. Which doctor an account is: ak_chat.DOC_EMAILS.
 # Same list as the SQL is_owner()/owner_account()/is_staff()/push_targets()/call_doctors()/call_invite()/lock_*().
+# SAFETY: only add an email that ALREADY has an account the owner has confirmed. Sign-up does not prove the person owns
+# the email (Supabase "Confirm email" is off) and this repo is public, so a listed email with no account could be claimed.
 OWNER_EMAILS = {"doctoranantkapoor@gmail.com", "doctorsiddarthkapoor@gmail.com", "doctorsiddharthkapoor@gmail.com",
-                "chandnikapoor.mbd@gmail.com", "drchandnikapoor@gmail.com", "kapoor.anil23@yahoo.com", "kapoorartianil508@gmail.com"}
+                "chandnikapoor.mbd@gmail.com", "kapoor.anil23@yahoo.com", "kapoorartianil508@gmail.com"}
 SERVICES = {
  "video": ("video", "Dr. Anil Kapoor", "Video call with Dr. Anil Kapoor", 1200, "Telehealth video call"),
  "video_intl": ("video", "Dr. Anil Kapoor", "International video call with Dr. Anil Kapoor", 2500, "International video call"),
