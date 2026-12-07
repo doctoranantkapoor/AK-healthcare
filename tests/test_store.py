@@ -51,4 +51,7 @@ bad = [x["src"] for x in man["screenshots"] if requests.get(B + x["src"]).conten
 check("every screenshot file exists (public/shots)", not bad, bad)
 al = requests.get(B + "/.well-known/assetlinks.json")
 check("Android link file is JSON", al.status_code == 200 and isinstance(al.json(), list) and "json" in al.headers.get("Content-Type", ""))
+ct, ab = requests.get(B + "/contact").text, requests.get(B + "/about").text
+check("contact + about: clinic name, address, registration and HFR", all(x in ct and x in ab for x in ("Kapoor Clinic", "Palia Kalan", "RMEE2108430", "IN0911572051")))
+check("no doctor's mobile number on public pages", not any(c.isdigit() and len(c) == 10 for c in __import__("re").findall(r"\b\d{10}\b", ct + ab + ins + pub)))
 print(f"\n{ok} passed, {fail} failed")

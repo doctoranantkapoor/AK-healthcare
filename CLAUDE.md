@@ -148,7 +148,8 @@ Migration `20261203140000_abha_insurance_articles_mind_food` (applied). Every ne
   Owners see every rule and brand at `/rx-pairs` (a doctor should review it). No-blame wording: never tells anyone to stop.
 - **ABHA** `/abha`: number (14 digits, shown 91-1234-5678-9012) and address (`@abdm`) on `profiles`; shown on the emergency
   card, the report for my doctor and claim papers; explainer + link to abha.abdm.gov.in. Real ABDM linking needs HFR (clinic),
-  HPR (both doctors) and ABDM sandbox keys (owner pastes them into Vercel), not built yet.
+  HPR (both doctors) and ABDM sandbox keys (owner pastes them into Vercel), not built yet. HFR and HPR IDs now exist
+  (see "The clinic" under App stores); only the ABDM sandbox keys are missing.
 - **Insurance** `/insurance` (`insurance_policies`, max 10): records only, **the app never sells insurance** (IRDAI).
   On the emergency card. `/insurance/claim` = printable claim papers (paid bookings, receipt numbers, diagnosis, medicines,
   tests, total, ABHA, policy). Sums use Indian grouping (`inr()`: ₹5,00,000).
@@ -269,6 +270,15 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   or the app shows a browser bar. The same file goes to Samsung Galaxy Store.
 - **Store pictures** in `store/` (not deployed: `.vercelignore`): `store/screenshots/` play/iphone/ipad/wide sets of 7
   pages (sample patient "Riya Sharma"), `store/graphics/` feature graphic 1024×500, Play icon 512, Windows logo 300.
+- **The clinic** (owner sent its registration board 2026-12-07): **Kapoor Clinic**, Nighasan Road, opposite Kamal Cinema,
+  Indra Nagar, Palia Kalan, Kheri (UP); owner and in-charge Dr. Anil Kumar Kapoor; allopathic OPD, general and dental,
+  X-ray and ultrasound, no beds. Clinical establishment registration RMEE2108430 (valid till 04/12/2030); **ABDM HFR ID
+  IN0911572051**. Doctors on the board: Dr. A. K. Kapoor (reg. 17204, HPR 71-6502-6474-3044), Dr. Siddharth Kapoor
+  (reg. 8047, HPR 71-3030-7417-0046), **Dr. Chandni Kapoor (reg. 6996, HPR 71-2411-6106-5739)** (in the app she is
+  an owner, not a bookable doctor: asked the owner). Constants `CLINIC_*` in `ak_app.py`; `CLINIC_CARD` on /contact and
+  /about; clinic-visit bookings show the address. The two doctors' registration numbers were put in `doctor_profiles`.
+  **The board's mobile number is Dr. Anil's personal number: never on the website, store pages or in this repo.**
+  Store developer name: waiting for the owner to confirm (Kapoor Clinic?) and its company type (Apple wants a legal entity).
 - Still to do: Windows MSIX (needs the 3 Partner Center identity values), iPhone/iPad app (native wrapper with APNs push,
   built on a GitHub Actions Mac once the Apple account exists; a bare web wrapper is rejected under guideline 4.2),
   a reviewer test account at submission.

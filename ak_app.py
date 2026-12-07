@@ -252,7 +252,8 @@ def booking_summary(b, finished=False):
  pay = f'<div class="muted sm">Paid online. Payment ID <span class="mono">{esc(b["pay_id"])}</span></div>' if b.get("pay_id") else ""
  if b.get("member_discount"):
   pay = f'<div class="muted sm"><span>Member price:</span> {int(b["member_discount"])}% <span>off</span></div>' + pay
- return f'<div class="card bk">{doc_head(b)}<div class="bk-grid">{grid}</div>{soon}{booking_steps(b, finished)}{pay}</div>'
+ where = "" if b["kind"] == "video" else f'<div class="muted sm" style="margin-top:8px"><span>Clinic address:</span> <span>{CLINIC_NAME}</span>, <span>{CLINIC_ADDR}</span></div>'
+ return f'<div class="card bk">{doc_head(b)}<div class="bk-grid">{grid}</div>{where}{soon}{booking_steps(b, finished)}{pay}</div>'
 def change_controls(b, nxt=""):
  """Move or cancel a booking. Works for the patient and for reception."""
  if b["status"] == "cancelled":
@@ -598,6 +599,14 @@ LOGO = '<svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg
 # Dr. Siddharth's personal phone and email are deliberately NOT shown publicly (owner's decision): patients
 # contact the clinic through the in-app Feedback page instead.
 LEGAL_NAME = "SIDDHARTH KAPOOR"
+# The clinic, from its registration board (owner 2026-12-07). Public facts only: never add the owner's mobile number.
+CLINIC_NAME = "Kapoor Clinic"
+CLINIC_ADDR = "Nighasan Road, opposite Kamal Cinema, Indra Nagar, Palia Kalan, Kheri, Uttar Pradesh"
+CLINIC_REG = "RMEE2108430"   # clinical establishment registration, valid till 4 Dec 2030
+CLINIC_HFR = "IN0911572051"  # ABDM Health Facility Registry ID
+CLINIC_CARD = (f'<b>{CLINIC_NAME}</b><br><span>{CLINIC_ADDR}</span><br>'
+               f'<span>Clinic registration</span> <span class="mono">{CLINIC_REG}</span><br>'
+               f'<span>ABDM facility ID (HFR)</span> <span class="mono">{CLINIC_HFR}</span>')
 CONTACT_HOW = 'sign in and send us a message from the <a class="link" href="/feedback">Feedback page</a>'
 FOOT_LINKS = ('<a href="/">Home</a><a href="/about">About us</a><a href="/pricing">Pricing</a><a href="/contact">Contact us</a>'
  '<a href="/privacy">Privacy policy</a><a href="/terms">Terms &amp; conditions</a><a href="/refunds">Refund &amp; cancellation</a>'
@@ -3424,6 +3433,7 @@ def price_list():
 def contact_page():
  return info_page("Contact us", "We are happy to help.", [
   ("Business", f"AK Healthcare is operated by <b>{LEGAL_NAME}</b>."),
+  ("Our clinic", CLINIC_CARD),
   ("Send us a message", f"{CONTACT_HOW[0].upper() + CONTACT_HOW[1:]}. Only the clinic reads these messages, and we usually reply within 1 to 2 working days."),
   ("Talk to your doctor", "After you book and pay for a consultation, you can chat with your doctor inside the app, or join your video call from your booking page."),
   ("Doctors", "Dr. Anil Kapoor: appointments and video calls.<br>Dr. Siddharth Kapoor (dentist): appointments."),
@@ -3437,6 +3447,7 @@ def about_page():
  return info_page("About us", "Who we are and what we do.", [
   ("Who we are", f"AK Healthcare is a personal health app and online doctor booking service, operated by <b>{LEGAL_NAME}</b>."),
   ("Our doctors", 'Dr. Anil Kapoor sees patients in person and by video call. Dr. Siddharth Kapoor is our dentist and sees patients in person.<br><a class="link" href="/doctors">Meet our doctors</a>'),
+  ("Our clinic", CLINIC_CARD),
   ("What you can do", "Keep your blood pressure, sugar and other readings, get medicine reminders, store your reports, ask our AI helper general health questions, and book and pay for doctor appointments and video calls online."),
   ("What it costs", 'Using the app is free. You pay only for the doctor consultations you book. See <a class="link" href="/pricing">Pricing</a>.'),
   ("Contact", 'See our <a class="link" href="/contact">Contact us</a> page.'),

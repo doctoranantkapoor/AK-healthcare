@@ -904,6 +904,13 @@ HI_PAIRS = (
     ("Scroll down and tap Delete my account.", "नीचे स्क्रॉल करें और 'मेरा अकाउंट हटाएँ' पर टैप करें।"),
     ("Choose a new password", "नया पासवर्ड चुनें"),
     ("How to delete your account", "अपना अकाउंट कैसे हटाएँ"),
+    # the clinic (Contact, About, clinic-visit bookings)
+    ("Our clinic", "हमारा क्लिनिक"),
+    ("Nighasan Road, opposite Kamal Cinema, Indra Nagar, Palia Kalan, Kheri, Uttar Pradesh", "निघासन रोड, कमल सिनेमा के सामने, मो. इन्द्रानगर, पलिया कलाँ, खीरी, उत्तर प्रदेश"),
+    ("Clinic registration", "क्लिनिक रजिस्ट्रेशन"),
+    ("ABDM facility ID (HFR)", "ABDM फ़ैसिलिटी ID (HFR)"),
+    ("Clinic address:", "क्लिनिक का पता:"),
+    ("Kapoor Clinic", "कपूर क्लीनिक"),
     # /install: on every phone, tablet and computer
     ("Install the app", "ऐप इंस्टॉल करें"),
     ("On your phone, tablet or computer", "अपने फ़ोन, टैबलेट या कंप्यूटर पर"),
