@@ -203,6 +203,11 @@ def rpc(fn, a, u):
     if fn in ("due_refills", "due_missed", "due_visit_reminders", "due_followups"):
         return S.get("fake_" + fn, [])
     uid = u["id"] if u else None
+    if fn == "delete_my_account":  # like the SQL: owners refused; the sign-in stops working
+        if not u or u["email"] in A.OWNER_EMAILS: return {"_err": "owner accounts cannot be deleted here"}
+        S.setdefault("deleted", []).append(uid)
+        for t in [t for t, x in USERS.items() if x["id"] == uid]: USERS.pop(t)
+        return None
     if fn == "call_start":
         b = S["bookings"].get(a["p_booking"])
         if not b or b["user_id"] != uid: return {"error": "notfound"}

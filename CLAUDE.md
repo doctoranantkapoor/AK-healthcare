@@ -240,6 +240,35 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   (fever/cough, BP/sugar/thyroid, child, stomach/skin/pain, stress/sleep/mood → Dr. Anil; teeth → Dr. Siddharth; chest
   pain/breathing/fainting → Call 112) show that doctor's book buttons.
 
+## App stores (owner 2026-12-07: "Play Store, App Store, Microsoft Store, every store"; "used on everything") — `ak_store.py`, `android/`, `store/`
+- The owner's company is registered. The store accounts are the owner's to make (I never enter payments or passwords):
+  D-U-N-S (free, via Apple's lookup) → Google Play Console **Organization** (US$25) → Samsung Galaxy Store seller (free) →
+  Microsoft Partner Center **Company** (free since May 2026) → Apple Developer **Organization** (US$99/yr; guideline
+  5.1.1(ix): health apps only from legal entities). Owner's guide with copy-paste texts (EN/HI), pictures and form
+  answers: https://claude.ai/artifact/T4g5JEf9K29gD2Gro2aj2a (source `store/guide.html`).
+- **Delete my account** (both stores require it in the app; Google also wants a web page): `/account/delete` (public steps
+  when signed out; form with a tick box when signed in; small link under Sign out on Me; owners refused). DB
+  `delete_my_account()` (migration `20261207120000_delete_my_account`, SECURITY DEFINER): deletes the patient's own health
+  rows, removes identities/sessions and soft-deletes the auth user (email `deleted-<uid>@deleted.invalid`, banned) so the
+  records the clinic must keep stay valid: bookings/payments/receipts, visit notes, pre-visit forms, doctor chats, calls
+  and recordings, doctor checks, memberships. Report files are dropped first through Storage. Test: `tests/test_store.py`.
+- **/install** (public, footer link + Me row): one-tap Install button when the browser offers it (`beforeinstallprompt`),
+  steps for iPhone/iPad, Android (Samsung, Nokia, Xiaomi, …), Windows and Mac; opens the visitor's device first.
+- **Manifest** `/manifest.webmanifest`: id, description, categories, shortcuts, `screenshots` from `static/store/`
+  (`phone-N-1080x1920.png`, `wide-N-1920x1080.png`, read by `store_shots()`). Icons 48–1024 px are real files in
+  `static/icons/` (full-bleed red square, logo inside the maskable safe zone); `_icon_resp()` falls back to `_make_png`.
+- **Android app** (`android/`, Bubblewrap TWA, package `site.akhealthcare.app`, minSdk 24, target 36, notifications on,
+  Custom Tabs fallback): see `android/README.md`. Built and signed 2026-12-07 as version 1.0.0 (code 1). **The upload key
+  `ak-upload.jks` and its password were given to the owner and are never committed** (`.gitignore` has `*.jks`).
+  `/.well-known/assetlinks.json` lists `ANDROID_CERTS` (upload key SHA-256 `6B:07:…:8E:E0`); after the first Play upload
+  add the Play App Signing SHA-256 (Play Console → App signing) to `ANDROID_CERTS` or the env var `ANDROID_CERT_SHA256`,
+  or the app shows a browser bar. The same file goes to Samsung Galaxy Store.
+- **Store pictures** in `store/` (not deployed: `.vercelignore`): `store/screenshots/` play/iphone/ipad/wide sets of 7
+  pages (sample patient "Riya Sharma"), `store/graphics/` feature graphic 1024×500, Play icon 512, Windows logo 300.
+- Still to do: Windows MSIX (needs the 3 Partner Center identity values), iPhone/iPad app (native wrapper with APNs push,
+  built on a GitHub Actions Mac once the Apple account exists; a bare web wrapper is rejected under guideline 4.2),
+  a reviewer test account at submission.
+
 ## Doctor chat — code in `ak_chat.py`, rules in SQL (`doctor_chat` policies, `chat_unlocked`, `chat_open`)
 - The chat appears only **after the appointment time has passed AND it is paid** (online or clinic-confirmed), and only
   with that appointment's doctor: Dr. Anil only, Dr. Siddharth only, or both. Typed and voice messages (≤5 min, `chat-audio`).
@@ -438,7 +467,8 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   `(select auth.uid())`/`(select auth.jwt())` in the feedback/app_reports policies; performance advisor clean except
   "unused index" notes and the old app_code backup tables), 20261203121000_feedback_owner_by_email,
   20261203140000_abha_insurance_articles_mind_food, 20261206120000_membership, 20261206150000_owner_fingerprint_lock,
-  20261206170000_sleep_activity, 20261207060000_more_owners_shared_chats, 20261207080000_owners_only_existing_accounts.
+  20261206170000_sleep_activity, 20261207060000_more_owners_shared_chats, 20261207080000_owners_only_existing_accounts,
+  20261207120000_delete_my_account.
 - **Feedback owner** (fixed 2026-12-03): the feedback policies and the app used a fixed account id
   (`6ed2a32e…`) that no longer exists in auth.users, so nobody could read patients' feedback/contact messages.
   Now Dr. Anant's sign-in email decides (DB: same email as the app_reports policies; app: `fb_owner()` =

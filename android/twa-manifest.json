@@ -1,0 +1,73 @@
+{
+  "packageId": "site.akhealthcare.app",
+  "host": "akhealthcare.site",
+  "name": "AK Healthcare",
+  "launcherName": "AK Health",
+  "display": "standalone",
+  "themeColor": "#D32F2F",
+  "themeColorDark": "#B71C1C",
+  "navigationColor": "#FFFFFF",
+  "navigationColorDark": "#000000",
+  "navigationDividerColor": "#F3DCDC",
+  "navigationDividerColorDark": "#000000",
+  "backgroundColor": "#FFF9F9",
+  "enableNotifications": true,
+  "startUrl": "/",
+  "iconUrl": "https://akhealthcare.site/icon-512.png",
+  "maskableIconUrl": "https://akhealthcare.site/icon-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./ak-upload.jks",
+    "alias": "ak-upload"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [
+    {
+      "name": "My medicines",
+      "shortName": "Medicines",
+      "url": "/meds",
+      "chosenIconUrl": "https://akhealthcare.site/icon-96.png"
+    },
+    {
+      "name": "See a doctor",
+      "shortName": "Doctor",
+      "url": "/doctor",
+      "chosenIconUrl": "https://akhealthcare.site/icon-96.png"
+    },
+    {
+      "name": "My readings",
+      "shortName": "Readings",
+      "url": "/vitals",
+      "chosenIconUrl": "https://akhealthcare.site/icon-96.png"
+    },
+    {
+      "name": "Ask a health question",
+      "shortName": "Ask AI",
+      "url": "/helper",
+      "chosenIconUrl": "https://akhealthcare.site/icon-96.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://akhealthcare.site/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://akhealthcare.site/",
+  "minSdkVersion": 24,
+  "orientation": "default",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [
+    "www.akhealthcare.site"
+  ],
+  "retainedBundles": [],
+  "protocolHandlers": [],
+  "fileHandlers": [],
+  "displayOverride": [],
+  "appVersion": "1.0.0"
+}

@@ -1,0 +1,261 @@
+<title>AK Healthcare Store Guide</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a checklist the clinic owner follows, store by store
+   IDEA a route map: the app travels from the website to every store, each stop shows what is done and what waits
+   PICTURE the route of five stores across the first screen, each stop with its status
+   COLOUR white ground, ink, clinic red #D32F2F leading, light red tints, grey for "waiting"
+   TYPE Figtree 800 titles + Figtree text
+   LAYOUT laptop: title then full-width route, then steps beside copy texts; phone: route turns vertical */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#140b0c);--ink:light-dark(#231213,#f6eaea);--mut:light-dark(#6f5557,#c9b3b4);--red:light-dark(#D32F2F,#ff6b62);--deep:light-dark(#B71C1C,#ff8a80);--tint:light-dark(#FDECEC,#2a1416);--line:light-dark(#F3DCDC,#3a2224);--card:light-dark(#fff,#1d1012)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.1;letter-spacing:-.01em;margin:0 0 14px;font-weight:800}
+h3{font-size:19px;margin:0 0 6px}
+p{margin:0 0 10px}
+.lead{font-size:18px;max-width:62ch}
+.mut{color:var(--mut)}
+a{color:var(--deep)}
+.route{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-top:26px}
+.route::before{content:"";position:absolute;left:4%;right:4%;top:22px;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--red) 0 20%,var(--line) 20% 100%)}
+.stop{position:relative;padding-top:56px}
+.dot{position:absolute;top:8px;left:0;width:34px;height:34px;border-radius:50%;background:var(--card);border:6px solid var(--line)}
+.stop.live .dot{border-color:var(--red);background:var(--red)}
+.stop.ready .dot{border-color:var(--red)}
+.stop h3{font-size:18px}
+.chip{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--tint);color:var(--deep);margin-bottom:6px}
+.chip.wait{background:light-dark(#f1eded,#2b2324);color:var(--mut)}
+.stop p{font-size:15px;color:var(--mut)}
+.red{background:var(--tint)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+ol.steps{list-style:none;padding:0;margin:0;display:grid;gap:14px;counter-reset:s}
+ol.steps>li{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px 14px 64px;position:relative;counter-increment:s}
+ol.steps>li::before{content:counter(s);position:absolute;left:16px;top:14px;width:34px;height:34px;border-radius:50%;background:var(--red);color:#fff;font-weight:800;display:grid;place-items:center}
+.need{font-size:15px;color:var(--mut);margin:6px 0 0;padding-left:18px}
+.cost{font-weight:700;white-space:nowrap}
+.copy{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:14px}
+.copy .top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.copy .lbl{font-weight:700}
+.copy .n{font-size:13px;color:var(--mut);font-weight:400;margin-left:6px}
+.txt{white-space:pre-wrap;font-size:15px;max-height:260px;overflow:auto;overflow-wrap:anywhere}
+button{font:inherit;font-weight:700;font-size:15px;border:0;border-radius:99px;padding:9px 16px;min-height:40px;background:var(--red);color:#fff;cursor:pointer}
+button:hover{background:var(--deep)}
+button:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+.tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button{background:var(--card);color:var(--deep);border:1px solid var(--line)}
+.tabs button[aria-pressed=true]{background:var(--red);color:#fff;border-color:var(--red)}
+.qa{width:100%;border-collapse:collapse;font-size:15px}
+.qa th,.qa td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.qa th{width:38%;font-weight:600}
+.pics{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.pics img{height:300px;width:auto;border-radius:14px;border:1px solid var(--line);scroll-snap-align:start}
+.note{border-left:4px solid var(--red);padding:8px 14px;background:var(--tint);border-radius:0 12px 12px 0;margin:14px 0}
+@media(max-width:820px){.grid2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.route{grid-template-columns:minmax(0,1fr);gap:4px}.route::before{left:15px;right:auto;top:12px;bottom:12px;width:6px;height:auto;background:linear-gradient(180deg,var(--red) 0 16%,var(--line) 16% 100%)}.stop{padding:4px 0 14px 54px}.dot{top:4px}.qa th{width:44%}.pics img{height:240px}}
+</style>
+
+<section class="band"><div class="in">
+<h1>AK Healthcare in every app store</h1>
+<p class="lead">Today anyone can install the app from the website on any phone, iPad, laptop or computer. The store versions need your company's store accounts. Everything else is ready or being built.</p>
+<div class="route" aria-label="Where the app is now">
+<div class="stop live"><span class="dot"></span><span class="chip">Live today</span><h3>Website install</h3><p>Every phone, iPad, laptop and computer: akhealthcare.site/install</p></div>
+<div class="stop ready"><span class="dot"></span><span class="chip">App file ready</span><h3>Google Play</h3><p>Android phones and tablets. Waiting for your Play Console account.</p></div>
+<div class="stop ready"><span class="dot"></span><span class="chip">App file ready</span><h3>Samsung Galaxy Store</h3><p>Same Android file. Waiting for a free Samsung seller account.</p></div>
+<div class="stop"><span class="dot"></span><span class="chip wait">Needs your account</span><h3>Microsoft Store</h3><p>Windows laptops and desktops. I make the file within a day of getting 3 values from you.</p></div>
+<div class="stop"><span class="dot"></span><span class="chip wait">Needs your account</span><h3>App Store</h3><p>iPhone and iPad. I build it with real iPhone notifications once Apple approves you.</p></div>
+</div>
+</div></section>
+
+<section class="band red"><div class="in grid2">
+<div>
+<h2>Your sign-ups, in this order</h2>
+<ol class="steps">
+<li><h3>D-U-N-S number <span class="cost">· free</span></h3>
+<p>A 9-digit company number. Google and Apple both ask for it. Request it through <a href="https://developer.apple.com/enroll/duns-lookup/">Apple's D-U-N-S lookup</a>. If the company already has one, use it.</p>
+<ul class="need"><li>Company legal name and address exactly as on the registration papers</li><li>Takes about 5 working days, sometimes up to 30</li></ul></li>
+<li><h3>Google Play Console <span class="cost">· US$25 once</span></h3>
+<p><a href="https://play.google.com/console/signup">play.google.com/console/signup</a> → choose <b>An organization</b>.</p>
+<ul class="need"><li>D-U-N-S number, website akhealthcare.site, ID of the account owner</li><li>A contact email and phone that will show on the store page: use clinic support ones, never the doctors' personal numbers</li><li>A Google account the clinic will keep</li></ul></li>
+<li><h3>Samsung Galaxy Store <span class="cost">· free</span></h3>
+<p><a href="https://seller.samsungapps.com/">seller.samsungapps.com</a> → register as a company seller. Same Android file as Google Play.</p></li>
+<li><h3>Microsoft Partner Center <span class="cost">· free for companies since May 2026</span></h3>
+<p><a href="https://storedeveloper.microsoft.com/">storedeveloper.microsoft.com</a> → <b>Company</b>. Then reserve the name AK Healthcare and send me 3 lines from <i>Product identity</i>: Package/Identity/Name, Package/Identity/Publisher, Publisher display name.</p></li>
+<li><h3>Apple Developer Program <span class="cost">· US$99 a year</span></h3>
+<p><a href="https://developer.apple.com/programs/enroll/">developer.apple.com/programs/enroll</a> → <b>Organization</b>. Apple only accepts health apps from companies, so this is the right account.</p>
+<ul class="need"><li>D-U-N-S number, website, an Apple Account with two-step sign-in</li><li>You must be allowed to sign for the company. Apple may phone you.</li></ul></li>
+</ol>
+<div class="note">Never type card numbers or passwords into a chat with me. You do the payments and sign-ins; I prepare everything else.</div>
+</div>
+<div>
+<h2>Copy these into the stores</h2>
+<div class="tabs" role="group" aria-label="Language"><button type="button" id="t-en" aria-pressed="true">English</button><button type="button" id="t-hi" aria-pressed="false">हिन्दी</button></div>
+<div id="copies"></div>
+</div>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>Pictures ready for the store pages</h2>
+<div class="pics" tabindex="0" aria-label="Store pictures">
+<img src="img/feature.png" alt="Store banner: AK Healthcare, your doctor and dentist in your phone" style="height:auto;max-height:300px;width:min(612px,86vw)">
+<img src="img/p1.png" alt="Home screen"><img src="img/p2.png" alt="See a doctor"><img src="img/p3.png" alt="My health"><img src="img/p4.png" alt="My readings">
+</div>
+<p class="mut" style="margin-top:10px">Also made: phone (1080×1920), iPhone (1290×2796), iPad (2048×2732) and computer (1920×1080) sets, the 512 px store icon and the 300 px Windows logo. The names in the pictures are sample patients.</p>
+</div></section>
+
+<section class="band red"><div class="in grid2">
+<div>
+<h2>Answers for the store forms</h2>
+<table class="qa"><tbody>
+<tr><th>Category</th><td>Medical</td></tr>
+<tr><th>Privacy policy</th><td>https://akhealthcare.site/privacy</td></tr>
+<tr><th>Delete account page</th><td>https://akhealthcare.site/account/delete (also inside the app: Me → Delete my account)</td></tr>
+<tr><th>Support page</th><td>https://akhealthcare.site/help</td></tr>
+<tr><th>Ads</th><td>No ads</td></tr>
+<tr><th>Target age</th><td>18 and over. Parents book for children from their own account.</td></tr>
+<tr><th>Sign-in for the reviewer</th><td>I make a test patient account with no real data when you submit</td></tr>
+<tr><th>Users talk to each other?</th><td>Yes: patients chat and video call with the clinic's doctors</td></tr>
+<tr><th>Payments</th><td>Consultation fees through Cashfree. Apple allows this for doctor consultations (person-to-person services)</td></tr>
+<tr><th>Medical device?</th><td>Suggested: No. The app does not diagnose; doctors decide. Your decision.</td></tr>
+</tbody></table>
+</div>
+<div>
+<h2>Data the app collects</h2>
+<p class="mut">For Google's Data safety form and Apple's App Privacy. Nothing is sold, shared for ads or used to track people. All data travels encrypted. People can delete their account.</p>
+<table class="qa"><tbody>
+<tr><th>Name, email, phone</th><td>Account and bookings</td></tr>
+<tr><th>Health and fitness</th><td>Readings, medicines, sleep, walking, water, food, periods, mood checks</td></tr>
+<tr><th>Messages</th><td>Chats with the doctor</td></tr>
+<tr><th>Photos, videos, audio</th><td>Teeth photos, reports, voice messages, call recordings</td></tr>
+<tr><th>Files</th><td>Reports, X-rays and scans the patient uploads</td></tr>
+<tr><th>Purchase history</th><td>Bookings and receipts. Card details go to Cashfree only</td></tr>
+<tr><th>Rough location</th><td>Country only, for the international video call fee. Not stored</td></tr>
+<tr><th>Device ID</th><td>The notification address of the phone</td></tr>
+</tbody></table>
+<p class="mut" style="margin-top:10px">Services that work for the clinic (database, AI, payments, call relay) are not "sharing" in the stores' meaning.</p>
+</div>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>What I do once each account exists</h2>
+<ol class="steps">
+<li><b>Google Play and Samsung:</b> you upload the app file I sent you; I give you each click. Then I add Google's signing fingerprint to the website so the app opens full screen.</li>
+<li><b>Microsoft Store:</b> I make the Windows file from your 3 values; you upload it.</li>
+<li><b>App Store:</b> I build the iPhone and iPad app on a Mac in the cloud, add real iPhone notifications, and send it to Apple for you to approve.</li>
+<li>Every improvement to the website reaches every store app at once. New uploads are only needed for a new icon or name.</li>
+</ol>
+</div></section>
+
+<script>{
+const T={en:[
+["App name","AK Healthcare"],
+["Short description (Google, 80 max)","Doctor and dentist visits, video calls, medicine reminders and health records"],
+["Subtitle (Apple, 30 max)","Your doctor and dentist"],
+["Keywords (Apple, 100 max)","doctor,dentist,video call,medicine reminder,BP,sugar,diabetes,health records,clinic,telemedicine"],
+["Full description",`AK Healthcare puts your own doctor and dentist in your phone. Book a video call or a clinic visit with Dr. Anil Kapoor (doctor) or Dr. Siddharth Kapoor (dentist), pay safely, and get reminders for your medicines and appointments. In English and Hindi.
+
+SEE YOUR DOCTOR
+• Video call with your doctor inside the app at your booked time
+• Book a clinic visit or a dental visit
+• Chat with your doctor after a paid appointment
+• The doctor's notes and prescription in the app, ready to print
+• Reminders the day before and one hour before, receipts and calendar
+
+MEDICINES
+• A reminder at every dose time, even when the app is closed
+• Tick a dose with one tap, and a second reminder if you forget
+• See how many doses are left before you run out
+• Family alerts: a family member can be told when a dose is missed
+• Alerts for medicine pairs to ask your doctor about
+
+READINGS AND RECORDS
+• Blood pressure, sugar, weight, heart rate, oxygen and temperature with charts
+• Reports, X-rays and scans in one place
+• A one-page report to show your doctor
+• Emergency card with blood group, allergies and who to call
+• ABHA number, insurance policies and vaccine records
+• Water, food, sleep, walking and period logs
+• Download all your data at any time
+
+ASK A HEALTH QUESTION
+• Ask the AI in English or Hindi. If you allow it, it knows your readings
+• Ask the doctor to check any AI answer, free
+• Send teeth photos to Dr. Siddharth Kapoor
+• The AI never suggests medicines. Only your doctor decides.
+
+FOR THE WHOLE FAMILY
+• Book for your children, parents or partner
+• Large text for easy reading
+
+PRIVATE AND SAFE
+• Only you see your health data, unless you share it with your doctor
+• Delete your account from the app at any time
+• Video consultations are recorded for your medical record. Only the clinic can watch them.
+
+In an emergency, call 112. AK Healthcare is not an emergency service.`]],
+hi:[
+["App name","AK Healthcare"],
+["Short description (Google, 80 max)","डॉक्टर-डेंटिस्ट से वीडियो कॉल, क्लिनिक विज़िट, दवा रिमाइंडर और हेल्थ रिकॉर्ड"],
+["Full description",`AK Healthcare आपके अपने डॉक्टर और डेंटिस्ट को आपके फ़ोन में लाता है। डॉ. अनिल कपूर (डॉक्टर) या डॉ. सिद्धार्थ कपूर (डेंटिस्ट) के साथ वीडियो कॉल या क्लिनिक विज़िट बुक करें, सुरक्षित तरीके से पेमेंट करें, और दवाइयों और अपॉइंटमेंट के रिमाइंडर पाएँ। हिन्दी और अंग्रेज़ी में।
+
+अपने डॉक्टर से मिलें
+• बुक किए गए समय पर ऐप में ही डॉक्टर से वीडियो कॉल
+• क्लिनिक विज़िट या डेंटल विज़िट बुक करें
+• पेमेंट वाली अपॉइंटमेंट के बाद डॉक्टर से चैट
+• डॉक्टर के नोट्स और पर्चा ऐप में, प्रिंट के लिए तैयार
+• एक दिन पहले और एक घंटा पहले रिमाइंडर, रसीद और कैलेंडर
+
+दवाइयाँ
+• हर खुराक के समय रिमाइंडर, ऐप बंद होने पर भी
+• एक टैप में खुराक पर टिक करें, भूल जाएँ तो दोबारा रिमाइंडर
+• दवा खत्म होने से पहले पता चले कि कितनी खुराक बची हैं
+• फ़ैमिली अलर्ट: खुराक छूटने पर परिवार के किसी सदस्य को बताया जा सकता है
+• दवाइयों के ऐसे जोड़ों का अलर्ट जिनके बारे में डॉक्टर से पूछना चाहिए
+
+रीडिंग और रिकॉर्ड
+• ब्लड प्रेशर, शुगर, वज़न, धड़कन, ऑक्सीजन और तापमान, चार्ट के साथ
+• रिपोर्ट, एक्स-रे और स्कैन एक जगह
+• डॉक्टर को दिखाने के लिए एक पेज की रिपोर्ट
+• इमरजेंसी कार्ड: ब्लड ग्रुप, एलर्जी और किसे कॉल करें
+• ABHA नंबर, इंश्योरेंस पॉलिसी और वैक्सीन रिकॉर्ड
+• पानी, खाना, नींद, चलना और पीरियड्स का रिकॉर्ड
+• अपना पूरा डेटा कभी भी डाउनलोड करें
+
+सेहत का सवाल पूछें
+• AI से हिन्दी या अंग्रेज़ी में पूछें। आप अनुमति दें तो उसे आपकी रीडिंग पता होती हैं
+• किसी भी AI जवाब को डॉक्टर से मुफ़्त जाँच करवाएँ
+• दाँतों की फ़ोटो डॉ. सिद्धार्थ कपूर को भेजें
+• AI कभी दवा नहीं बताता। दवा सिर्फ़ आपके डॉक्टर तय करते हैं।
+
+पूरे परिवार के लिए
+• बच्चों, माता-पिता या जीवनसाथी के लिए बुकिंग
+• आसानी से पढ़ने के लिए बड़े अक्षर
+
+प्राइवेट और सुरक्षित
+• आपका हेल्थ डेटा सिर्फ़ आप देखते हैं, जब तक आप उसे डॉक्टर से शेयर न करें
+• ऐप से कभी भी अपना अकाउंट हटाएँ
+• वीडियो कंसल्टेशन आपके मेडिकल रिकॉर्ड के लिए रिकॉर्ड होते हैं। उन्हें सिर्फ़ क्लिनिक देख सकता है।
+
+इमरजेंसी में 112 पर कॉल करें। AK Healthcare इमरजेंसी सेवा नहीं है।`]]};
+const box=document.getElementById('copies');
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function show(l){
+  box.innerHTML=T[l].map((x,i)=>`<div class="copy"><div class="top"><span class="lbl">${esc(x[0])}<span class="n">${[...x[1]].length} characters</span></span><button type="button" data-i="${i}">Copy</button></div><div class="txt" id="c-${l}-${i}">${esc(x[1])}</div></div>`).join('');
+  box.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    const t=T[l][+b.dataset.i][1];
+    const ok=()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1600);};
+    const sel=()=>{const r=document.createRange();r.selectNodeContents(document.getElementById(`c-${l}-${b.dataset.i}`));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected: press copy';};
+    try{navigator.clipboard.writeText(t).then(ok,sel);}catch(e){sel();}
+  });
+  document.getElementById('t-en').setAttribute('aria-pressed',l==='en');
+  document.getElementById('t-hi').setAttribute('aria-pressed',l==='hi');
+}
+document.getElementById('t-en').onclick=()=>show('en');
+document.getElementById('t-hi').onclick=()=>show('hi');
+show('en');
+}</script>

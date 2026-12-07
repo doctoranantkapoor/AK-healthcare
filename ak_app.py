@@ -526,7 +526,7 @@ _SAFE = ["/", "/doctor", "/health", "/health/:key", "/helper", "/account", "/med
          "/insurance", "/family", "/emergency-card", "/report", "/bmi", "/risk", "/cycle", "/vaccines", "/buddies", "/notes",
          "/notes/:id", "/checks", "/checks/:id", "/teeth", "/bodymap", "/check", "/pulse", "/plans", "/insights", "/journey",
          "/care", "/payments", "/booking/:id", "/manage", "/about", "/pricing", "/help", "/privacy", "/terms", "/contact",
-         "/refunds", "/delivery", "/feedback", "/call-test", "/share", "/login", "/recordings", "/sleep", "/move", "/breathe", "/refs"]
+         "/refunds", "/delivery", "/feedback", "/call-test", "/share", "/login", "/recordings", "/sleep", "/move", "/breathe", "/refs", "/install"]
 SPEC_RULES = ('<script type="speculationrules">'
               + json.dumps({"prefetch": [{"where": {"href_matches": _SAFE}, "eagerness": "moderate"}]}, separators=(",", ":"))
               + "</script>")
@@ -601,7 +601,7 @@ LEGAL_NAME = "SIDDHARTH KAPOOR"
 CONTACT_HOW = 'sign in and send us a message from the <a class="link" href="/feedback">Feedback page</a>'
 FOOT_LINKS = ('<a href="/">Home</a><a href="/about">About us</a><a href="/pricing">Pricing</a><a href="/contact">Contact us</a>'
  '<a href="/privacy">Privacy policy</a><a href="/terms">Terms &amp; conditions</a><a href="/refunds">Refund &amp; cancellation</a>'
- '<a href="/delivery">Shipping &amp; delivery</a><a href="/help">Help</a>')
+ '<a href="/delivery">Shipping &amp; delivery</a><a href="/help">Help</a><a href="/install">Install the app</a>')
 LEGAL_LINE = f'<div style="flex-basis:100%;text-align:center">AK Healthcare is operated by <b>{LEGAL_NAME}</b></div>'
 PAGE_ICONS = {
  "/about": "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-4M12 8h.01",
@@ -1675,6 +1675,7 @@ def account_page():
  ("/help", ak_home.I_HELP, "Help", "Answers to common questions"),
  ("/feedback", ak_home.I_MAIL, "Send feedback", "Tell the clinic what to fix or add"),
  ("/privacy", ak_home.I_LOCK, "Privacy", "How your data is kept safe"),
+ ("/install", ak_home.I_DOWN, "Install the app", "On your phone, tablet or computer"),
  ("/share", ak_home.I_HEART, "Share AK Healthcare", "Send the app to family and friends"),
  ))
  + ak_home.sec("My details")
@@ -1690,6 +1691,7 @@ def account_page():
  f'<label>Their number<input name="emergency_phone" value="{v("emergency_phone")}" inputmode="tel" maxlength="20"></label></div>'
  '<button class="btn">Save my details</button></form>'
  '<form method="post" action="/logout"><button class="btn ghost" style="width:100%">Sign out</button></form>'
+ + ak_store.account_link()
  )
  return page(body, None, True, ak_calls.push_script())
 @app.post("/account/save")
@@ -1919,7 +1921,7 @@ def privacy():
  ("Bookings are kept private.", "When you book, your name, the time and the payment ID are saved so we can confirm your payment. Card and UPI details are handled by Cashfree and never reach this app. Other patients cannot see your bookings."),
  ("Payments are made through Cashfree.", "This app never sees or stores your payment details. You pay securely online with UPI, card or net banking."),
  ("Light on data and energy.", "Pages are small, use your phone's own fonts and need no heavy scripts, so they load fast and use less power."),
- ("You are in control.", "You can delete any reading, medicine or visit. To remove your whole account, send us a message on the Feedback page."),
+ ("You are in control.", "You can delete any reading, medicine or visit. To delete your whole account, open Me and tap Delete my account. Payment receipts and consultation records (the doctor's notes, chats with the doctor and call recordings) are kept, as the law asks."),
  )
  items = "".join(f"<li><b>{a}</b><div class=\"muted\">{b}</div></li>" for a, b in pts)
  body = (
@@ -1928,6 +1930,7 @@ def privacy():
  f'<div class="card"><ol class="pts">{items}</ol></div>'
  '<p class="muted sm">The app is hosted on Vercel and its data is stored in Supabase. Like any website, the host keeps basic technical logs. AK Healthcare gives general information and does not diagnose.</p>'
  f'<p class="muted sm">This service is operated by {LEGAL_NAME}. For any privacy question or to delete your account, {CONTACT_HOW}.</p>'
+ '<p class="muted sm"><a class="link" href="/account/delete">How to delete your account</a></p>'
  + ('<a class="btn" href="/">Back home</a>' if signed else '<a class="btn" href="/login">Sign in</a>')
  )
  return page(body, None, signed)
@@ -3236,11 +3239,17 @@ def _make_png(n):
  return b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", struct.pack(">IIBBBBB", n, n, 8, 2, 0, 0, 0)) + ch(b"IDAT", zlib.compress(b"".join(rows), 9)) + ch(b"IEND", b"")
 
 
-ICON_SIZES = (180, 192, 512)
+# App icons (2026-12-07, for the app stores): the logo (white cross + heartbeat on a red square), full-bleed with the
+# drawing inside the safe zone, so the same file works as a normal icon, a maskable Android icon and the Apple icon.
+# Made once from the logo SVG and kept in static/icons (the old drawn-in-code cross is _make_png, kept as a fallback).
+ICON_SIZES = (48, 72, 96, 128, 144, 152, 167, 180, 192, 256, 384, 512, 1024)
+ICON_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "icons")
 
 
 def _icon_resp(n):
- r = app.response_class(_make_png(n), mimetype="image/png")
+ p = os.path.join(ICON_DIR, f"icon-{n}.png")
+ data = open(p, "rb").read() if os.path.exists(p) else _make_png(n)
+ r = app.response_class(data, mimetype="image/png")
  r.headers["Cache-Control"] = "public, max-age=86400"
  return r
 
@@ -3252,13 +3261,55 @@ def app_icon(n):
  return _icon_resp(n)
 
 
+APP_DESC = "Your doctor and dentist, in your phone. Video calls, clinic visits, medicine reminders, readings and health records."
+
+
 @app.get("/manifest.webmanifest")
 def app_manifest():
- d = {"name": "AK Healthcare", "short_name": "AK Health", "description": "Your private health companion.",
-      "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#FFF7F7", "theme_color": "#D32F2F",
-      "icons": [{"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
-                {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}
+ ic = lambda n, purpose: {"src": f"/icon-{n}.png", "sizes": f"{n}x{n}", "type": "image/png", "purpose": purpose}
+ sc = lambda name, url: {"name": name, "url": url, "icons": [ic(96, "any")]}
+ d = {"id": "/", "name": "AK Healthcare", "short_name": "AK Health", "description": APP_DESC,
+      "lang": "en-IN", "dir": "ltr", "start_url": "/", "scope": "/", "display": "standalone",
+      "background_color": "#FFF9F9", "theme_color": "#D32F2F", "categories": ["health", "medical", "lifestyle"],
+      "prefer_related_applications": False,
+      "icons": [ic(n, "any") for n in (48, 72, 96, 128, 144, 192, 256, 384, 512)] + [ic(192, "maskable"), ic(512, "maskable")],
+      "shortcuts": [sc("My medicines", "/meds"), sc("See a doctor", "/doctor"), sc("My readings", "/vitals"), sc("Ask a health question", "/helper")],
+      "screenshots": STORE_SHOTS}
  return app.response_class(json.dumps(d), mimetype="application/manifest+json")
+
+
+# Screenshots shown in the install box and used by the store packagers (static/store/). Filled in by store_shots().
+def store_shots():
+ out = []
+ for f in sorted(os.listdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "store"))) if os.path.isdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "store")) else []:
+  m = re.match(r"(phone|wide)-\d+-(\d+)x(\d+)\.png$", f)
+  if m:
+   out.append({"src": f"/static/store/{f}", "sizes": f"{m.group(2)}x{m.group(3)}", "type": "image/png",
+               "form_factor": "narrow" if m.group(1) == "phone" else "wide"})
+ return out
+
+
+STORE_SHOTS = store_shots()
+
+# Android app (Google Play, Samsung): Digital Asset Links let the app open akhealthcare.site full screen with no
+# browser bar. ANDROID_PACKAGE is the app's id in the stores; the fingerprints are public (the upload key's and the
+# Play App Signing key's SHA-256). Extra ones can come from the env var ANDROID_CERT_SHA256 (comma-separated).
+ANDROID_PACKAGE = "site.akhealthcare.app"
+ANDROID_CERTS = [
+ # upload key "ak-upload" (made 2026-12-07; the key file is with the owner, never in this repo)
+ "6B:07:D6:D4:6A:AD:2C:6D:B5:72:C9:00:76:FF:23:95:C6:45:C5:8E:34:DA:A3:37:EC:7B:C0:18:69:A2:8E:E0",
+ # add the Play App Signing key's SHA-256 here once Play Console shows it (Setup -> App signing)
+]
+
+
+@app.get("/.well-known/assetlinks.json")
+def assetlinks():
+ certs = ANDROID_CERTS + [c.strip() for c in os.environ.get("ANDROID_CERT_SHA256", "").split(",") if c.strip()]
+ d = [{"relation": ["delegate_permission/common.handle_all_urls"],
+       "target": {"namespace": "android_app", "package_name": ANDROID_PACKAGE, "sha256_cert_fingerprints": certs}}] if certs else []
+ r = app.response_class(json.dumps(d), mimetype="application/json")
+ r.headers["Cache-Control"] = "public, max-age=3600"
+ return r
 
 
 @app.route("/forgot", methods=["GET", "POST"])
@@ -4017,3 +4068,4 @@ import ak_member  # noqa: E402  membership: off until an owner switches it on; d
 import ak_lock  # noqa: E402  doctors' opt-in fingerprint/face lock (WebAuthn); the database enforces it
 import ak_well  # noqa: E402  sleep log, walking and exercise log, calm breathing
 import ak_refs  # noqa: E402  medical reference sites for the doctors, trusted reading for patients
+import ak_store  # noqa: E402  what the app stores need: "Delete my account" (+ the public how-to page)
