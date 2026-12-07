@@ -289,7 +289,10 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   "AK Healthcare" is only the app name. On the D&B India form, "Apple Developer" asks for an Apple tracking number
   that Apple doesn't document: pick "Google Developer" there, or use Apple's own lookup tool (same number, free).
   Done by the owner 2026-12-07: an Apple Account for AK Healthcare with the AK Healthcare Gmail (next: D-U-N-S through
-  Apple's lookup tool, then Apple Developer enrollment once the number reaches Apple).
+  Apple's lookup tool, then Apple Developer enrollment once the number reaches Apple). **In India, Apple enrollment
+  (and its D-U-N-S lookup) works only in the Apple Developer app on an iPhone/iPad/Mac**: the web page just says
+  "Enroll with the Apple Developer app". So the D-U-N-S goes through the D&B India form ("Google Developer" reason);
+  enrollment later on any Apple device signed in with the AK Healthcare Apple Account.
 - Still to do: Windows MSIX (needs the 3 Partner Center identity values), iPhone/iPad app (native wrapper with APNs push,
   built on a GitHub Actions Mac once the Apple account exists; a bare web wrapper is rejected under guideline 4.2),
   a reviewer test account at submission.
