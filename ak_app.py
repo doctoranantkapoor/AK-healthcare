@@ -323,6 +323,11 @@ def call_btn(c, label=None):
 def gpay_btn(note):
  g = PAY_QR[note][1].replace("upi://pay?", "intent://upi/pay?", 1) + "#Intent;scheme=upi;package=com.google.android.apps.nbu.paisa.user;end"
  return f'<a class="btn ghost" href="{esc(g)}">Pay with Google Pay</a>'
+def fold_older(items, show=5):
+ """A recent list: the newest few rows, the older ones folded under "Show older readings" (tidy pages, 2026-12-07)."""
+ if len(items) <= show + 1:
+  return "".join(items)
+ return "".join(items[:show]) + '<details class="more"><summary>Show older readings</summary>' + "".join(items[show:]) + "</details>"
 def del_form(table, rid):
  return (
  '<form class="inline" method="post" action="/delete" onsubmit="return confirm(\'Delete this?\')">'
@@ -955,11 +960,11 @@ def vitals_page():
  )
  # readings you take come first; the kinds you have never added sit below in small tiles
  cards = full + empty
- hist = "".join(
+ hist = fold_older([
  f'<div class="item"><div><b>{kind_info(v["kind"])[0]}</b> <span class="mono">{fmt_v(v)} {kind_info(v["kind"])[1]}</span>'
  f'<div class="muted sm">{fmt_dt(v["measured_at"])}{" · " + esc(v["source"]) if v["source"] != "manual" else ""}</div></div>{del_form("vitals", v["id"])}</div>'
  for v in vitals[:15]
- ) or '<p class="muted">Your readings will show here.</p>'
+ ]) or '<p class="muted">Your readings will show here.</p>'
  sel = request.args.get("kind", "")
  sel = sel if sel in KINDS else "blood_pressure"  # the reading people add most
  bp = sel == "blood_pressure"
@@ -1068,11 +1073,11 @@ def sugar_page():
  )
  + '<div class="muted sm">Ranges are general. What is right for you depends on whether you fasted or ate and on what Dr. Anil Kapoor has told you.</div></div>'
  )
- hist = "".join(
+ hist = fold_older([
  f'<div class="item"><div><b class="mono">{num(v["value"])} mg/dL</b>'
  f'<div class="muted sm">{fmt_dt(v["measured_at"])}{" · " + esc(v["source"]) if v["source"] != "manual" else ""}</div></div>{del_form("vitals", v["id"])}</div>'
  for v in gl[:10]
- )
+ ])
  hist_card = '<div class="card"><h3>Recent sugar readings</h3>' + hist + "</div>" if hist else ""
  # Order: latest sugar, add a reading, recent list; the meter, how-to and background are folded away.
  body = (
@@ -1611,8 +1616,12 @@ def staff_card(b, bits=None):
   utr = ""
  elif b.get("utr"):
   utr = f'<div class="sm">UPI reference: <b class="mono">{esc(b["utr"])}</b> for {rupees(b["amount"])}</div>'
- else:
+ elif b.get("pay_id") or b.get("paid_at"):
+  utr = '<div class="sm muted">Paid online</div>'
+ elif b["status"] == "awaiting_confirmation":
   utr = '<div class="sm muted">No UPI reference entered yet</div>'
+ else:  # waiting for payment, or confirmed by the clinic: nothing to show
+  utr = ""
  reach = ""
  if b.get("contact_phone") and b["status"] != "cancelled":
   ph = b["contact_phone"]
@@ -1644,23 +1653,31 @@ def account_page():
  body = (
  f'<div class="hero-card"><div class="between"><div><div class="lbl" style="color:rgba(255,255,255,.8)">My account</div><h1>{esc(g.user["name"] or "Welcome")}</h1>'
  f'<p>{esc(g.user["email"])}</p></div><div class="date" style="background:rgba(255,255,255,.2);color:#fff">{initial}</div></div></div>'
- + ak_home.rows((
+ # grouped like the hubs (owner's request 2026-12-07: "very organized"): account, records, settings, help, details
+ + ak_home.sec("My account") + ak_home.rows((
  ("/visits", ak_home.I_CAL, "My bookings", "Your appointments, past and upcoming"),
- *ak_member.account_rows(),
- *ak_lock.account_rows(),
- ("/family", ak_home.I_TEAM, "My family", "Book for your children, parents or partner"),
  ("/payments", I_RUPEE, "Payments and receipts", "Every payment, with a receipt to download"),
+ ("/family", ak_home.I_TEAM, "My family", "Book for your children, parents or partner"),
+ *ak_member.account_rows(),
+ ))
+ + ak_home.sec("My records") + ak_home.rows((
  ("/reports", ak_home.I_DOC, "My reports", "X-rays, scans and test reports"),
  ("/emergency-card", ak_home.I_SHIELD, "Emergency card", "Blood group, allergies and who to call"),
- ("/lang/" + ("en" if hi else "hi") + "?next=/account", ak_home.I_GLOBE, "Language: " + ("हिन्दी" if hi else "English"), "Tap to change to " + ("English" if hi else "हिन्दी")),
- ("/help", ak_home.I_HELP, "Help", "Answers to common questions"),
- ("/feedback", ak_home.I_MAIL, "Send feedback", "Tell the clinic what to fix or add"),
- ("/share", ak_home.I_HEART, "Share AK Healthcare", "Send the app to family and friends"),
- ("/privacy", ak_home.I_LOCK, "Privacy", "How your data is kept safe"),
  ("/export", ak_home.I_DOWN, "Download my data", "A copy of everything you saved"),
+ ))
+ + ak_home.sec("Settings") + ak_home.rows((
+ ("/lang/" + ("en" if hi else "hi") + "?next=/account", ak_home.I_GLOBE, "Language: " + ("हिन्दी" if hi else "English"), "Tap to change to " + ("English" if hi else "हिन्दी")),
+ *ak_lock.account_rows(),
  ))
  + reminder_card("Reminders and alerts", "Medicine reminders, appointment reminders and messages from your doctor arrive on this phone, even when the app is closed.")
  + text_size_card()
+ + ak_home.sec("Help and privacy") + ak_home.rows((
+ ("/help", ak_home.I_HELP, "Help", "Answers to common questions"),
+ ("/feedback", ak_home.I_MAIL, "Send feedback", "Tell the clinic what to fix or add"),
+ ("/privacy", ak_home.I_LOCK, "Privacy", "How your data is kept safe"),
+ ("/share", ak_home.I_HEART, "Share AK Healthcare", "Send the app to family and friends"),
+ ))
+ + ak_home.sec("My details")
  + '<form method="post" action="/account/save" class="card form"><h3>My personal details</h3>'
  '<div class="muted sm">Only you can see these. The clinic does not see them unless you tell them. Every box is optional.</div>'
  f'<label>Name<input name="name" value="{esc(g.user["name"])}" autocomplete="name" maxlength="80"></label>'
@@ -1723,19 +1740,33 @@ def manage():
  ("Past and cancelled", [b for b in rows if b["status"] == "cancelled" or (b["status"] == "confirmed" and parse_ts(b["starts_at"]) < recent)][::-1][:20]),
  ]
  bits = ak_visit.staff_bits([b for _, items in groups for b in items])  # owners: pre-visit forms, notes, ratings
- sections = "".join(
- f'<h3>{t} ({len(items)})</h3>' + ("".join(staff_card(b, bits) for b in items) if items else '<p class="muted sm">None.</p>') for t, items in groups
- )
+ # organized (2026-12-07): a summary strip first, each group with its own anchor, past bookings folded away
+ ids = ("m-confirm", "m-waiting", "m-upcoming", "m-past")
+ today_n = sum(1 for b in groups[2][1] if parse_ts(b["starts_at"]).date() == n.date())
+ stats = (("m-confirm", len(groups[0][1]), "To confirm"), ("m-waiting", len(groups[1][1]), "Waiting for payment"),
+          ("m-upcoming", today_n, "Today"), ("m-upcoming", len(groups[2][1]), "Upcoming"))
+ strip = '<div class="mstats">' + "".join(
+ f'<a class="mstat{" hot" if i == "m-confirm" and c else ""}" href="#{i}"><b>{c}</b><span>{w}</span></a>' for i, c, w in stats) + "</div>"
+ sections = ""
+ for i, (t, items) in zip(ids, groups):
+  cards = "".join(staff_card(b, bits) for b in items) if items else '<p class="muted sm">None.</p>'
+  if i == "m-past":
+   sections += f'<details class="card" id="{i}"><summary><h3><span>{t}</span> ({len(items)})</h3></summary>{cards}</details>'
+  else:
+   sections += f'<h3 id="{i}"><span>{t}</span> ({len(items)})</h3>' + cards
  owner = (g.user.get("email") or "").lower() in OWNER_EMAILS
  people = "".join(f'<div class="sm mono">{esc(r["email"])}</div>' for r in staff)
  add = (
  '<form method="post" action="/manage/staff" class="form" style="margin-top:6px"><label>Add staff email<input name="email" type="email" required></label><button class="btn sm">Add</button></form>'
  if owner else ""
  )
+ pay_how = "Online payments are confirmed automatically." if CF_ON else "Check each payment in GPay, then confirm."
  body = (
  "<h2>Clinic dashboard</h2>"
+ + strip
  + (ak_calls.owner_panel() if owner else "")
- + "<h2>Bookings</h2><div class=\"row\"><a class=\"btn ghost sm\" href=\"/reports/all\">Patient reports</a>" + ('<a class="btn ghost sm" href="/notes">Visit notes you wrote</a>' if owner else "") + "</div><p class=\"muted\">Check each payment in GPay, then confirm. For a confirmed video call, the patient calls you inside the app at the booked time. After a consultation, tap <b>Write visit notes</b> to send the patient your notes and prescription.</p>"
+ + ak_home.sec("Bookings") + "<div class=\"row\"><a class=\"btn ghost sm\" href=\"/reports/all\">Patient reports</a>" + ('<a class="btn ghost sm" href="/notes">Visit notes you wrote</a>' if owner else "") + "</div>"
+ f'<p class="muted"><span>{pay_how}</span> <span>For a confirmed video call, the patient calls you inside the app at the booked time. After a consultation, tap</span> <b>Write visit notes</b> to send the patient your notes and prescription.</p>'
  + ak_visit.ratings_summary(bits)
  + sections
  + f'<div class="card"><h3>Clinic staff</h3>{people}<div class="muted sm">People listed here can confirm payments and change any booking. They must sign in with this email.</div>{add}</div>'

@@ -64,8 +64,30 @@ def rows(items):
     return f'<div class="card mlist">{out}</div>'
 
 
-def sec(title):
-    return f'<div class="hsec">{title}</div>'
+def sec(title, sid=None):
+    return f'<div class="hsec"{f" id={sid}" if sid else ""}>{title}</div>'
+
+
+def jump(items):
+    """A row of chips at the top of a long hub that jump to its groups. items = (id, title); titles match sec()."""
+    return '<nav class="jump" aria-label="Jump to">' + "".join(f'<a href="#{i}">{t}</a>' for i, t in items) + "</nav>"
+
+
+# Organized layout (owner's request 2026-12-07 "very organized, professional"): jump chips on long hubs, grouped
+# Clinic list, grouped Me page and a summary strip on the clinic dashboard. Served in the cached /app.css.
+A.CSS_PARTS.append("""
+.jump{display:flex;flex-wrap:wrap;gap:8px;padding:2px 0 4px;margin:0 0 -4px}
+.jump a{flex:none;padding:7px 13px;border-radius:99px;background:#fff;border:1px solid var(--line,#F3DCDC);color:#8E1B1B;font-weight:700;font-size:13.5px;text-decoration:none;white-space:nowrap}
+.jump a:active,.jump a:hover{background:#FDECEC;border-color:#F4A3A3}
+.hsec[id],h3[id],details[id]{scroll-margin-top:76px}
+.mstats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:700px){.mstats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.mstat{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:16px;background:#fff;border:1px solid var(--line,#F3DCDC);text-decoration:none;color:#231213}
+.mstat b{font-size:26px;line-height:1.1}.mstat span{font-size:13.5px;font-weight:700;color:#6F5557}
+.mstat.hot{background:#FDECEC;border-color:#F4A3A3}.mstat.hot b{color:#B71C1C}
+details.card .card{box-shadow:none;margin:10px 0 0}
+details.more>.item:first-of-type{border-top:1px solid var(--line,#F3DCDC)}details.more>summary{margin-top:8px}
+""")
 
 
 def med_counts():
@@ -116,21 +138,21 @@ def clinic_tools(staff_rows):
         lambda: len(A.db_get("doctor_checks", status="eq.waiting", select="id")) if owner else 0,
     )
     chip = lambda n, word: f'<span class="chip bad">{n} <span>{word}</span></span>' if n else ""
-    items = [("/manage", I_CLINIC, "Bookings list", "Bookings, payments and video calls", chip(pend, "to confirm"))]
-    if owner:
-        # every owner reads patient chats and checks; only the doctor they were sent to answers (owner's rule 2026-12-07)
-        items += [("/chat", I_CHAT, "Patient chats", "Messages from patients to both doctors", chip(new, "new")),
-                  ("/checks", I_SHIELD, "AI answers to check", "Patients ask a doctor to check an AI answer or teeth photos.", chip(waiting, "waiting"))]
-    if owner:
-        items += [("/doctors", I_DOCTOR, "Doctor profiles", "Qualifications and experience that patients see"),
-                  ("/recordings", I_VIDEO, "Call recordings", "Watch or delete recorded calls"),
-                  ("/dose", I_PILL, "Child dose calculator", "Doses by weight and age, and medicines for common illnesses"),
-                  ("/articles", I_BOOK, "Health articles", "Write and publish articles for your patients"),
-                  ("/rx-pairs", I_PILL, "Medicine pairs the app checks", "The interaction alerts patients and doctors see"),
-                  __import__("ak_refs").clinic_row(),
-                  __import__("ak_member").clinic_row(),
-                  __import__("ak_lock").clinic_row()]
-    return sec("Clinic") + rows(items)
+    patients = [("/manage", I_CLINIC, "Bookings list", "Bookings, payments and video calls", chip(pend, "to confirm"))]
+    if not owner:  # clinic staff (reception): only the bookings
+        return sec("Clinic") + rows(patients)
+    # every owner reads patient chats and checks; only the doctor they were sent to answers (owner's rule 2026-12-07)
+    patients += [("/chat", I_CHAT, "Patient chats", "Messages from patients to both doctors", chip(new, "new")),
+                 ("/checks", I_SHIELD, "AI answers to check", "Patients ask a doctor to check an AI answer or teeth photos.", chip(waiting, "waiting")),
+                 ("/recordings", I_VIDEO, "Call recordings", "Watch or delete recorded calls")]
+    tools = [("/dose", I_PILL, "Child dose calculator", "Doses by weight and age, and medicines for common illnesses"),
+             ("/rx-pairs", I_PILL, "Medicine pairs the app checks", "The interaction alerts patients and doctors see"),
+             __import__("ak_refs").clinic_row(),
+             ("/articles", I_BOOK, "Health articles", "Write and publish articles for your patients"),
+             ("/doctors", I_DOCTOR, "Doctor profiles", "Qualifications and experience that patients see")]
+    settings = [__import__("ak_member").clinic_row(), __import__("ak_lock").clinic_row()]
+    return (sec("Clinic · Patients") + rows(patients) + sec("Clinic · Doctor tools") + rows(tools)
+            + sec("Clinic · Settings") + rows(settings))
 
 
 def health_score(pct, vitals, nslots):
@@ -190,31 +212,36 @@ def health_hub():
     body = (
         "<h2>My health</h2>"
         + health_score(pct, vitals, nslots)
-        + sec("Every day")
+        + jump((("every", "Every day"), ("body", "Body and mind"), ("wrong", "Something wrong?"),
+                ("check", "Check yourself"), ("records", "My records")))
+        + sec("Every day", "every")
         + rows((
             ("/vitals", I_PULSE, "My readings", "Blood pressure, heart rate, oxygen, weight"),
             ("/sugar", I_DROP, "Sugar", "Log your sugar from a glucose meter"),
             ("/meds", I_PILL, "My medicines", "Reminders and today's doses"),
             ("/water", I_GLASS, "Water", "Count your glasses of water today"),
-            ("/pulse", I_SMILE, "Daily check-in", "How you feel today, in four taps"),
-            ("/cycle", I_CYCLE, "Periods", "Track your periods and see the next one"),
             ("/food", I_FOOD, "Food log", "Write what you eat each day"),
-            *__import__("ak_well").hub_rows(),
         ))
-        + sec("Something wrong?")
+        + sec("Body and mind", "body")
+        + rows((
+            ("/pulse", I_SMILE, "Daily check-in", "How you feel today, in four taps"),
+            *__import__("ak_well").hub_rows(),
+            ("/cycle", I_CYCLE, "Periods", "Track your periods and see the next one"),
+        ))
+        + sec("Something wrong?", "wrong")
         + rows((
             ("/check", I_CLIP, "Smart health check", "Answer a few questions and know what to do"),
             ("/bodymap", I_BODY, "Tap where it hurts", "Pick the place on a body picture"),
             ("/teeth", A.TOOTH, "Teeth photo check", "Photos of your teeth, checked by the AI and the dentist"),
             ("/shops", I_PIN, "Find a medicine shop", "Nearby shops that are open now"),
         ))
-        + sec("Check yourself")
+        + sec("Check yourself", "check")
         + rows((
             ("/bmi", I_HEART, "BMI and healthy weight", "Is your weight healthy for your height?"),
             ("/risk", I_RISK, "Diabetes risk check", "Four questions, one minute"),
             ("/mind", I_MIND, "Mood and stress check", "Private questions doctors use, 2 minutes"),
         ))
-        + sec("My records")
+        + sec("My records", "records")
         + rows((
             ("/report", I_CLIP, "Report for my doctor", "Your readings and medicines on one page"),
             ("/reports", I_DOC, "My reports", "X-rays, scans and test reports"),
@@ -830,6 +857,31 @@ HI_PAIRS = (
     ("At least 6 characters", "कम से कम 6 कैरेक्टर"),
     ("Your password needs at least 6 characters.", "आपके पासवर्ड में कम से कम 6 कैरेक्टर होने चाहिए।"),
     ("That is already your password. Please sign in with it.", "यह पहले से आपका पासवर्ड है। इसी से साइन इन करें।"),
+    # ---- organized layout (2026-12-07): group names, dashboard strip, folded lists
+    ("Body and mind", "शरीर और मन"),
+    ("Clinic · Patients", "क्लिनिक · मरीज़"),
+    ("Clinic · Doctor tools", "क्लिनिक · डॉक्टर के टूल"),
+    ("Clinic · Settings", "क्लिनिक · सेटिंग्स"),
+    ("My account", "मेरा खाता"),
+    ("Settings", "सेटिंग्स"),
+    ("Help and privacy", "मदद और प्राइवेसी"),
+    ("My details", "मेरी जानकारी"),
+    ("Show older readings", "पुरानी रीडिंग देखें"),
+    ("To confirm", "पक्का करना है"),
+    ("Waiting for payment", "भुगतान का इंतज़ार"),
+    ("Today", "आज"),
+    ("Upcoming", "आने वाली"),
+    ("Payment to confirm", "पक्का करने के लिए भुगतान"),
+    ("Bookings", "बुकिंग"),
+    ("Paid online", "ऑनलाइन भुगतान हो गया"),
+    ("Online payments are confirmed automatically.", "ऑनलाइन भुगतान अपने-आप पक्के हो जाते हैं।"),
+    ("Check each payment in GPay, then confirm.", "हर भुगतान GPay में देखें, फिर पक्का करें।"),
+    ("For a confirmed video call, the patient calls you inside the app at the booked time. After a consultation, tap",
+     "पक्की वीडियो कॉल में मरीज़ तय समय पर ऐप के अंदर आपको कॉल करता है। सलाह के बाद, टैप करें"),
+    ("At the booked time the patient calls you inside the app and your phone rings. Every call is recorded automatically. Only owner accounts can watch or delete recordings.",
+     "तय समय पर मरीज़ ऐप के अंदर आपको कॉल करता है और आपका फ़ोन बजता है। हर कॉल अपने-आप रिकॉर्ड होती है। सिर्फ़ मालिक खाते रिकॉर्डिंग देख या मिटा सकते हैं।"),
+    ("Only owner accounts can see this page. Recordings are kept until you delete them. Storage used:",
+     "सिर्फ़ मालिक खाते यह पेज देख सकते हैं। रिकॉर्डिंग तब तक रहती हैं जब तक आप उन्हें मिटा न दें। इस्तेमाल हुई जगह:"),
     ("A number", "एक अंक"),
     ("Example:", "उदाहरण:"),
     ("The email or password is not right. Please try again, or tap Forgot password.",

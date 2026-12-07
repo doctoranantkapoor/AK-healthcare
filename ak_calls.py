@@ -3,7 +3,7 @@
 How it works:
 - At the booked time the patient taps "Start video call" in the app. The doctor is taken from the booking;
   the patient never chooses a doctor and never sees a phone number or a reusable link.
-- The two owner accounts' phones "ring": a web push notification (sound + vibration) and, when the app is
+- Every owner account's phone "ring": a web push notification (sound + vibration) and, when the app is
   open, a full-screen ringing screen with a ringtone. Whoever taps Answer takes the call.
 - The call is a direct WebRTC video call between the two phones. Our server only passes the connection
   details (SDP) through the database `calls` table, so calls work on Vercel without a socket server.
@@ -848,8 +848,8 @@ def owner_panel():
     """Shown on the staff Bookings page for owners."""
     return (push_card("Video call alerts", "Turn this on for every phone you use, so it rings when a patient starts a video call.")
             + '<div class="card"><h3>Video calls</h3><div class="muted sm">At the booked time the patient calls you inside the app and your phone rings. '
-            'Every call is recorded automatically. Only the two owner accounts can watch or delete recordings.</div>'
-            '<div class="row"><a class="btn" href="/recordings">Calls and recordings</a><a class="btn ghost" href="/chat">💬 Patient chats</a><a class="btn ghost" href="/checks">✓ AI answers to check</a><a class="btn ghost" href="/dose">💊 Child dose calculator</a></div></div>')
+            'Every call is recorded automatically. Only owner accounts can watch or delete recordings.</div>'
+            '<div class="row"><a class="btn" href="/recordings">Calls and recordings</a></div></div>')
 
 
 @app.get("/recordings")
@@ -869,7 +869,7 @@ def recordings_page():
                   f'<div class="muted sm">{A.fmt_dt(r["created_at"])} · {esc(DOCTOR_NAMES.get(r["doctor"], ""))}</div></div>'
                   f'<span class="chip {cls}">{label}</span></div><div class="row">{rec}</div></div>')
     body = ('<h2>Video calls and recordings</h2>'
-            f'<p class="muted sm">Only the two owner accounts can see this page. Recordings are kept until you delete them. '
+            f'<p class="muted sm">Only owner accounts can see this page. Recordings are kept until you delete them. '
             f'Storage used: <b>{size_text(used)}</b> of about 1 GB on the free plan.</p>'
             + push_card("Video call alerts", "Turn this on for every phone you use, so it rings when a patient starts a video call.")
             + (items or '<div class="card"><p class="muted">No video calls yet.</p></div>'))

@@ -1,4 +1,4 @@
-"""Child medicine dose calculator, for the two owner accounts only (/dose).
+"""Child medicine dose calculator, for owner accounts only (/dose).
 
 Pick an illness and the usual medicines appear with doses worked out for the child's weight and age; or pick one
 medicine. The doctor can change every number. Doses are standard starting points from common paediatric references
@@ -412,7 +412,7 @@ WHO = {"m": [0, 3, 6, 9, 12, 18, 24, 36, 48, 60, 72, 84, 96, 108, 120],
 
 
 def allowed():
-    """The two owner accounts only (owner's decision, 1 Dec 2026): this is a prescribing aid, not for staff or parents."""
+    """Owner accounts only (owner's decision, 1 Dec 2026): this is a prescribing aid, not for staff or parents."""
     return (g.user.get("email") or "").lower() in A.OWNER_EMAILS
 
 

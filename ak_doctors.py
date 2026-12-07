@@ -3,7 +3,7 @@
 - `/doctors` lists both doctors; `/doctors/<anil|sid>` is one doctor's profile (public: no sign-in needed).
 - The details (qualifications, registration, experience, languages, areas of care, about) live in the
   `doctor_profiles` table (supabase/migrations/20261202100000_doctor_profiles.sql). Everyone can read it; only the
-  two owner accounts can change it, at `/doctors/<key>/edit`. Nothing is pre-filled and empty fields are hidden:
+  owner accounts can change it, at `/doctors/<key>/edit`. Nothing is pre-filled and empty fields are hidden:
   never invent a doctor's qualifications or experience.
 - Photos: none yet. The owner will send them; put them at `static/doctors/<key>.jpg` and they show everywhere
   (`avatar()`); until then the initials circle is shown.

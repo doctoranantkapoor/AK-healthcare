@@ -15,6 +15,7 @@ run "NEWF=1" test_owners.py
 run "EXTRA=1 NEWF=1" test_chatshare.py
 run "MEMB=1 NEWF=1" test_member.py
 run "NEWF=1" test_pw.py
+run "NEWF=1" test_organized.py
 if [ "$1" != "--no-crawl" ]; then
   NEWF=1 ./start_more.sh > /dev/null
   out=$(timeout 580 node crawl.js 2>&1 | tail -1); echo "crawl.js: $out"

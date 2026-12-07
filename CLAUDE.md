@@ -54,13 +54,15 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw` and `crawl.js` (every page in Chromium) → "ALL PASSED".
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized` and `crawl.js` (every page in Chromium) → "ALL PASSED".
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
 - **Daily improvement run** (owner's request 2026-12-07: "compare it every day and see what to add"): a scheduled task
   fires into this Claude session every night ~2:43 AM IST. It compares a few apps, builds at most 1–2 small safe gaps,
   runs `tests/run_all.sh`, deploys only if everything passes, and reports. Money, legal, partner, medicine-advice and
-  other owner decisions are only suggested, never built.
+  other owner decisions are only suggested, never built. Since 2026-12-07 (owner: "compare ... our design, our logo,
+  everything") it also screenshots our main pages and compares design, logo, grouping and how organized it looks with
+  2–3 of the best-designed health apps; small tidy-ups may be built, a new logo/colours/big redesign only suggested.
 
 ## Medicine reminders that arrive with the app closed (2026-12-02, owner's complaint "reminders are not coming")
 - Before this, dose reminders only showed while the app was open, and "Turn on reminders" asked for permission but never
@@ -341,18 +343,30 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
     (/account)**. `page()` lights the tab from the address (`TAB_GROUPS` / `tab_of()`), not from the `tab` argument; add
     a new page's first path part to `TAB_GROUPS`. No floating AI bubble and no header "My account" button (removed).
   - **Home** (`dashboard()`), about one phone screen: greeting + Emergency 112 → owners/staff only: **Clinic** list
-    (`clinic_tools`: Bookings list, Patient chats, AI answers to check, Call recordings, Child dose calculator, with
-    count chips) → Health alerts (only when there are any) → Upcoming appointment (only when booked; `upcoming_card`
+    (`clinic_tools`, in three groups for owners since 2026-12-07: *Clinic · Patients* = Bookings list, Patient chats, AI
+    answers to check, Call recordings (with count chips); *Clinic · Doctor tools* = Child dose calculator, Medicine
+    pairs, Medical reference sites, Health articles, Doctor profiles; *Clinic · Settings* = Membership, Fingerprint lock;
+    reception staff get one *Clinic* group with only the Bookings list) → Health alerts (only when there are any) → Upcoming appointment (only when booked; `upcoming_card`
     with one action: Start video call / Pay now / View details) → **four big buttons** (`big_buttons`: See a doctor,
     Ask a health question, My medicines with today's doses, My readings with the newest reading) → doctor chat and
     doctor checks cards only when there are some. Don't add more sections to Home; put new things in a hub.
   - **/doctor** hub: upcoming appointment, `doctors_card` (both doctors, fees, book buttons; no phone numbers), then
     rows: My bookings, Chat with your doctor, Doctor checks, Care team.
-  - **/health** hub: health score + today's tip, then rows in four groups: Every day (readings, sugar, medicines, water,
-    check-in, periods, food, sleep, walking, calm breathing), Something wrong? (smart health check, tap where it hurts, teeth photo check, medicine shop), Check
-    yourself (BMI, diabetes risk), My records (report for my doctor, reports, vaccines, emergency card, health plan, AI
-    insights, download my data).
-  - **Me** (/account): rows (bookings, reports, language, help, feedback, privacy, download), personal details, Sign out.
+  - **/health** hub: health score + today's tip, then **jump chips** (`jump()`, wrap to two lines) to five groups with
+    anchors (`sec(title, id)`): Every day `#every` (readings, sugar, medicines, water, food), Body and mind `#body`
+    (check-in, sleep, walking, calm breathing, periods), Something wrong? `#wrong` (smart health check, tap where it
+    hurts, teeth photo check, medicine shop), Check yourself `#check` (BMI, diabetes risk, mood check), My records
+    `#records` (report for my doctor, reports, vaccines, ABHA, insurance, emergency card, health plan, AI insights,
+    download my data). 26 rows; `tests/test_organized.py` checks nothing is lost.
+  - **Me** (/account), grouped since 2026-12-07: *My account* (bookings, payments, family, membership when on),
+    *My records* (reports, emergency card, download my data), *Settings* (language, owners' fingerprint lock, reminders
+    card, text size), *Help and privacy* (help, feedback, privacy, share), *My details* (personal details form), Sign out.
+  - **Clinic dashboard** `/manage` (2026-12-07): summary strip first (`.mstats`: To confirm (light red when >0),
+    Waiting for payment, Today, Upcoming; each jumps to its group `#m-confirm/#m-waiting/#m-upcoming`), then call alerts
+    + one *Calls and recordings* button (the old emoji buttons were removed: those links are on the Home Clinic list),
+    Bookings (payment line follows `CF_ON`), and *Past and cancelled* folded in `details#m-past`. A booking card says
+    "Paid online" when `pay_id`/`paid_at` is set and "No UPI reference entered yet" only while a UPI payment waits.
+  - Recent readings on /vitals and /sugar show the newest 5; older ones fold under "Show older readings" (`fold_older`).
   - Lists use `rows()` (`.mlist`/`.mrow`: icon, title, one plain line, arrow); section labels use `.hsec`. `/visits`
     shows My bookings first and folds the personal visit notes into a `details` card.
 - **Tidy pages (2026-12-02)**, same idea everywhere: the thing you use first at the top, extras folded into `details`.
