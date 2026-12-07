@@ -57,8 +57,9 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
   `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized` and `crawl.js` (every page in Chromium) → "ALL PASSED".
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
-- **Daily improvement run** (owner's request 2026-12-07: "compare it every day and see what to add"): a scheduled task
-  fires into this Claude session every night ~2:43 AM IST. It compares a few apps, builds at most 1–2 small safe gaps,
+- **Improvement run, 3 times a day** (owner's request 2026-12-07: "compare it every day and see what to add", later
+  "I want thrice a day"): a scheduled task fires into this Claude session at ~2:43 AM, 10:43 AM and 6:43 PM IST (cron
+  `CRON_TZ=Asia/Kolkata 43 2,10,18 * * *`); each run looks at apps the previous runs didn't. It compares a few apps, builds at most 1–2 small safe gaps,
   runs `tests/run_all.sh`, deploys only if everything passes, and reports. Money, legal, partner, medicine-advice and
   other owner decisions are only suggested, never built. Since 2026-12-07 (owner: "compare ... our design, our logo,
   everything") it also screenshots our main pages and compares design, logo, grouping and how organized it looks with
