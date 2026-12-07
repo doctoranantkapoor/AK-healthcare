@@ -54,7 +54,7 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member` and `crawl.js` (every page in Chromium) → "ALL PASSED".
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw` and `crawl.js` (every page in Chromium) → "ALL PASSED".
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
 - **Daily improvement run** (owner's request 2026-12-07: "compare it every day and see what to add"): a scheduled task
@@ -419,11 +419,14 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   Now Dr. Anant's sign-in email decides (DB: same email as the app_reports policies; app: `fb_owner()` =
   `A.FEEDBACK_OWNER`). Only that account reads everyone's feedback and marks it done; patients see their own.
 - **Emails (checked 2026-12-07)**: the app sends no email of its own (all alerts are web push). Supabase Auth sends the
-  password-reset link (`/forgot`) and, if switched on, the sign-up confirmation. There is **no custom SMTP**: Supabase's
-  built-in sender only delivers to the Supabase organisation's team members and a few emails per hour
-  ([docs](https://supabase.com/docs/guides/auth/auth-smtp)), so patients' reset emails fail (`email_address_not_authorized`).
-  Sign-up confirmation looks off (accounts are confirmed within a minute). Fix needs the owner: an email provider
-  (e.g. Resend/Brevo/Zoho, free tiers) + DNS records on akhealthcare.site (GoDaddy) + SMTP settings in Supabase Auth.
+  password-reset link (`/forgot`) and, if switched on, the sign-up confirmation. Supabase's built-in sender only delivers
+  to the Supabase organisation's team members ([docs](https://supabase.com/docs/guides/auth/auth-smtp)), so before
+  2026-12-07 patients' reset emails failed. **Fixed 2026-12-07: custom SMTP = a clinic-only Gmail account** (sender name
+  "AK Healthcare", `smtp.gmail.com:587`, a Google *app password*; set by the owner in Supabase → Authentication → Emails →
+  SMTP Settings; the address is in that dashboard, not here). Supabase's email limit went from 2/hour to 30/hour. The owner
+  tested /forgot and the email arrived. Supabase warns Gmail is for personal mail: if emails start landing in spam or the
+  volume grows (Gmail ≈ 500/day), move to Resend/Brevo with DNS records on akhealthcare.site (DNS is at GoDaddy; Vercel
+  holds no records). Sign-up "Confirm email" is still off; turning it on needs the sign-up page to say "check your email".
 
 ## App features (routes in ak_app.py)
 Dashboard, vitals (incl. Bluetooth live readings), sugar log, medicines + dose tracking, visits/appointments, care team,
@@ -480,15 +483,14 @@ Timezone Asia/Kolkata.
 - **No leaked-password check (owner's decision 2026-12-06)**: the app used to check new passwords against
   HaveIBeenPwned; the owner found "Not an easy or leaked password" confusing ("how will he know?") and asked to delete
   it, so it was removed (server and phone) along with its Privacy line. Don't bring it back unless the owner asks.
-  On 2026-12-07 the owner asked again to delete "that leaked passwords thing" (keep the uppercase/password steps): the last
-  three unused Hindi lines about it were removed; Supabase Auth's own "Leaked password protection" stays OFF (the security
-  advisor warns about it; that is expected). A "found in a data breach" pop-up on a phone comes from Google Password
-  Manager / Chrome, not from this app.
-- **Password steps** (owner's request 2026-12-06: simple, always shown): every new-password box (sign-up
-  `/login?mode=up`, `/reset`) shows `pw_box()` with "Your password needs 5 things:" and numbered steps (`PW_RULES`,
-  each with a small example line): 1 at least 6 characters, 2 a capital letter (uppercase, like A B C), 3 a small letter
-  (lowercase, like a b c), 4 a number, 5 a symbol like @ # $ ! (owner asked for uppercase + lowercase + number + symbol),
-  then "Example: Asha@1990 (use your own name and numbers)" (`PW_EXAMPLE`; that exact example is refused with
-  `PW_COPY`). `PW_JS` turns each number into a red tick live (red text after a failed try); submit is blocked until all 5
-  are ticked. The server repeats the checks (`pw_error()` → `pw_problems()` with `PW_TESTS`). Sign-in has no list (old passwords still work). Errors re-render the form inline
-  (`login_page()`, name and email kept) in plain words (`sign_err()`).
+  On 2026-12-07 the owner asked again to delete "that leaked passwords thing": the last three unused Hindi lines about it
+  were removed; Supabase Auth's own "Leaked password protection" stays OFF (the security advisor warns about it; that is
+  expected). A "found in a data breach" pop-up on a phone comes from Google Password Manager / Chrome, not from this app.
+- **Passwords only need 6 characters (owner's decision 2026-12-07)**: the 5-step list from 2026-12-06 (capital letter,
+  small letter, number, symbol, "Example: Asha@1990") was **removed** at the owner's request (screenshot of /reset: "This is
+  not deleted"). Every new-password box (sign-up `/login?mode=up`, `/reset`) now has `pw_box()` with `minlength=6` and one
+  muted line "At least 6 characters"; the server checks only `len >= PW_MIN` (`pw_error()`, message `PW_NEEDS`). Supabase
+  Auth has no character rules of its own (default minimum 6). Don't bring the list back unless the owner asks. `/reset`
+  shows "That is already your password. Please sign in with it." when Supabase says the new password equals the old one
+  (it used to say "link expired"). Sign-in has no hint. Errors re-render the form inline (`login_page()`, name and email
+  kept) in plain words (`sign_err()`). Test: `tests/test_pw.py` (11).

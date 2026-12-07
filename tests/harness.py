@@ -527,6 +527,12 @@ def fake_http(method, path, token=None, **kw):
         if d["email"] == "taken@example.com":
             return R({"msg": "User already registered"}, 422)
         return R({"id": "new"})
+    if path == "/auth/v1/user" and method == "PUT":  # /reset: choose a new password with the emailed link's token
+        pw = json.loads(body or "{}").get("password", "")
+        S.setdefault("resets", []).append(pw)
+        if token == "rt-old": return R({"msg": "Invalid JWT"}, 401)
+        if pw == "same12": return R({"code": 422, "error_code": "same_password", "msg": "New password should be different from the old password."}, 422)
+        return R({"id": "u-reset"})
     if path == "/auth/v1/token" and "password" in (body or ""):
         return R({"error": "invalid_grant", "error_description": "Invalid login credentials"}, 400)
     if path.startswith("/rest/v1/rpc/"):

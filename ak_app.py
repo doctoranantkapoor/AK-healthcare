@@ -718,63 +718,27 @@ def page(body, tab=None, signed_in=False, script=""):
  '<script>if(location.hash.indexOf("type=recovery")>0&&location.pathname!=="/reset"){location.replace("/reset"+location.hash)}</script>'
  f"{script}</body></html>"
  )
-# Password rules (owner's wish 2026-12-06: five simple steps, no leaked-password check), shown as numbered steps
-# under every new-password box (sign-up and reset), each ticked live as the person types. The server checks the same.
-PW_RULES = (("len", "At least 6 characters", "letters, numbers or symbols"), ("up", "A capital letter (uppercase)", "like A B C"),
-            ("low", "A small letter (lowercase)", "like a b c"), ("num", "A number", "like 1 2 3"), ("sym", "A symbol", "like @ # $ !"))
-PW_TESTS = {"len": lambda v: len(v) >= 6, "up": lambda v: bool(re.search(r"[A-Z]", v)), "low": lambda v: bool(re.search(r"[a-z]", v)),
-            "num": lambda v: bool(re.search(r"\d", v)), "sym": lambda v: bool(re.search(r"[^A-Za-z0-9\s]", v))}
-PW_EXAMPLE = "Asha@1990"
-PW_NEEDS = f"Please follow the {len(PW_RULES)} steps under the password box."
-PW_COPY = "Please use your own name and numbers, not the example."
+# New passwords (owner's decision 2026-12-07): only "at least 6 characters" (Supabase's own minimum). The 5-step list
+# (capital letter, small letter, number, symbol, example) was removed at the owner's request, as was the leaked-password check.
+PW_MIN = 6
+PW_NEEDS = f"Your password needs at least {PW_MIN} characters."
 def pw_error(pw):
  """One plain message when a new password can't be used, else ""."""
- if pw_problems(pw):
-  return PW_NEEDS
- if pw.strip().lower() == PW_EXAMPLE.lower():
-  return PW_COPY
- return ""
-def pw_problems(pw):
- """The steps this new password does not meet yet (same as the list on the page)."""
- return [t for k, t, _ in PW_RULES if not PW_TESTS[k](pw)]
+ return PW_NEEDS if len(pw) < PW_MIN else ""
 def pw_box(label="Password", new=True, err=""):
- """Password field + Show password; for a new password also the numbered steps and an example."""
+ """Password field + Show password; a new password also gets the one-line "at least 6 characters" hint."""
  field = (f'<label>{label}<input name="password" id="pw" type="password" autocomplete="{"new-password" if new else "current-password"}"'
-          f' required{" aria-describedby=pwrules" if new else ""}></label>')
- rules = ""
- if new:
-  rules = (f'<div class="pwbox" id="pwrules" aria-live="polite"><div class="pwh">Your password needs {len(PW_RULES)} things:</div><ul>'
-           + "".join(f'<li data-r="{k}"><i aria-hidden="true">{n}</i><span><span>{t}</span><small>{ex}</small></span></li>' for n, (k, t, ex) in enumerate(PW_RULES, 1)) + "</ul>"
-           f'<p class="pwex"><span>Example:</span> <b>{PW_EXAMPLE}</b> <span>(use your own name and numbers)</span></p></div>')
+          f' required{f" minlength={PW_MIN} aria-describedby=pwhint" if new else ""}></label>')
+ hint = f'<small class="pwhint" id="pwhint">At least {PW_MIN} characters</small>' if new else ""
  show = '<label class="tick-row" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="pwshow" style="width:auto"><span>Show password</span></label>'
  bad = f'<div class="form-err" role="alert">{esc(err)}</div>' if err else ""
- return field + rules + show + bad
+ return field + hint + show + bad
 CSS_PARTS.append("""
-.pwbox{background:#FFF9F9;border:1px solid var(--line,#F3DCDC);border-radius:14px;padding:10px 12px;margin-top:-2px}
-.pwh{font-weight:700;font-size:15px;margin-bottom:6px;color:#231213}
-.pwbox ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
-.pwbox li{display:flex;align-items:center;gap:10px;font-size:15.5px;color:#4E3A3C}
-.pwbox li i{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid #D9BDBD;display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:800;line-height:1;color:#8A7072}
-.pwbox li small{display:block;font-size:13.5px;font-weight:500;color:#6F5557;margin-top:1px}
-.pwbox li.ok{color:#231213;font-weight:600}
-.pwbox li.ok i{background:#D32F2F;border-color:#D32F2F;color:#fff;font-size:0}
-.pwbox li.ok i::before{content:"✓";font-size:13px}
-.pwbox li.no{color:#B71C1C;font-weight:700}
-.pwbox li.no i{border-color:#B71C1C;color:#B71C1C}
-.pwex{margin:9px 0 0;font-size:14px;color:#6F5557}.pwex b{color:#231213;font-family:var(--mono,monospace);font-size:15px}
-.pwbox+.tick-row{margin-top:6px}
+.pwhint{display:block;margin-top:-4px;font-size:14px;color:#6F5557}
 .form-err{background:#FDECEC;border:1px solid #F5B5B5;color:#8E1B1B;border-radius:12px;padding:10px 12px;font-weight:600}
-""")  # password steps: in the cached /app.css
+""")  # password hint: in the cached /app.css
 PW_CSS = ""
-# Live ticks; the server checks again on submit, so nothing depends on this script.
-PW_JS = """<script>(function(){var c=document.getElementById('pwshow'),p=document.getElementById('pw');if(c&&p)c.onchange=function(){p.type=c.checked?'text':'password';};
-var L=document.getElementById('pwrules');if(!p||!L)return;var f=p.form,tried=false;
-var R={len:function(v){return v.length>=6},up:function(v){return /[A-Z]/.test(v)},low:function(v){return /[a-z]/.test(v)},num:function(v){return /\\d/.test(v)},sym:function(v){return /[^A-Za-z0-9\\s]/.test(v)}};
-function mark(k,ok){L.querySelector('[data-r='+k+']').className=ok?'ok':(tried?'no':'');}
-function upd(){var all=true,v=p.value;for(var k in R){var ok=R[k](v);mark(k,ok);if(!ok)all=false;}return all;}
-p.addEventListener('input',upd);
-f.addEventListener('submit',function(e){if(!upd()){e.preventDefault();tried=true;upd();L.scrollIntoView({block:'center',behavior:'smooth'});p.focus();}});
-if(p.value)upd();})();</script>"""
+PW_JS = """<script>(function(){var c=document.getElementById('pwshow'),p=document.getElementById('pw');if(c&&p)c.onchange=function(){p.type=c.checked?'text':'password';};})();</script>"""
 def sign_err(r, up):
  """Supabase's sign-in / sign-up errors in plain words."""
  m = err_msg(r)
@@ -3297,6 +3261,8 @@ def reset_password():
   except requests.RequestException:
    return go("/forgot", "Something went wrong. Please try again.", True)
   if not r.ok:
+   if "different" in err_msg(r).lower():  # Supabase: "New password should be different from the old password."
+    return go("/login", "That is already your password. Please sign in with it.")
    return go("/forgot", "This link has expired. Please ask for a new one.", True)
   return go("/login", "Your password was changed. Please sign in.")
  body = ('<div class="auth card form"><h1>Choose a new password</h1>'
