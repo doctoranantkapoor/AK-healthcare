@@ -2669,7 +2669,7 @@ def shops():
  f'<input id="medname" maxlength="80" autocomplete="off" placeholder="For example: Metformin 500" value="{esc(request.args.get("med", "")[:80])}"></label>'
  '<button type="button" class="btn" id="useloc">Find shops near me</button>'
  '<form id="areaform" class="row" style="gap:8px;margin:0"><input id="area" maxlength="80" aria-label="Area, town or city" '
- 'placeholder="Or type your area, town or city" style="flex:1;min-width:0"><button class="btn ghost">Search</button></form>'
+ 'placeholder="Or type your town or area" style="flex:1;min-width:0"><button class="btn ghost">Search</button></form>'
  '<div class="muted sm" id="shopstat" role="status">Tap Find shops near me to see the medical shops around you on the map.</div></div>'
  '<div id="shopres" class="card" hidden><h3>Medical shops</h3><div class="muted sm" id="shopwhere"></div>'
  '<iframe id="shopmap" title="Map of medical shops" style="width:100%;height:380px;border:0;border-radius:14px;margin:8px 0"></iframe>'
