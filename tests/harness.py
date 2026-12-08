@@ -40,7 +40,11 @@ B5 = dict(BOOK, id=5, kind="appointment", doctor="Dr. Siddharth Kapoor", starts_
 B6 = dict(BOOK, id=6, kind="appointment", doctor="Dr. Anil Kapoor", starts_at=(NOW() + timedelta(minutes=50)).isoformat(), amount=1000, status="confirmed", pay_id="cf_606")
 EXTRA = {2: B2, 3: B3, 4: B4, 5: B5} if os.environ.get("EXTRA") else {}
 if os.environ.get("NEWF"): EXTRA[6] = B6
-S = {"checks": {}, "dental": {}, "chat": [], "reads": {}, "audio": {}, "bookings": {1: BOOK, **EXTRA}, "calls": {}, "storage": {}, "nid": 1, "guests": {}, "gid": 1, "links": {}, "lid": 1}
+REPORTS = [{"id": 1, "user_id": BOOK["user_id"], "patient_name": "Test Patient", "title": "Full blood count", "kind": "blood", "report_date": "2026-11-20",
+            "shared": True, "doctor": None, "doctor_notes": None, "file_path": None, "created_at": NOW().isoformat()},
+           {"id": 2, "user_id": BOOK["user_id"], "patient_name": "Test Patient", "title": "Private scan", "kind": "ultrasound", "report_date": None,
+            "shared": False, "doctor": None, "doctor_notes": None, "file_path": None, "created_at": NOW().isoformat()}] if os.environ.get("NEWF") else []
+S = {"reports": REPORTS, "checks": {}, "dental": {}, "chat": [], "reads": {}, "audio": {}, "bookings": {1: BOOK, **EXTRA}, "calls": {}, "storage": {}, "nid": 1, "guests": {}, "gid": 1, "links": {}, "lid": 1}
 def lock_ok(u):
     """Mirrors SQL lock_ok(): no keys for this account, or this session (the token here) unlocked in the last 12 hours."""
     if not u or not any(r["user_id"] == u["id"] for r in S.setdefault("locks", [])): return True
@@ -722,6 +726,9 @@ def fake_http(method, path, token=None, **kw):
             return R([{"patient_id": k[1], "doctor": k[2], "last_id": v} for k, v in S["reads"].items() if k[0] == u["id"]])
         if table == "bookings":
             rows = [r for r in S["bookings"].values() if OWN(u) or u["email"] == "reception@example.com" or r["user_id"] == u["id"]]
+        elif table == "reports":  # mirrors RLS: own reports, plus shared ones for clinic staff
+            staff = OWN(u) or u["email"] == "reception@example.com"
+            return R(_match([r for r in S.get("reports", []) if r["user_id"] == u["id"] or (r["shared"] and staff)], params))
         elif table == "calls":
             rows = [dict(id=c["id"], booking_id=c["booking_id"], patient_name=c["patient_name"], doctor=c["doctor"], status=c["status"], final=c["final"],
                          created_at=c["created"].isoformat(), rec_chunks=c["rec_chunks"], rec_bytes=c["rec_bytes"], rec_secs=c["rec_secs"], rec_mime=c["rec_mime"])

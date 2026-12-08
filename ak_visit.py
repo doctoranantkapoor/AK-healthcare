@@ -134,13 +134,14 @@ def booking_extras(b, finished):
     """Patient's booking page: (actions under the summary, cards below the main card)."""
     bid = b["id"]
     clinic = b["kind"] == "appointment" and b["status"] == "confirmed"
-    notes, intake, rating, prof, meds, arrived = A.par(
+    notes, intake, rating, prof, meds, arrived, shared = A.par(
         lambda: one("visit_notes", booking_id=f"eq.{bid}"),
         lambda: one("visit_intake", booking_id=f"eq.{bid}"),
         lambda: one("visit_ratings", booking_id=f"eq.{bid}"),
         lambda: one("profiles", user_id=f"eq.{g.user['id']}", select="allergies"),
         lambda: A.db_get("medicines", user_id=f"eq.{g.user['id']}", active="is.true", select="name,dose", limit="30"),
         lambda: one("visit_arrivals", booking_id=f"eq.{bid}") if clinic else None,
+        lambda: A.db_get("reports", user_id=f"eq.{g.user['id']}", shared="eq.true", select="id", limit="50"),
     )
     live = b["status"] != "cancelled"
     future = A.parse_ts(b["starts_at"]) > A.now()
@@ -162,7 +163,7 @@ def booking_extras(b, finished):
         cards += ('<div class="card"><h3>Doctor\'s notes</h3><p class="muted sm">If the doctor writes notes or a prescription '
                   'for this consultation, they appear here and on the Doctor\'s notes page.</p></div>')
     if live and not finished:
-        cards += intake_card(b, intake, prof, meds)
+        cards += intake_card(b, intake, prof, meds, len(shared))
     if finished and paid(b):
         cards += rating_card(b, rating)
     return top, VCSS + cards
@@ -198,7 +199,15 @@ def notes_card(n):
             f'{"".join(bits)}{line}<div class="row"><a class="btn" href="/notes/{n["booking_id"]}">Open notes and prescription</a></div></div>')
 
 
-def intake_card(b, it, prof, meds):
+def reports_line(n):
+    """Pre-visit card: reports the doctors can already see, and how to add more (like Max MyHealth and NH Care)."""
+    have = (f'<b>{n}</b> <span>{"report is" if n == 1 else "reports are"} shared with the clinic\'s doctors.</span> ' if n else "")
+    return (f'<div class="sm" style="margin-top:8px">{have}<span>Have reports, X-rays or old prescriptions? Add them in My reports '
+            'and keep “Let my doctors at AK Healthcare see this report” ticked, so the doctor can read them before your visit.</span> '
+            '<a class="link" href="/reports">Add a report</a></div>')
+
+
+def intake_card(b, it, prof, meds, nrep=0):
     bid = b["id"]
     allergies = (it or {}).get("allergies") if it else ((prof or {}).get("allergies") or "")
     cur = (it or {}).get("current_meds") if it else ", ".join(
@@ -218,9 +227,9 @@ def intake_card(b, it, prof, meds):
         since_w = dict(SINCE).get(it.get("since") or "", "")
         return ('<div class="card"><h3>Before your visit ✓</h3>'
                 f'<p class="sm"><span>You told the doctor:</span> <b>{esc(it["reason"])}</b>' + (f' · <span>{since_w}</span>' if since_w else "") + '</p>'
-                f'<details><summary class="link">Change what you sent</summary>{form}</details></div>')
+                f'<details><summary class="link">Change what you sent</summary>{form}</details>{reports_line(nrep)}</div>')
     return ('<div class="card"><h3>Before your visit</h3><p class="muted sm">Tell the doctor why you are coming. '
-            'It takes a minute and saves time in your consultation.</p>' + form + '</div>')
+            'It takes a minute and saves time in your consultation.</p>' + form + reports_line(nrep) + '</div>')
 
 
 def rating_card(b, r):
@@ -469,6 +478,8 @@ def notes_write(bid):
         return A.go("/", "Only the clinic's doctors can write visit notes.", True)
     b, cur, it = A.par(lambda: one("bookings", id=f"eq.{bid}"), lambda: one("visit_notes", booking_id=f"eq.{bid}"),
                        lambda: one("visit_intake", booking_id=f"eq.{bid}"))
+    if b:  # the patient's reports they shared with the doctors (row-level security shows only shared ones)
+        reps = [r for r in A.db_get("reports", user_id=f"eq.{b['user_id']}", shared="eq.true", order="created_at.desc", limit="6")]
     if not b:
         return A.go("/manage", "Booking not found.", True)
     if cur and cur["doctor"] != my_doc():
@@ -516,11 +527,15 @@ def notes_write(bid):
                 + "".join(f'<a class="item rowlink" href="/notes/{n["booking_id"]}"><div><b>{A.fmt_dt(n["created_at"])}</b>'
                           f'<div class="muted sm">{DOC_NAMES.get(n["doctor"], "")} · {esc((n.get("diagnosis") or "")[:80])}</div></div></a>' for n in earlier)
                 + "</details>")
+    shared = ""
+    if b and reps:
+        shared = ('<details class="card" open><summary><h3>Reports the patient shared</h3></summary>'
+                  + "".join(A.rcard(r) for r in reps) + "</details>")
     complaint = v.get("complaint") or (it or {}).get("reason") or ""
     body = (
         "<h2>Visit notes</h2>"
         f'<div class="card"><b>{esc(b.get("patient_name") or "Patient")}</b><div class="muted sm">{esc(A.svc_of(b)[2])} · {A.fmt_dt(b["starts_at"])}</div></div>'
-        + intake + hist
+        + intake + shared + hist
         + f'<form method="post" class="card form"><h3>{"Change your notes" if cur else "Write your notes"}</h3>'
         f'<label>Complaint<input name="complaint" maxlength="500" value="{esc(complaint)}"></label>'
         f'<label>Findings and diagnosis<textarea name="diagnosis" maxlength="1000" rows="3">{esc(v.get("diagnosis") or "")}</textarea></label>'

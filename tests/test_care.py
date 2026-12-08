@@ -74,6 +74,14 @@ check("unticking all removes the sheets", TITLES["extraction"] not in v and "Car
 r = sid.post(B + "/notes/5/write", data={"care": ["wound"]}, allow_redirects=False)
 check("sheets alone are enough to save", r.status_code in (302, 303) and TITLES["wound"] in G(p1, "/notes/5").text)
 
+# ---------------------------------------------------------------- reports before the visit (2026-12-08)
+h6 = G(p1, "/booking/6").text
+check("pre-visit card says how many reports the doctors can see", "<b>1</b> <span>report is shared with the clinic's doctors.</span>" in h6)
+check("pre-visit card links to add a report", 'href="/reports">Add a report</a>' in h6)
+w = G(anil, "/notes/6/write").text
+check("doctor's writer lists the reports the patient shared", "Reports the patient shared" in w and "Full blood count" in w and 'href="/reports/1"' in w)
+check("a report the patient did not share stays hidden", "Private scan" not in w)
+
 # ---------------------------------------------------------------- no-blame and Hindi
 import ak_care, ak_ai  # noqa: E402
 txt = [en for en, _ in ak_care.HI_SHEETS]
@@ -82,13 +90,13 @@ check("no sentence names a medicine (no-blame filter leaves them alone)",
 d = requests.get(B + "/i18n/hi.json").json()
 check("every sheet sentence has its Hindi", all(d.get(h(en)) == hi for en, hi in ak_care.HI_SHEETS),
       [en for en, hi in ak_care.HI_SHEETS if d.get(h(en)) != hi])
-for x in (p1, sid): x.get(B + "/lang/hi")
+for x in (p1, sid, anil): x.get(B + "/lang/hi")
 miss = set()
-for x, u in [(p1, "/aftercare")] + [(p1, f"/aftercare/{k}") for k in TITLES] + [(p1, "/notes/5"), (sid, "/notes/5/write"), (p1, "/doctor")]:
+for x, u in [(p1, "/aftercare")] + [(p1, f"/aftercare/{k}") for k in TITLES] + [(p1, "/notes/5"), (sid, "/notes/5/write"), (p1, "/doctor"), (p1, "/booking/6"), (anil, "/notes/6/write")]:
     pp = P(); pp.feed(G(x, u).text)
     miss |= {t for t in pp.out if h(t) not in d and not t.endswith("· AK Healthcare")
-             and ("after-care" in t.lower() or any(t == en for en, _ in ak_care.HI_SHEETS))}
+             and ("after-care" in t.lower() or "report" in t.lower() or any(t == en for en, _ in ak_care.HI_SHEETS))}
 check("no English left on the new parts in Hindi", not miss, miss)
-for x in (p1, sid): x.get(B + "/lang/en")
+for x in (p1, sid, anil): x.get(B + "/lang/en")
 
 print(f"{ok} passed, {fail} failed")

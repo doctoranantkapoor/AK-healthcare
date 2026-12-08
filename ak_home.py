@@ -1612,5 +1612,14 @@ HI_PAIRS = (
     ("You can read it.", "आप इसे पढ़ सकते हैं।"),
     ("Back to the list", "सूची पर वापस"),
     ("Only the doctor it was sent to can answer.", "जवाब सिर्फ़ वही डॉक्टर दे सकते हैं जिन्हें यह भेजा गया है।"),
+    # reports before the visit (2026-12-08)
+    ("report is shared with the clinic's doctors.", "रिपोर्ट क्लिनिक के डॉक्टरों के साथ शेयर है।"),
+    ("reports are shared with the clinic's doctors.", "रिपोर्ट क्लिनिक के डॉक्टरों के साथ शेयर हैं।"),
+    ("Have reports, X-rays or old prescriptions? Add them in My reports and keep “Let my doctors at AK Healthcare see this report” "
+     "ticked, so the doctor can read them before your visit.",
+     "रिपोर्ट, एक्स-रे या पुराने पर्चे हैं? उन्हें मेरी रिपोर्ट में जोड़ें और “Let my doctors at AK Healthcare see this report” पर "
+     "सही का निशान रहने दें, ताकि डॉक्टर आपकी विज़िट से पहले उन्हें पढ़ सकें।"),
+    ("Add a report", "रिपोर्ट जोड़ें"),
+    ("Reports the patient shared", "मरीज़ की शेयर की गई रिपोर्ट"),
 )
 HI = json.dumps({_hash(en): hi for en, hi in HI_PAIRS}, ensure_ascii=False, separators=(",", ":"))
