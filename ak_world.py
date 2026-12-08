@@ -54,8 +54,10 @@ def country():
 
 
 def here_sos():
-    """(country name, number) when the visitor is in a country where 112 is not the number to call."""
-    return SOS.get(country())
+    """(country name, number) when the visitor is in a country where 112 is not the number to call: where the visitor
+    is (Vercel's country), else the country the patient gave for their account (ak_place)."""
+    import ak_place
+    return SOS.get(ak_place.where_cc())
 
 
 def far(b=None):
@@ -75,21 +77,45 @@ if(window.AKIN&&z){var sv='';try{sv=localStorage.getItem('aktzs')||''}catch(e){}
  if(sv!==z&&(away||sv))fetch('/api/tz',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({tz:z})})
   .then(function(r){if(r.ok){try{localStorage.setItem('aktzs',z)}catch(e){}}}).catch(function(){});
  else if(sv!==z){try{localStorage.setItem('aktzs',z)}catch(e){}}}
-/* 2. India time and the same moment on the patient's clock */
+/* 2. Away from India time the patient reads and picks every time on their own clock; India time is shown under it,
+   so patient and clinic both know the moment (owner 2026-12-08). The server already wrote times on this clock when
+   window.AKRZ (the zone it used) is this phone's zone; forms get a hidden tz so the server turns it back into India time. */
 var city=(z.split('/').pop()||'').replace(/_/g,' ');
-function f(d){var h=d.getHours(),m=d.getMinutes();return d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'}).replace(',','')+', '+((h%12)||12)+':'+(m<10?'0':'')+m+' '+(h<12?'AM':'PM')}
-function yt(){var s=document.createElement('div');s.className='yt';var a=document.createElement('span');a.textContent='Your time';var r=document.createTextNode(' ('+city+'): ');var b=document.createElement('b');s.appendChild(a);s.appendChild(r);s.appendChild(b);return [s,b]}
+var WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function p2(n){return (n<10?'0':'')+n}
+function hm(h,m){return ((h%12)||12)+':'+p2(m)+' '+(h<12?'AM':'PM')}
+function f(d){return WD[d.getDay()]+' '+d.getDate()+' '+MO[d.getMonth()]+', '+hm(d.getHours(),d.getMinutes())}
+function fi(d){var x=new Date(d.getTime()+330*60000);return WD[x.getUTCDay()]+' '+x.getUTCDate()+' '+MO[x.getUTCMonth()]+', '+hm(x.getUTCHours(),x.getUTCMinutes())}
+function line(lab,c){var s=document.createElement('div');s.className='yt';var a=document.createElement('span');a.textContent=lab;s.appendChild(a);
+ s.appendChild(document.createTextNode(c?' ('+c+'): ':': '));var b=document.createElement('b');s.appendChild(b);return [s,b]}
+function toLoc(v){var m=/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(v||'');if(!m)return v;
+ var d=new Date(Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5])-330*60000);
+ return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+'T'+p2(d.getHours())+':'+p2(d.getMinutes())}
 if(away){
- document.querySelectorAll('[data-at]').forEach(function(e){var d=new Date(e.getAttribute('data-at'));if(isNaN(d))return;var x=yt();x[1].textContent=f(d);e.appendChild(x[0])});
+ var mine=window.AKRZ===z;
+ document.querySelectorAll('[data-at]').forEach(function(e){var d=new Date(e.getAttribute('data-at'));if(isNaN(d))return;
+  var x=mine?line('India time'):line('Your time',city);x[1].textContent=mine?fi(d):f(d);e.appendChild(x[0])});
  document.querySelectorAll('input[type="datetime-local"]').forEach(function(i){
-  var x=yt(),box=x[0],a=document.createElement('span');a.textContent='This is India time.';box.insertBefore(document.createTextNode(' '),box.firstChild);box.insertBefore(a,box.firstChild);
+  if(i.getAttribute('data-own'))return;i.setAttribute('data-own','1');
+  if(i.value)i.value=toLoc(i.value);if(i.min)i.min=toLoc(i.min);if(i.max)i.max=toLoc(i.max);
+  var fm=i.form;if(fm&&!fm.querySelector('input[name="tz"]')){var hd=document.createElement('input');hd.type='hidden';hd.name='tz';hd.value=z;fm.appendChild(hd)}
+  var own=document.createElement('span');own.className='yt-own';var ot=document.createElement('span');ot.textContent='Your time';
+  own.appendChild(ot);own.appendChild(document.createTextNode(' ('+city+')'));i.parentNode.insertBefore(own,i);
+  var x=line('India time'),box=x[0],day=(i.getAttribute('data-day')||'').split('-'),dn=null;
+  if(day.length===2){dn=document.createElement('div');dn.className='yt';var dl=document.createElement('span');dl.textContent='Video calls on this day, your time';
+   dn.appendChild(dl);dn.appendChild(document.createTextNode(': '));dn.appendChild(document.createElement('b'));box.appendChild(dn)}
   function upd(){var v=/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(i.value||'');if(!v){box.hidden=true;return}box.hidden=false;
-   x[1].textContent=f(new Date(Date.UTC(+v[1],v[2]-1,+v[3],+v[4],+v[5])-330*60000))}
+   var d=new Date(+v[1],v[2]-1,+v[3],+v[4],+v[5]);x[1].textContent=fi(d);
+   if(dn){var ist=new Date(d.getTime()+330*60000),Y=ist.getUTCFullYear(),M=ist.getUTCMonth(),D=ist.getUTCDate(),
+     a=new Date(Date.UTC(Y,M,D,+day[0])-330*60000),b=new Date(Date.UTC(Y,M,D,+day[1])-330*60000),h=ist.getUTCHours(),bad=h<+day[0]||h>=+day[1];
+    dn.lastChild.textContent=hm(a.getHours(),a.getMinutes())+' – '+hm(b.getHours(),b.getMinutes());box.classList.toggle('yt-bad',bad)}}
   var l=i.closest('label')||i,w=l.nextElementSibling;((w&&w.getAttribute('aria-live'))?w:l).insertAdjacentElement('afterend',box);
   i.addEventListener('input',upd);i.addEventListener('change',upd);upd()})}
 /* 3. the local emergency number instead of 112 (after the Hindi words are in place) */
 var S=window.AKSOS;if(!S||IN)return;
 var RX=/(^|[^\d\/.,:₹])112(?!\s?(?:[\d\/.,:]|mg|mm|bpm|kg|%|°))/g,W=/call|emergency|ambulance|कॉल|इमरजेंसी|एम्बुलेंस|आपात/i;
+/* other languages (ak_lang): the words are checked in English before they are swapped for the translation */
+window.AKSOSFIX=function(en,tx){return W.test(en)?tx.replace(RX,function(m,a){return a+S}):tx};
 function fix(root){if(!root||!root.querySelectorAll)return;
  if(root.matches&&root.matches('a[href="tel:112"]'))root.setAttribute('href','tel:'+S);
  root.querySelectorAll('a[href="tel:112"]').forEach(function(a){a.setAttribute('href','tel:'+S)});
@@ -104,6 +130,8 @@ document.addEventListener('DOMContentLoaded',function(){if(!window.AKL||hi)start
 
 A.CSS_PARTS.append("""
 .yt{display:block;margin-top:4px;font-size:13.5px;line-height:1.35;color:#6F5557;font-weight:600}.yt b{color:#231213}
+.yt .yt{margin-top:2px}.yt-bad .yt,.yt-bad .yt b{color:#B71C1C}
+.yt-own{display:block;font-size:13px;font-weight:700;color:#B71C1C;margin:0 0 2px}
 .upc .yt,.bk .yt{margin:6px 0 0}
 .wl{display:flex;flex-direction:column;gap:10px}
 .wl-c{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px}
@@ -127,8 +155,9 @@ def world_inject(resp):
         if "</header>" not in b or "</body>" not in b or "window.AKIN" in b:
             return resp
         s = here_sos()
-        flags = ("window.AKIN=1;" if getattr(g, "user", None) else "") + (f'window.AKSOS="{s[1]}";' if s else "")
-        resp.set_data(b.replace("</body>", f"<script>{flags or 'window.AKIN=0;'}</script>{WORLD_JS}</body>", 1))
+        flags = ("window.AKIN=1;" if getattr(g, "user", None) else "window.AKIN=0;") + (f'window.AKSOS="{s[1]}";' if s else "")
+        flags += f'window.AKRZ="{A.my_tz().key}";'  # the zone the server wrote this page's times in
+        resp.set_data(b.replace("</body>", f"<script>{flags}</script>{WORLD_JS}</body>", 1))
     except Exception:
         pass
     return resp
@@ -289,6 +318,9 @@ def abroad_page():
 WORDS = (
     ("Your time", "आपका समय"),
     ("This is India time.", "यह भारत का समय है।"),
+    ("India time", "भारत का समय"),
+    ("Video calls on this day, your time", "इस दिन वीडियो कॉल, आपके समय में"),
+    ("Video calls are from 9 AM to 8 PM India time.", "वीडियो कॉल भारत के समय से सुबह 9 बजे से रात 8 बजे तक होती हैं।"),
     ("Patients outside India", "भारत से बाहर के मरीज़"),
     ("Video calls, times, payment and emergencies for patients in other countries.",
      "दूसरे देशों के मरीज़ों के लिए वीडियो कॉल, समय, भुगतान और इमरजेंसी।"),

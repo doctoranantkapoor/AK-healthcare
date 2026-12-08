@@ -28,7 +28,9 @@ USERS = {"tok-s1": {"id": "44444444-4444-4444-8444-444444444444", "email": "rece
          "tok-o1b": {"id": "22222222-2222-4222-8222-222222222222", "email": ANIL_EMAIL, "name": "Dr Anil"},
          "tok-o3": {"id": "55555555-5555-4555-8555-555555555555", "email": SID2_EMAIL, "name": "Dr Sid (2nd)"},
          "tok-o4": {"id": "77777777-7777-4777-8777-777777777777", "email": OWNER4_EMAIL, "name": "Chandni Test"},
-         "tok-p2": {"id": "66666666-6666-4666-8666-666666666666", "email": "newpatient@example.com", "name": "New Patient"}}
+         "tok-p2": {"id": "66666666-6666-4666-8666-666666666666", "email": "newpatient@example.com", "name": "New Patient"},
+         "tok-p3": {"id": "88888888-8888-4888-8888-888888888888", "email": "noplace@example.com", "name": "No Place Yet"},
+         "tok-n1": {"id": "99999999-9999-4999-8999-999999999999", "email": "abroad@example.com", "name": "Anna Petrova"}}
 NOW = lambda: datetime.now(timezone.utc)
 BOOK = {"id": 1, "user_id": "11111111-1111-4111-8111-111111111111", "patient_name": "Test Patient", "kind": "video", "doctor": "Dr. Anil Kapoor",
         "starts_at": NOW().isoformat(), "amount": 1200, "status": "confirmed", "utr": None, "room": None, "pay_id": "cf_123",
@@ -203,8 +205,16 @@ def fake_lock_age():
     return {"ok": bool(v)}
 
 
+A_SECRET = lambda: __import__("ak_calls").server_secret()
+import ak_place as _AP
+_AP.fetch_rates = lambda: {"USD": 0.0108, "RUB": 0.897, "NPR": 1.6, "AED": 0.0396, "EUR": 0.0099, "GBP": 0.0083, "JPY": 1.7,
+                           "BRL": 0.06, "NGN": 17.5, "SAR": 0.0405, "AUD": 0.0166, "CAD": 0.015}  # no network in tests
 def rpc(fn, a, u):
     tidy()
+    if fn == "i18n_get": return dict(S.setdefault("i18n", {}).get(a.get("p_lang"), {}))
+    if fn == "i18n_put":
+        if a.get("p_secret") != A_SECRET(): return {"_err": "not allowed"}
+        S.setdefault("i18n", {}).setdefault(a["p_lang"], {}).update(a["p_rows"]); S.setdefault("i18n_puts", []).append(a["p_lang"]); return len(a["p_rows"])
     if fn in ("due_refills", "due_missed", "due_visit_reminders", "due_followups"):
         return S.get("fake_" + fn, [])
     uid = u["id"] if u else None
@@ -385,7 +395,10 @@ def fake_table(T, method, params, body, u):
         for m in ms: m.update(body)
         return R([])
     if T == "profiles":
-        P = S.setdefault("prof", {"11111111-1111-4111-8111-111111111111": {"user_id": "11111111-1111-4111-8111-111111111111", "blood_group": "B+", "allergies": "Penicillin", "emergency_name": "Asha", "emergency_phone": "9876543210", "birth_date": "1980-05-01", "phone": "9999999999"}})
+        P = S.setdefault("prof", {"11111111-1111-4111-8111-111111111111": {"user_id": "11111111-1111-4111-8111-111111111111", "blood_group": "B+", "allergies": "Penicillin", "emergency_name": "Asha", "emergency_phone": "9876543210", "birth_date": "1980-05-01", "phone": "9999999999",
+                                                  "country": "IN", "region": "Uttar Pradesh", "city": "Palia Kalan", "address": "Test street 1, Palia Kalan 262902"},
+                                 "66666666-6666-4666-8666-666666666666": {"user_id": "66666666-6666-4666-8666-666666666666", "country": "IN", "region": "Uttar Pradesh", "city": "Lakhimpur", "address": "Test road 2, Lakhimpur"},
+                                 "44444444-4444-4444-8444-444444444444": {"user_id": "44444444-4444-4444-8444-444444444444", "country": "IN", "region": "Uttar Pradesh", "city": "Palia Kalan", "address": "Clinic road, Palia Kalan"}})
         if method == "GET": return R(_match([p for p in P.values() if p["user_id"] == uid], params))
         if method == "POST": P[uid] = {**(P.get(uid) or {}), **body, "user_id": uid}; return R([])
     if T == "medicine_logs":
@@ -537,6 +550,8 @@ def fake_http(method, path, token=None, **kw):
         S.setdefault("signups", []).append(d)
         if d["email"] == "taken@example.com":
             return R({"msg": "User already registered"}, 422)
+        if d["email"] == "abroad@example.com":  # "Confirm email" is off in the real project: a session comes back at once
+            return R({"access_token": "tok-n1", "refresh_token": "rt-n1", "user": {"id": USERS["tok-n1"]["id"]}})
         return R({"id": "new"})
     if path == "/auth/v1/user" and method == "PUT":  # /reset: choose a new password with the emailed link's token
         pw = json.loads(body or "{}").get("password", "")
@@ -628,6 +643,10 @@ def fake_http(method, path, token=None, **kw):
         ph = row.get("contact_phone")
         ok_ph = ph is None or _re.fullmatch(r"[0-9]{10}", ph) or _re.fullmatch(r"\+[1-9][0-9]{7,14}", ph)
         if not ok_amt or not ok_ph: return R({"message": "new row violates check constraint"}, 400)
+        if row["kind"] == "video" and not OWN(u):  # mirrors bookings_day_hours: 9 AM to 7:59 PM India time
+            hh = datetime.fromisoformat(row["starts_at"]).astimezone(timezone(timedelta(hours=5, minutes=30))).hour
+            if hh < 9 or hh >= 20: return R({"message": "Video calls are from 9 AM to 8 PM India time"}, 400)
+        S.setdefault("booked_rows", []).append(dict(row))
         bid = max(S["bookings"]) + 1
         row.update(id=bid, user_id=u["id"], status="awaiting_payment", utr=None, pay_id=None, paid_at=None, created_at=NOW().isoformat())
         S["bookings"][bid] = row; return R([row], 201)
@@ -775,6 +794,15 @@ def fake_post(url, *a, **kw):
     GEMINI_SEEN.append(body)
     parts = body["contents"][-1]["parts"]
     prompt = " ".join(p.get("text", "") for p in parts)
+    sysx = str(body.get("systemInstruction", {}).get("parts", [{}])[0].get("text", ""))
+    if sysx.startswith("You translate the words"):
+        lang = sysx.split(" into ", 1)[1].split(".", 1)[0]
+        src = json.loads(prompt)
+        S.setdefault("ui_tr", []).append((lang, len(src)))
+        # fake translation; a text with SLIP gets a dose added, which the app must refuse
+        out = json.dumps({k: ("[" + lang[:2].upper() + "] " + v + (" 500 mg" if "SLIP" in v else "")) for k, v in src.items()}, ensure_ascii=False)
+        r = R({"candidates": [{"content": {"parts": [{"text": out}]}}]}); r.status_code = 200; r.ok = True
+        return r
     if body.get("generationConfig", {}).get("responseMimeType") == "application/json":
         out = json.dumps({"quality": "good", "quality_tip": "", "summary": "Your front teeth look mostly healthy. There is some yellow build-up near the gums.",
                           "findings": [{"area": "Lower front teeth", "seen": "Yellow build-up along the gum line", "may_be": "plaque or tartar", "level": "soon"},

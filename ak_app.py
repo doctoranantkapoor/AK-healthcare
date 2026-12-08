@@ -91,10 +91,23 @@ def my_today():
 def parse_ts(s):
  return datetime.fromisoformat(s.replace("Z", "+00:00")).astimezone(TZ)
 def fmt_dt(s):
- d = parse_ts(s)
+ d = parse_ts(s).astimezone(my_tz())  # India time, or the patient's own clock abroad (WORLD_JS then adds India time)
  return d.strftime("%a %d %b, %I:%M %p").replace(" 0", " ")
+def form_tz():
+ """The patient's own time zone sent with a form (WORLD_JS adds it when the phone is not on India time), else None."""
+ try:
+  z = (request.form.get("tz") or "")[:64]
+ except RuntimeError:
+  return None
+ if not z or not re.fullmatch(r"[A-Za-z]+(/[A-Za-z0-9_+-]+){1,2}", z):
+  return None
+ try:
+  zz = ZoneInfo(z)
+ except Exception:
+  return None
+ return None if datetime.now(zz).utcoffset() == datetime.now(TZ).utcoffset() else zz
 def from_local(v):
- return datetime.fromisoformat(v).replace(tzinfo=TZ).isoformat()
+ return datetime.fromisoformat(v).replace(tzinfo=form_tz() or TZ).astimezone(TZ).isoformat()
 def to_local_input(d):
  return d.strftime("%Y-%m-%dT%H:%M")
 def digits(p):
@@ -120,7 +133,21 @@ def parse_phone(raw):
   return d[2:], False
  return None, False
 def video_fee(phone_foreign=False):
- return INTL_FEE if (phone_foreign or abroad()) else SERVICES["video"][3]
+ import ak_place  # the account says the patient lives outside India: international, without asking
+ return INTL_FEE if (phone_foreign or abroad() or ak_place.acct_abroad()) else SERVICES["video"][3]
+CALL_FROM, CALL_TO = 9, 20  # owner 2026-12-08: no video calls at night; a call starts 9:00 AM to 7:59 PM India time
+def day_hours_err(d):
+ """Message when a video call time is outside the day hours, with the same hours on the patient's own clock."""
+ if CALL_FROM <= d.astimezone(TZ).hour < CALL_TO:
+  return ""
+ msg = "Video calls are from 9 AM to 8 PM India time."
+ z = form_tz()
+ if z:
+  day = d.astimezone(TZ).date()
+  a, b = (datetime(day.year, day.month, day.day, h, tzinfo=TZ).astimezone(z) for h in (CALL_FROM, CALL_TO))
+  t = lambda x: x.strftime("%I:%M %p").lstrip("0")
+  msg += f" That is {t(a)} to {t(b)} your time."
+ return msg
 def tel(p):
  d = digits(p)
  if len(d) == 10:
@@ -213,7 +240,7 @@ def min_local():
  return to_local_input(now() + timedelta(minutes=15))
 def valid_when(v):
  try:
-  d = datetime.fromisoformat(v).replace(tzinfo=TZ)
+  d = datetime.fromisoformat(v).replace(tzinfo=form_tz() or TZ).astimezone(TZ)  # picked on the patient's own clock abroad
  except (TypeError, ValueError):
   return None
  n = now()
@@ -267,7 +294,7 @@ def booking_steps(b, finished):
   f'<li class="{"done" if ok else "now" if i == cur else ""}"><span class="dot"></span><span>{label}</span></li>' for i, (label, ok) in enumerate(steps)) + "</ol>"
 def booking_summary(b, finished=False):
  date, _, time = fmt_dt(b["starts_at"]).partition(", ")
- tiles = ((I_CAL, "Date", date), (I_CLOCK, "Time", time), (I_VIDEO if b["kind"] == "video" else I_CLINIC, "Type", kind_label(b)), (I_RUPEE, "Fee", rupees(b["amount"])))
+ tiles = ((I_CAL, "Date", date), (I_CLOCK, "Time", time), (I_VIDEO if b["kind"] == "video" else I_CLINIC, "Type", kind_label(b)), (I_RUPEE, "Fee", __import__("ak_place").price(b["amount"])))
  grid = "".join(f'<div class="bk-t"><span class="ic">{ico(d)}</span><div><small>{lab}</small><b>{val}</b></div></div>' for d, lab, val in tiles)
  soon = ""
  if b["status"] == "confirmed" and not finished and starts_in(b):
@@ -285,7 +312,7 @@ def change_controls(b, nxt=""):
  return (
  '<details><summary class="link">Change date or time</summary>'
  f'<form method="post" action="/booking/{b["id"]}/move" class="form" style="margin-top:8px">{n}'
- f'<label>New date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(parse_ts(b["starts_at"]))}" required></label>'
+ f'<label>New date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(parse_ts(b["starts_at"]))}"{f" data-day={CALL_FROM}-{CALL_TO}" if b["kind"] == "video" else ""} required></label>'
  '<button class="btn sm">Save new time</button></form></details>'
  f'<form class="inline" method="post" action="/booking/{b["id"]}/cancel" onsubmit="return confirm(\'Cancel this booking?\')">{n}<button class="btn ghost sm">Cancel booking</button></form>'
  )
@@ -473,6 +500,7 @@ def clear_session(resp):
  for k in ("at", "rt"):
   resp.delete_cookie(k)
 LOCK_GATE = []  # ak_lock adds the doctors' fingerprint-lock check here (a locked doctor account goes to /lock)
+PLACE_GATE = []  # ak_place: a patient who has not said where they live is asked once (/my-place)
 def authed(fn):
  @functools.wraps(fn)
  def wrapper(*a, **k):
@@ -481,6 +509,8 @@ def authed(fn):
    return redirect("/login")
   g.user = u
   stop = LOCK_GATE[0]() if LOCK_GATE else None
+  if stop is None and PLACE_GATE:
+   stop = PLACE_GATE[0]()
   resp = make_response(stop if stop is not None else fn(*a, **k))
   if u["new"]:
    set_session(resp, u["new"])
@@ -793,14 +823,18 @@ def sign_err(r, up):
  if "valid email" in low or "invalid email" in low or "email address" in low and "invalid" in low:
   return "Please check your email address."
  return m
-def login_page(up, err="", name="", email=""):
+def login_page(up, err="", name="", email="", place=None, place_err=""):
+ import ak_place  # sign-up asks where the patient lives (owner 2026-12-08: compulsory)
  name_field = f'<label>Your name<input name="name" autocomplete="name" required value="{esc(name)}"></label>' if up else ""
+ where = ""
+ if up:
+  where = ak_place.fields(place) + (f'<div class="form-err" role="alert">{esc(place_err)}</div>' if place_err else "")
  body = (
  f'<div class="auth card form"><h1>{"Create your account" if up else "Welcome back"}</h1>'
  '<p class="muted">Your readings, medicines and visits stay private to your account.</p>'
  f'<form method="post" class="form" action="/login"><input type="hidden" name="mode" value="{"up" if up else "in"}">{name_field}'
  f'<label>Email<input name="email" type="email" autocomplete="email" required value="{esc(email)}"></label>'
- + pw_box("Password", new=up, err=err) +
+ + pw_box("Password", new=up, err=err) + where +
  f'<button class="btn">{"Create account" if up else "Sign in"}</button></form>'
  f'{"" if up else "<a class=link href=/forgot>Forgot password?</a>"}'
  f'<a class="link" href="/login{"" if up else "?mode=up"}">{"I already have an account" if up else "Create a new account"}</a></div>'
@@ -811,17 +845,24 @@ def login():
  mode = request.values.get("mode", "in")
  if request.method == "POST":
   email, password = request.form.get("email", "").strip(), request.form.get("password", "")
+  place = None
   if mode == "up":
+   import ak_place
    name = request.form.get("name", "").strip()
+   place, perr = ak_place.read_place(request.form)
+   kept = place or {k: request.form.get(k, "") for k in ("country", "city", "address")}
+   if not place:
+    kept["region"] = request.form.get("region_in" if kept.get("country") == "IN" else "region", "")
    bad = pw_error(password)
-   if bad:
-    return login_page(True, bad, name, email)
+   if bad or perr:
+    return login_page(True, bad, name, email, kept, perr)
    r = http("POST", "/auth/v1/signup", params={"redirect_to": request.host_url}, data=json.dumps({"email": email, "password": password, "data": {"full_name": name}}))
    if not r.ok:
-    return login_page(True, sign_err(r, True), name, email)
+    return login_page(True, sign_err(r, True), name, email, kept)
    d = r.json()
    if not d.get("access_token"):
     return go("/login", "Check your email to confirm your account, then sign in.")
+   ak_place.save(place, d["access_token"], user_from(d)["id"])  # if this fails, /my-place asks again after sign-in
   else:
    r = http("POST", "/auth/v1/token", params={"grant_type": "password"}, data=json.dumps({"email": email, "password": password}))
    if not r.ok:
@@ -829,6 +870,8 @@ def login():
    d = r.json()
   resp = go("/")
   set_session(resp, d)
+  if place:
+   ak_place.set_cc(resp, place)
   return resp
  return login_page(mode == "up")
 @app.post("/logout")
@@ -1395,7 +1438,8 @@ def telehealth_page():
   mine_card = '<div class="card"><h3>My video calls</h3>' + "".join(
  f'<a class="item rowlink" href="/booking/{b["id"]}"><div data-at="{esc(b["starts_at"])}"><b>{fmt_dt(b["starts_at"])}</b><div class="muted sm">{rupees(b["amount"])}</div></div>{booking_chip(b)}</a>' for b in mine
  ) + "</div>"
- intl = abroad()
+ import ak_place
+ intl = abroad() or ak_place.acct_abroad()
  # Order: my calls (if any), then one booking card (doctor, fee, time, pay), then how it works.
  body = (
  f"<h2>Video call with {esc(name)}</h2>"
@@ -1404,10 +1448,11 @@ def telehealth_page():
  f'<div class="dochead"><a class="docwho" href="/doctors/anil">{ak_doctors.avatar("anil")}<div class="bk-who"><b>{esc(name)}</b>'
  + (f'<span class="muted sm">{ak_doctors.facts_line("anil")}</span>' if ak_doctors.facts_line("anil") else "")
  + '<span class="muted sm">10-minute video consultation</span></div></a>'
- f'<div class="fee"><div class="big">{rupees(video_fee())}</div>'
+ f'<div class="fee"><div class="big">{ak_place.price(video_fee())}</div>'
  + ('<span class="muted sm">International</span>' if intl else "") + '</div></div>'
- f'{ak_member.price_note()}{ak_tools.who_field("/telehealth")}{phone_label()}<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" required></label>'
- '<button class="btn">Continue to payment</button>'
+ f'{ak_member.price_note()}{ak_tools.who_field("/telehealth")}{phone_label()}<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" data-day="{CALL_FROM}-{CALL_TO}" required></label>'
+ '<p class="muted sm daynote">Video calls are from 9 AM to 8 PM India time.</p>'
+ '<button class="btn">Continue to payment</button>' + ak_place.money_note()
  + ('<p class="muted sm">You are booking from outside India, so the international fee applies.</p>' if intl else
     f'<p class="muted sm">Calling from outside India? The international video call fee is {rupees(INTL_FEE)}.</p>')
  + '<a class="link sm" href="/abroad">Living outside India? Read this first →</a>'
@@ -1516,14 +1561,23 @@ def book():
   return go(back, "Enter your mobile number so the doctor can reach you. Outside India, start with + and your country code.", True)
  if not sv or not d:
   return go(back, "Choose a time from 10 minutes from now up to 90 days ahead.", True)
+ import ak_place
+ place = ak_place.my_place()  # where the patient lives: needed for every booking (owner 2026-12-08)
+ if not place.get("country") and g.user["email"].lower() not in OWNER_EMAILS:
+  return go("/my-place?next=" + quote(back, safe=""), "Please tell us where you live first.", True)
  if sv[0] == "video":
+  late = day_hours_err(d)
+  if late:
+   return go(back, late, True)
   sv = SERVICES["video_intl"] if video_fee(foreign) == INTL_FEE else SERVICES["video"]
  for_name, err = ak_tools.who_name(request.form)  # a family member, or None for the account holder
  if err:
   return go(back, err, True)
+ tz = form_tz()
  rows = db("POST", "bookings", body={
  "kind": sv[0], "doctor": sv[1], "starts_at": d.isoformat(), "amount": sv[3],
  "patient_name": for_name or g.user["name"] or None, "contact_phone": ph, "room": secrets.token_urlsafe(9) if sv[0] == "video" else None,
+ **ak_place.booking_fields(place, tz.key if tz else (place.get("tz") or None)),
  }, prefer="return=representation")
  return go(f"/booking/{rows[0]['id']}", "Booking started. Pay to confirm it.")
 def next_url(bid):
@@ -1625,7 +1679,16 @@ def booking_move(bid):
  d = valid_when(request.form.get("when", ""))
  if not d:
   return go(next_url(bid), "Choose a time from 10 minutes from now up to 90 days ahead.", True)
- db_update("bookings", bid, {"starts_at": d.isoformat()})
+ rows = db_get("bookings", id=f"eq.{bid}", select="kind")
+ if rows and rows[0]["kind"] == "video" and next_url(bid) != "/manage":  # staff may still move a call outside the hours
+  late = day_hours_err(d)
+  if late:
+   return go(next_url(bid), late, True)
+ patch = {"starts_at": d.isoformat()}
+ tz = form_tz()
+ if tz and next_url(bid) != "/manage":
+  patch["patient_tz"] = tz.key
+ db_update("bookings", bid, patch)
  return go(next_url(bid), "New time saved")
 @app.post("/booking/<int:bid>/cancel")
 @authed
@@ -1667,7 +1730,7 @@ def staff_card(b, bits=None):
  return (
  f'<div class="card"><div class="between"><div><b>{esc(b.get("patient_name") or "Patient")}</b>'
  f'<div class="muted sm">{esc(s[2])}</div></div>{booking_chip(b)}</div>'
- f'<div><b>{fmt_dt(b["starts_at"])}</b> · {rupees(b["amount"])}</div>{reach}{utr}{ak_visit.staff_extra(b, bits)}'
+ f'<div><b>{fmt_dt(b["starts_at"])}</b> · {rupees(b["amount"])}</div>{__import__("ak_place").staff_line(b)}{reach}{utr}{ak_visit.staff_extra(b, bits)}'
  f'<div class="row">{confirm}{join}</div>{change_controls(b, "/manage")}</div>'
  )
 BLOOD = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]
@@ -2482,7 +2545,7 @@ def helper():
   # questions in other languages (Nepali, Russian, Arabic ...): the AI answers in English, the checked English is
   # translated, so the medicine filter above always sees the words; the doctor check signs the English it read
   en_answer = answer
-  answer = ak_world.translate(answer, ai_lang)
+  answer = ak_world.translate(answer, ak_lang.answer_lang(ai_lang))  # also into the app's language (Nepali, Russian ...)
  banner = ""
  if urgent:
   banner = (
@@ -3866,12 +3929,13 @@ details.more>.form{margin-top:10px}
 AKL = {"hi": "हिन्दी"}
 
 
+OTHER_LANG = re.compile(r"x-[a-z]{2,20}(-[a-z]{2,20}){0,2}")  # a language typed under "Other language" (ak_lang)
 def cur_lang():
  try:
   c = request.cookies.get("akl", "en")
  except Exception:
   return "en"
- return c if c in AKL else "en"
+ return c if c in AKL or OTHER_LANG.fullmatch(c or "") else "en"
 
 
 def lang_note():
@@ -3929,14 +3993,15 @@ def set_lang(code):
  if not nxt.startswith("/") or nxt.startswith("//") or "\\" in nxt:
   nxt = "/"
  resp = make_response(redirect(nxt))
- resp.set_cookie("akl", code if code in AKL else "en", max_age=60 * 60 * 24 * 365, samesite="Lax", secure=True, path="/")
+ resp.set_cookie("akl", code if code in AKL or OTHER_LANG.fullmatch(code) else "en", max_age=60 * 60 * 24 * 365, samesite="Lax", secure=True, path="/")
+ resp.set_cookie("aklq", "1", max_age=60 * 60 * 24 * 365, samesite="Lax", secure=True, path="/")  # chosen: no language banner
  return resp
 
 
 @app.route("/i18n/<code>.json")
 def i18n_dict(code):
  if code != "hi":
-  return make_response("{}", 404)
+  return ak_lang.dict_response(code)  # AI-translated languages, saved in the database
  r = make_response(hi_json())
  r.mimetype = "application/json"
  # the page asks for /i18n/hi.json?v=<hash of the dictionary>, so a new dictionary is a new address: cache it for a long time
@@ -3972,18 +4037,18 @@ def lang_inject(resp):
    return resp
   c = cur_lang()
   nxt = quote(request.full_path.rstrip("?"), safe="")
-  items = "".join(
-   f'<a href="/lang/{k}?next={nxt}"{" aria-current=true" if k == c else ""}>{n}</a>'
-   for k, n in (("en", "English"), ("hi", "हिन्दी"))
-  )
-  pick = f'<details class="lgd"><summary aria-label="Language">\U0001F310 {"EN" if c == "en" else "हिं"}</summary><div class="lgm">{items}</div></details>'
+  items, short = ak_lang.menu(c, nxt)  # English, Hindi, the patient's own language, More languages
+  pick = f'<details class="lgd"><summary aria-label="Language">\U0001F310 <span translate="no">{esc(short)}</span></summary><div class="lgm">{items}</div></details>'
   b = b.replace("</div></header>", pick + "</div></header>", 1)
   if "/app.css?v=" not in b:
    b = b.replace("</head>", LG_CSS + "</head>", 1)
-  if c != "en":
+  b = ak_lang.banner(b, c, nxt)
+  if c == "hi":
    hi_json()
    lg = LG_JS.replace(".json?v=1'", f".json?v={_HI['v']}'", 1)
    b = b.replace('<html lang="en"', f'<html lang="{c}"', 1).replace("</body>", f'<script>window.AKL="{c}"</script>{lg}</body>', 1)
+  elif c != "en":
+   b = ak_lang.inject(b, c, nxt)
   resp.set_data(b)
   resp.headers["Vary"] = "Cookie"
  except Exception:
@@ -4132,4 +4197,6 @@ import ak_well  # noqa: E402  sleep log, walking and exercise log, calm breathin
 import ak_refs  # noqa: E402  medical reference sites for the doctors, trusted reading for patients
 import ak_store  # noqa: E402  what the app stores need: "Delete my account" (+ the public how-to page)
 import ak_care  # noqa: E402  after-care sheets: steps for home after a treatment (/aftercare; doctors add them to visit notes)
+import ak_place  # noqa: E402  where the patient lives (sign-up, /my-place): international fee, money, emergency number, language
 import ak_world  # noqa: E402  patients outside India: local emergency number, their own clock, AI in their language (/abroad)
+import ak_lang  # noqa: E402  the app in each country's and Indian state's main language (AI-translated once, shared by everyone)
