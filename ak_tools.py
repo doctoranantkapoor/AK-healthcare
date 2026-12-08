@@ -22,6 +22,13 @@ from ak_app import app, esc
 RELATIONS = (("child", "Child"), ("spouse", "Husband or wife"), ("parent", "Parent"), ("sibling", "Brother or sister"),
              ("grandparent", "Grandparent"), ("other", "Other"))
 SEXES = (("female", "Female"), ("male", "Male"), ("other", "Other"))
+REL_WORDS = ("Grandchild", "Uncle", "Aunt", "Nephew", "Niece", "Cousin", "Father-in-law", "Mother-in-law", "Son-in-law",
+             "Daughter-in-law", "Brother-in-law", "Sister-in-law", "Friend", "Caregiver", "Neighbour")
+
+
+def rel_word(m):
+    """A family member's relation in words: the typed one for "Other"."""
+    return (m.get("relation_other") if m.get("relation") == "other" else None) or dict(RELATIONS).get(m.get("relation"), "")
 
 
 def age_of(bd):
@@ -66,7 +73,7 @@ def family_page():
     fam = members()
     rel = dict(RELATIONS)
     items = "".join(
-        f'<div class="item"><div><b>{esc(m["name"])}</b><div class="muted sm"><span>{rel.get(m["relation"], "")}</span>'
+        f'<div class="item"><div><b>{esc(m["name"])}</b><div class="muted sm"><span>{esc(rel_word(m))}</span>'
         + (f' · {age_html(m["birth_date"])}' if m.get("birth_date") else "") + '</div></div>'
         f'<form class="inline" method="post" action="/family/{m["id"]}/delete" onsubmit="return confirm(\'Remove this person?\')">'
         '<button class="btn ghost sm">Remove</button></form></div>' for m in fam)
@@ -79,8 +86,10 @@ def family_page():
             '<form method="post" action="/family/add" class="card form"><h3>Add a family member</h3>'
             f'<input type="hidden" name="next" value="{nxt}">'
             '<label>Name<input name="name" required maxlength="80" autocomplete="off"></label>'
-            f'<div class="two"><label>Relation<select name="relation" required>{opts}</select></label>'
-            f'<label>Sex<select name="sex"><option value="">Not set</option>{sx}</select></label></div>'
+            f'<div class="two"><label>Relation<select name="relation" required data-other="relation_other">{opts}</select></label>'
+            f'<label>Sex<select name="sex" data-other="sex_other"><option value="">Not set</option>{sx}</select></label></div>'
+            + A.other_box("relation_other", "How are they related to you?", sugg=REL_WORDS, ph="For example: Grandchild")
+            + A.other_box("sex_other", "Write it in your own words", sugg=A.SEX_WORDS, maxlen=30) +
             f'<label>Date of birth<input name="birth_date" type="date" max="{A.today()}"></label>'
             '<div class="muted sm">Only you can see this list. When you book for someone, the doctor sees their name and age.</div>'
             '<button class="btn">Add</button></form>')
@@ -103,10 +112,18 @@ def family_add():
         bd = "bad"
     if not name or not relation:
         return A.go("/family", "Write the name and choose the relation.", True)
+    rel_other = A.other_val(f, "relation", "relation_other")
+    if relation == "other" and not rel_other:
+        return A.go("/family", "Write how they are related to you.", True)
     if bd and (not bdd or bdd > A.now().date() or bdd.year < 1900):
         return A.go("/family", "That date of birth is not valid.", True)
     row = {"name": name, "relation": relation, "birth_date": bdd.isoformat() if bdd else None,
            "sex": f.get("sex") if f.get("sex") in dict(SEXES) else None}
+    if rel_other:
+        row["relation_other"] = rel_other
+    sex_other = A.other_val(f, "sex", "sex_other", 30)
+    if sex_other:
+        row["sex_other"] = sex_other
     r = A.http("POST", "/rest/v1/family_members", g.user["token"], data=A.json.dumps(row), headers={"Prefer": "return=minimal"})
     if not r.ok:
         return A.go("/family", "You can add up to 10 family members." if "10" in A.err_msg(r) else "Could not save. Try again.", True)
@@ -130,7 +147,7 @@ def who_field(back="/visits"):
         return (f'<div class="muted sm"><span>Booking for your child or parent?</span> '
                 f'<a class="link" href="/family?next={back}">Add them to My family first</a></div>')
     rel = dict(RELATIONS)
-    opts = "".join(f'<option value="{m["id"]}">{esc(m["name"])} ({rel.get(m["relation"], "")})</option>' for m in fam)
+    opts = "".join(f'<option value="{m["id"]}">{esc(m["name"])} ({esc(rel_word(m))})</option>' for m in fam)
     return (f'<label>Who is this for?<select name="who"><option value="me">Me ({esc(g.user.get("name") or "my account")})</option>{opts}</select></label>'
             f'<div class="muted sm"><a class="link" href="/family?next={back}">Add someone else</a></div>')
 
@@ -147,7 +164,7 @@ def who_name(form):
     m = next((x for x in members() if x["id"] == fid), None)
     if not m:
         return None, "Choose who the booking is for."
-    bits = [b for b in (age_txt(m.get("birth_date")), dict(RELATIONS).get(m["relation"], "").lower()) if b]
+    bits = [b for b in (age_txt(m.get("birth_date")), rel_word(m).lower()) if b]
     return (m["name"] + (f" ({', '.join(bits)})" if bits else ""))[:120], None
 
 

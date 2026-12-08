@@ -201,9 +201,15 @@ def read_place(f):
 
 def save(place, token=None, uid=None):
     """Saves the place on the patient's own profile row (with the sign-up token when there is no session yet)."""
-    body = dict(place, user_id=uid or g.user["id"])
-    r = A.http("POST", "/rest/v1/profiles", token or g.user["token"], params={"on_conflict": "user_id"},
-               data=json.dumps(body), headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
+    me = g.get("user") or {}
+    uid, token = uid or me.get("id"), token or me.get("token")
+    if not uid or not token:
+        return False
+    try:
+        r = A.http("POST", "/rest/v1/profiles", token, params={"on_conflict": "user_id"}, data=json.dumps(dict(place, user_id=uid)),
+                   headers={"Prefer": "resolution=merge-duplicates,return=minimal"})
+    except Exception:
+        return False
     return r.ok
 
 

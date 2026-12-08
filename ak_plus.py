@@ -164,6 +164,12 @@ def abha_cell():
 KINDS = (("private", "Health insurance"), ("employer", "From my employer"),
          ("government", "Government scheme (Ayushman Bharat PM-JAY, CGHS, ESIC, state)"), ("other", "Other"))
 KIND_SHORT = {"private": "Health insurance", "employer": "From my employer", "government": "Government scheme", "other": "Other"}
+KIND_WORDS = ("Group insurance", "Top-up policy", "Critical illness policy", "Bank account insurance", "Travel insurance",
+              "International health insurance", "Company or office scheme", "Railway or defence scheme")
+
+
+def kind_word(p):
+    return (p.get("kind_other") if p.get("kind") == "other" else None) or KIND_SHORT.get(p.get("kind"), "")
 
 
 def policies():
@@ -202,14 +208,15 @@ def insurance_page():
         if p.get("valid_until"):
             items.append(("Valid until", day_word(_day(p["valid_until"]))))
         cards += (f'<div class="card pol"><div class="between"><div><b style="font-size:17px">{esc(p["insurer"])}</b>'
-                  f'<div class="muted sm">{KIND_SHORT.get(p["kind"], "")}</div></div>{valid_chip(p)}</div>'
+                  f'<div class="muted sm">{esc(kind_word(p))}</div></div>{valid_chip(p)}</div>'
                   + "".join(f'<div class="item"><span class="muted sm">{k}</span><b>{v}</b></div>' for k, v in items)
                   + f'<form method="post" action="/insurance/{p["id"]}/delete" onsubmit="return confirm(\'Remove this policy from the app?\')">'
                   '<button class="btn ghost sm">Remove</button></form></div>')
     kinds = "".join(f'<option value="{k}">{lab}</option>' for k, lab in KINDS)
     form = (f'<details class="card" id="add"{"" if ps else " open"}><summary><h3>Add a policy</h3></summary>'
             '<form method="post" action="/insurance/add" class="form" style="margin-top:8px">'
-            f'<label>Type<select name="kind">{kinds}</select></label>'
+            f'<label>Type<select name="kind" data-other="kind_other">{kinds}</select></label>'
+            + A.other_box("kind_other", "What kind of insurance?", sugg=KIND_WORDS, ph="For example: Group insurance") +
             '<label>Insurance company or scheme<input name="insurer" required maxlength="80" list="insurers" placeholder="For example Star Health, Ayushman Bharat"></label>'
             '<datalist id="insurers">' + "".join(f"<option>{n}</option>" for n in (
                 "Star Health", "Niva Bupa", "Care Health", "HDFC ERGO", "ICICI Lombard", "Aditya Birla Health", "Tata AIG",
@@ -240,6 +247,9 @@ def insurance_add():
     insurer, pno = _one(f.get("insurer"), 80), _one(f.get("policy_no"), 40)
     if not insurer or not pno:
         return A.go("/insurance#add", "Type the insurance company and the policy number.", True)
+    kind_other = A.other_val(f, "kind", "kind_other")
+    if kind == "other" and not kind_other:
+        return A.go("/insurance#add", "Write what kind of insurance it is.", True)
     helpline = _one(f.get("helpline"), 20)
     if helpline and not re.fullmatch(r"[0-9+ -]{3,20}", helpline):
         return A.go("/insurance#add", "The helpline can have only numbers, spaces, + and -.", True)
@@ -253,6 +263,8 @@ def insurance_add():
     row = {"kind": kind, "insurer": insurer, "policy_no": pno, "member_id": _one(f.get("member_id"), 40) or None,
            "tpa": _one(f.get("tpa"), 80) or None, "helpline": helpline or None, "covers": _one(f.get("covers"), 120) or None,
            "sum_insured": si, "valid_until": vu.isoformat() if vu and vu.year >= 2000 else None}
+    if kind_other:
+        row["kind_other"] = kind_other
     try:
         A.db("POST", "insurance_policies", body=row, prefer="return=minimal")
     except A.Fail as e:

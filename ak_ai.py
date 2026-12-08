@@ -41,7 +41,7 @@ def record_data():
         _safe(lambda: A.db_get("vitals", user_id=f"eq.{uid}", order="measured_at.desc", limit="400")),
         _safe(lambda: A.db_get("medicines", user_id=f"eq.{uid}", order="created_at")),
         _safe(lambda: A.db_get("medicine_logs", user_id=f"eq.{uid}", taken_on=f"gte.{week}", select="medicine_id,slot,taken_on")),
-        _safe(lambda: A.db_get("reports", user_id=f"eq.{uid}", select="title,kind,report_date,notes,doctor_notes,doctor", order="created_at.desc", limit="8")),
+        _safe(lambda: A.db_get("reports", user_id=f"eq.{uid}", select="title,kind,kind_other,report_date,notes,doctor_notes,doctor", order="created_at.desc", limit="8")),
         _safe(lambda: A.db_get("bookings", user_id=f"eq.{uid}", select="kind,doctor,starts_at,status", order="starts_at.desc", limit="8")),
         _safe(lambda: A.db_get("pulse_logs", user_id=f"eq.{uid}", select="day,score", order="day.desc", limit="7")),
         _safe(lambda: A.db_get("profiles", user_id=f"eq.{uid}", select="birth_date,blood_group,allergies")),
@@ -218,7 +218,7 @@ def record_text():
     if d["reports"]:
         L.append("Reports:")
         for r in d["reports"]:
-            line = f"- {r['title']} ({A.RKINDS.get(r['kind'], 'Report')}, {r.get('report_date') or 'date not given'})"
+            line = f"- {r['title']} ({A.rkind(r)}, {r.get('report_date') or 'date not given'})"
             if r.get("notes"):
                 line += f"; patient wrote: {r['notes'][:200]}"
             if r.get("doctor_notes"):

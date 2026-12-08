@@ -47,7 +47,12 @@ const ok = (n, c, x) => console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : ' ::
   await p.goto(BASE + '/telehealth'); await p.waitForTimeout(600);
   await p.fill('input[name=when]', '2027-01-05T10:00'); await p.dispatchEvent('input[name=when]', 'input');
   const yt = (await p.$$eval('.yt', a => a.map(x => x.textContent)));
-  ok('Moscow: time box says India time and shows 7:30 AM Moscow', yt.some(t => t.includes('This is India time.') && t.includes('Your time (Moscow): Tue 5 Jan, 7:30 AM')), yt);
+  // since 2026-12-08 the patient picks the time on their own clock: 10:00 in Moscow is 12:30 PM in India
+  ok('Moscow: the time box is in Moscow time and shows India time under it', yt.some(t => t.includes('India time: Tue 5 Jan, 12:30 PM')), yt);
+  ok('Moscow: video-call hours shown on the patient\'s clock', yt.some(t => t.includes('your time: 6:30 AM – 5:30 PM')), yt);
+  ok('Moscow: the form sends the phone\'s time zone', (await p.$eval('form input[name=tz]', x => x.value).catch(() => '')) === 'Europe/Moscow');
+  await p.fill('input[name=when]', '2027-01-05T19:00'); await p.dispatchEvent('input[name=when]', 'input');
+  ok('Moscow: a night time (9:30 PM India) is marked', await p.$$eval('.yt-bad', a => a.length > 0));
   ok('Moscow: booked calls show Your time', yt.filter(t => t.startsWith('Your time (Moscow)')).length >= 1, yt);
   const ck = (await c.cookies()).find(x => x.name === 'aktz');
   ok('Moscow: phone time zone remembered', ck && decodeURIComponent(ck.value) === 'Europe/Moscow', ck);

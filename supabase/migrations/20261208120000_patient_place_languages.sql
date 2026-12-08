@@ -96,3 +96,19 @@ begin
 end $function$;
 revoke all on function public.i18n_put(text, text, json) from public;
 grant execute on function public.i18n_put(text, text, json) to anon, authenticated;
+
+-- 5. Every "Other" choice has a box to type in (owner: "when I click on Other, no search box is there"). The typed words
+--    are kept next to the choice. care_team and reports already let signed-in users write all their columns; family
+--    members and insurance policies use column grants, so the new columns are granted too.
+alter table public.care_team add column if not exists role_other text
+  constraint care_team_role_other_check check (role_other is null or char_length(role_other) between 1 and 60);
+alter table public.reports add column if not exists kind_other text
+  constraint reports_kind_other_check check (kind_other is null or char_length(kind_other) between 1 and 60);
+alter table public.family_members add column if not exists relation_other text
+  constraint family_members_relation_other_check check (relation_other is null or char_length(relation_other) between 1 and 60);
+alter table public.family_members add column if not exists sex_other text
+  constraint family_members_sex_other_check check (sex_other is null or char_length(sex_other) between 1 and 30);
+alter table public.insurance_policies add column if not exists kind_other text
+  constraint insurance_policies_kind_other_check check (kind_other is null or char_length(kind_other) between 1 and 60);
+grant insert (relation_other, sex_other), update (relation_other, sex_other) on public.family_members to authenticated;
+grant insert (kind_other), update (kind_other) on public.insurance_policies to authenticated;

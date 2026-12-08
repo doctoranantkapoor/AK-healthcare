@@ -31,6 +31,9 @@ KINDS = {
  "weight": ("Weight", "kg"),
  }
 ROLES = {"main_doctor": "Main doctor", "dentist": "Dentist", "reception": "Reception", "specialist": "Specialist", "other": "Other"}
+SEX_WORDS = ("Transgender woman", "Transgender man", "Intersex", "Non-binary", "Prefer not to say")
+CARE_ROLES = ("Physiotherapist", "Eye doctor", "Skin doctor", "Heart doctor", "Children's doctor", "Women's doctor", "Bone doctor",
+              "Nurse", "Pharmacist", "Lab", "Hospital", "Ambulance", "Dietitian", "Counsellor", "Caregiver", "Family member")
 DEFAULT_CARE = [
  {"name": "Dr. Anil Kapoor", "role": "main_doctor", "phone": None},  # his personal number is never shown to patients
  {"name": "Dr. Siddharth Kapoor", "role": "dentist", "phone": None},  # his personal number is never shown to patients
@@ -746,7 +749,31 @@ def page_head(body):
  except Exception:
   pass
  return body
+# Every "Other" choice opens a box to type in (owner 2026-12-08: "when I click on Other, no search box is there").
+# The select gets data-other="<box id>"; picking a value "other" (any case) shows the box, makes it required and
+# focuses it. The box is a plain text input with suggestions (datalist), so people can search or write their own.
+OTHER_JS = """<script>(function(){function up(s,f){var o=document.getElementById(s.getAttribute('data-other'));if(!o)return;
+var on=(s.value||'').toLowerCase()==='other',w=o.closest('label')||o;w.hidden=!on;o.disabled=!on;o.required=on;if(on&&f)o.focus();}
+document.addEventListener('change',function(e){var s=e.target;if(s&&s.matches&&s.matches('select[data-other]'))up(s,1);});
+function all(){document.querySelectorAll('select[data-other]').forEach(function(s){up(s,0);});}
+if(document.readyState!=='loading')all();else document.addEventListener('DOMContentLoaded',all);})();</script>"""
+def other_box(fid, label, value="", sugg=(), ph="", maxlen=60, show=False):
+ """The type-in box under a select whose "Other" is chosen. `show` = Other is already chosen (edit forms)."""
+ dl = (f'<datalist id="{fid}-l">' + "".join(f'<option value="{esc(s)}">' for s in sugg) + "</datalist>") if sugg else ""
+ lst = f' list="{fid}-l"' if sugg else ""
+ return (f'<label class="oth"{"" if show else " hidden"}>{label}<input id="{fid}" name="{fid}" maxlength="{maxlen}"{lst} '
+         f'autocomplete="off" placeholder="{esc(ph)}" value="{esc(value)}"{" required" if show else " disabled"}>{dl}</label>')
+def other_val(f, field, fid, maxlen=60):
+ """The typed words when `field` is "other" (any case), else None."""
+ if (f.get(field) or "").lower() != "other":
+  return None
+ return " ".join((f.get(fid) or "").split())[:maxlen] or None
+def rkind(r):
+ """A report's type in words: the typed type for "Other report"."""
+ return (r.get("kind_other") if r.get("kind") == "other" else None) or RKINDS.get(r.get("kind"), "Report")
 def page(body, tab=None, signed_in=False, script=""):
+ if "data-other=" in body and "select[data-other]" not in (script or ""):
+  script = (script or "") + OTHER_JS
  body = page_head(body)
  m = re.search(r'<div class="phead">.*?<h1[^>]*>(.*?)</h1>', body, re.S) or re.search(r'<h[12][^>]*>(.*?)</h[12]>', body, re.S)
  title = re.sub(r"<[^>]+>", "", m.group(1)).strip() if m and request.path != "/" else ""
@@ -862,7 +889,7 @@ def login():
    d = r.json()
    if not d.get("access_token"):
     return go("/login", "Check your email to confirm your account, then sign in.")
-   ak_place.save(place, d["access_token"], user_from(d)["id"])  # if this fails, /my-place asks again after sign-in
+   ak_place.save(place, d["access_token"], (d.get("user") or {}).get("id") or user_from(d)["id"])  # if this fails, /my-place asks again after sign-in
   else:
    r = http("POST", "/auth/v1/token", params={"grant_type": "password"}, data=json.dumps({"email": email, "password": password}))
    if not r.ok:
@@ -1416,7 +1443,8 @@ def visits_page():
  '<form method="post" action="/visits/add" class="form" style="border-top:1px solid var(--line);padding-top:12px"><h3>Add a visit note</h3>'
  '<div class="muted sm">This is only a note for you, such as a visit to another doctor. It does not book anything.</div>'
  '<label>Reason<input name="title" value="Check-up" required></label>'
- f'<label>Doctor<select name="doctor">{docs}<option value="">Someone else</option></select></label>'
+ f'<label>Doctor<select name="doctor" data-other="doctor_other">{docs}<option value="other">Someone else</option></select></label>'
+ + other_box("doctor_other", "Doctor's name", ph="For example: Dr. Sharma", maxlen=80) +
  f'<label>When<input name="at" type="datetime-local" value="{to_local_input(tomorrow)}" required></label>'
  '<div class="two"><label>Where<input name="location" placeholder="Clinic or online"></label><label>Notes<input name="notes"></label></div>'
  '<button class="btn">Save visit</button></form>'
@@ -1754,6 +1782,7 @@ def account_page():
  ("/visits", ak_home.I_CAL, "My bookings", "Your appointments, past and upcoming"),
  ("/payments", I_RUPEE, "Payments and receipts", "Every payment, with a receipt to download"),
  ("/family", ak_home.I_TEAM, "My family", "Book for your children, parents or partner"),
+ ("/my-place?next=/account", ak_home.I_GLOBE, "Where I live", ak_place.place_line(ak_place.my_place()) or "Your country, state, city and address"),
  *ak_member.account_rows(),
  ))
  + ak_home.sec("My records") + ak_home.rows((
@@ -1762,7 +1791,7 @@ def account_page():
  ("/export", ak_home.I_DOWN, "Download my data", "A copy of everything you saved"),
  ))
  + ak_home.sec("Settings") + ak_home.rows((
- ("/lang/" + ("en" if hi else "hi") + "?next=/account", ak_home.I_GLOBE, "Language: " + ("हिन्दी" if hi else "English"), "Tap to change to " + ("English" if hi else "हिन्दी")),
+ ("/language?next=/account", ak_home.I_GLOBE, "Language: " + ak_lang.own_name(cur_lang()), "Tap to choose another language"),
  *ak_lock.account_rows(),
  ))
  + reminder_card("Reminders and alerts", "Medicine reminders, appointment reminders and messages from your doctor arrive on this phone, even when the app is closed.")
@@ -1892,7 +1921,8 @@ def visits_add():
  title = f.get("title", "").strip()
  if not title or not f.get("at"):
   return go("/visits", "Add what the visit is for and when.", True)
- db_insert("appointments", {"title": title, "doctor": f.get("doctor") or None, "location": f.get("location", "").strip() or None, "notes": f.get("notes", "").strip() or None, "starts_at": from_local(f["at"])})
+ doctor = other_val(f, "doctor", "doctor_other", 80) if f.get("doctor") == "other" else (f.get("doctor") or "").strip()[:80] or None
+ db_insert("appointments", {"title": title, "doctor": doctor, "location": f.get("location", "").strip() or None, "notes": f.get("notes", "").strip() or None, "starts_at": from_local(f["at"])})
  return go("/visits", "Visit saved")
 @app.post("/visits/done")
 @authed
@@ -1904,7 +1934,7 @@ def visits_done():
 def care_page():
  care = load_care()
  rows = "".join(
- f'<div class="item"><div><div class="lbl">{ROLES.get(c["role"], c["role"])}</div><b>{esc(c["name"])}</b>'
+ f'<div class="item"><div><div class="lbl">{esc(c.get("role_other") or "") if c["role"] == "other" and c.get("role_other") else ROLES.get(c["role"], c["role"])}</div><b>{esc(c["name"])}</b>'
  f'{"<div class=sm><b>" + esc(fee_text(c["role"])) + "</b></div>" if fee_text(c["role"]) else ""}</div>'
  f'<div class="row">{call_btn(c, "Call")}</div></div>'
  for c in care if c["role"] != "reception"
@@ -1915,8 +1945,9 @@ def care_page():
  f'<div class="card"><h3>Your doctors and clinic</h3>{rows}<div class="muted sm">Book a clinic appointment on the Visits page, or a video call with Dr. Anil Kapoor from Video call on the Home page.</div></div>'
  '<div class="card"><div class="between"><div><div class="lbl">Emergency</div><b>Ambulance and police</b></div><a class="btn emergency" href="tel:112">Call 112</a></div></div>'
  '<form method="post" action="/care/add" class="card form"><h3>Add a contact</h3><label>Name<input name="name" required></label>'
- f'<div class="two"><label>Role<select name="role">{roles}</select></label><label>Phone<input name="phone" type="tel" inputmode="tel"></label></div>'
- '<button class="btn">Add contact</button></form>'
+ f'<div class="two"><label>Role<select name="role" data-other="role_other">{roles}</select></label><label>Phone<input name="phone" type="tel" inputmode="tel"></label></div>'
+ + other_box("role_other", "What do they do?", ph="For example: Physiotherapist", sugg=CARE_ROLES)
+ + '<button class="btn">Add contact</button></form>'
  '<p class="muted sm">AK Healthcare keeps your own records and does not diagnose. If you feel very unwell, call a doctor or 112.</p>'
  )
  return page(body, "/care", True)
@@ -1927,7 +1958,10 @@ def care_add():
  name, role = f.get("name", "").strip(), f.get("role", "other")
  if not name or role not in ROLES:
   return go("/care", "Add a name and a role.", True)
- db_insert("care_team", {"name": name, "role": role, "phone": f.get("phone", "").strip() or None})
+ role_other = other_val(f, "role", "role_other")
+ if role == "other" and not role_other:
+  return go("/care", "Write what they do.", True)
+ db_insert("care_team", {"name": name, "role": role, "phone": f.get("phone", "").strip() or None, "role_other": role_other})
  return go("/care", "Contact added")
 @app.post("/delete")
 @authed
@@ -2041,6 +2075,9 @@ def privacy():
  )
  return page(body, None, signed)
 RKINDS = {"xray": "X-ray", "ultrasound": "Ultrasound", "blood": "Blood test", "ecg": "ECG", "prescription": "Prescription", "other": "Other report"}
+REPORT_KINDS = ("MRI", "CT scan", "Urine test", "Stool test", "Thyroid test", "Sugar test (HbA1c)", "Cholesterol test", "Liver test",
+                "Kidney test", "Echo (heart scan)", "TMT (treadmill test)", "Endoscopy", "Biopsy", "Mammogram", "Eye test",
+                "Hearing test", "Discharge summary", "Vaccination card", "Doctor's letter", "Dental X-ray (OPG)")
 RTYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf"}
 MAX_UPLOAD = 4 * 1024 * 1024  # Vercel accepts request bodies up to about 4.5 MB
 def sniff(b):
@@ -2154,7 +2191,7 @@ def rcard(r, who=False):
  name = f'<div class="muted sm">{esc(r.get("patient_name") or "Patient")}</div>' if who else ""
  return (
  f'<a class="item rowlink" href="/reports/{r["id"]}"><div><b>{esc(r["title"])}</b>{name}'
- f'<div class="muted sm">{RKINDS.get(r["kind"], "Report")}{d}{" · " + esc(r["doctor"]) if r.get("doctor") else ""}</div></div>{dn}</a>'
+ f'<div class="muted sm">{esc(rkind(r))}{d}{" · " + esc(r["doctor"]) if r.get("doctor") else ""}</div></div>{dn}</a>'
  )
 @app.get("/reports")
 @authed
@@ -2177,7 +2214,8 @@ def reports_page():
  '<form id="rform" method="post" action="/reports/add" enctype="multipart/form-data" class="card form" hidden><h3>Report details</h3>'
  f'<label>Patient name<input name="patient_name" value="{esc(g.user["name"])}" maxlength="80" required></label>'
  '<label>Title<input name="title" maxlength="120" placeholder="For example: Chest X-ray" required></label>'
- f'<label>Type<select name="kind">{rkind_opts("xray")}</select></label>'
+ f'<label>Type<select name="kind" data-other="kind_other">{rkind_opts("xray")}</select></label>'
+ + other_box("kind_other", "What kind of report?", ph="For example: MRI", sugg=REPORT_KINDS) +
  f'<div class="two"><label>Date<input name="report_date" type="date" max="{today()}" value="{today()}"></label>'
  f'<label>From which doctor<input name="doctor" list="rdocs" maxlength="80" placeholder="Doctor\'s name"><datalist id="rdocs">{docs}</datalist></label></div>'
  '<div id="rbox" hidden><div class="lbl">Draw or write on the photo</div>'
@@ -2215,7 +2253,7 @@ def reports_add():
   d = None
  row = {
  "patient_name": (f.get("patient_name", "").strip()[:80] or g.user["name"] or None), "doctor": f.get("doctor", "").strip()[:80] or None,
- "kind": f.get("kind") if f.get("kind") in RKINDS else "other", "title": title,
+ "kind": f.get("kind") if f.get("kind") in RKINDS else "other", "kind_other": other_val(f, "kind", "kind_other"), "title": title,
  "report_date": d, "notes": f.get("notes", "").strip()[:3000] or None, "shared": f.get("shared") == "on",
  "file_path": path, "file_type": mime if data else None,
  }
@@ -2243,7 +2281,7 @@ def report_page(rid):
  else:
   view = '<div class="muted sm">No file added yet.</div>'
  head = (
- f'<div class="card"><div class="lbl">{RKINDS.get(r["kind"], "Report")}{" · " + esc(r["report_date"]) if r.get("report_date") else ""}</div>'
+ f'<div class="card"><div class="lbl">{esc(rkind(r))}{" · " + esc(r["report_date"]) if r.get("report_date") else ""}</div>'
  f'<h2>{esc(r["title"])}</h2>' + f'<div class="muted sm">Patient: {esc(r.get("patient_name") or "Patient")}' + (f' · From {esc(r["doctor"])}' if r.get("doctor") else "") + "</div>" + view + "</div>"
  )
  dn = (
@@ -2256,7 +2294,8 @@ def report_page(rid):
  + '<form method="post" action="/reports/%d/save" enctype="multipart/form-data" class="card form"><h3>Change this report</h3>' % rid
  + f'<label>Patient name<input name="patient_name" maxlength="80" value="{esc(r.get("patient_name") or "")}" required></label>'
  f'<label>Title<input name="title" maxlength="120" value="{esc(r["title"])}" required></label>'
- f'<label>Type<select name="kind">{rkind_opts(r["kind"])}</select></label>'
+ f'<label>Type<select name="kind" data-other="kind_other">{rkind_opts(r["kind"])}</select></label>'
+ + other_box("kind_other", "What kind of report?", r.get("kind_other") or "", REPORT_KINDS, "For example: MRI", show=r["kind"] == "other") +
  f'<label>From which doctor<input name="doctor" maxlength="80" value="{esc(r.get("doctor") or "")}"></label>'
  f'<label>Date of the report<input name="report_date" type="date" max="{today()}" value="{esc(r.get("report_date") or "")}"></label>'
  f'<label>My notes<textarea name="notes" rows="4" maxlength="3000">{esc(r.get("notes") or "")}</textarea></label>'
@@ -2293,6 +2332,7 @@ def report_save(rid):
  except ValueError:
   d = None
  patch = {"title": title, "kind": f.get("kind") if f.get("kind") in RKINDS else r["kind"], "report_date": d,
+ "kind_other": other_val(f, "kind", "kind_other") if f.get("kind") in RKINDS else r.get("kind_other"),
  "patient_name": f.get("patient_name", "").strip()[:80] or r.get("patient_name"), "doctor": f.get("doctor", "").strip()[:80] or None,
  "notes": f.get("notes", "").strip()[:3000] or None, "shared": f.get("shared") == "on"}
  data, mime = read_upload()
@@ -2450,7 +2490,7 @@ def helper():
  if not ak_ai.agreed():
   return ak_ai.agree_first()
  q, answer, error, urgent, use_data, acts = "", None, None, False, True, []
- my_reports = db_get("reports", user_id=f"eq.{g.user['id']}", select="id,title,kind,report_date,notes,file_path,file_type", order="created_at.desc", limit="50")
+ my_reports = db_get("reports", user_id=f"eq.{g.user['id']}", select="id,title,kind,kind_other,report_date,notes,file_path,file_type", order="created_at.desc", limit="50")
  rid = request.values.get("report", "")
  chosen = next((r for r in my_reports if str(r["id"]) == rid), None)
  if request.method == "GET":
@@ -2482,7 +2522,7 @@ def helper():
     content = ak_world.spoke_note(spoke) + content
    parts_in = [{"text": content}]
    if chosen:
-    info = f"Report notes:\nType: {RKINDS.get(chosen['kind'], 'Report')}. Name: {chosen['title']}. Date: {chosen.get('report_date') or 'not given'}."
+    info = f"Report notes:\nType: {rkind(chosen)}. Name: {chosen['title']}. Date: {chosen.get('report_date') or 'not given'}."
     if chosen.get("notes"):
      info += f" The patient wrote: {chosen['notes']}"
     parts_in[0]["text"] = info + "\n\n" + content
@@ -2582,7 +2622,7 @@ def helper():
  f'<details class="more"{" open" if chosen else ""}><summary>More options</summary><div class="form">'
  + (
  '<label>Explain one of my reports (optional)<select name="report"><option value="">No report</option>'
- + "".join(f'<option value="{r["id"]}"{" selected" if chosen and r["id"] == chosen["id"] else ""}>{esc(r["title"])} ({RKINDS.get(r["kind"], "Report")})</option>' for r in my_reports)
+ + "".join(f'<option value="{r["id"]}"{" selected" if chosen and r["id"] == chosen["id"] else ""}>{esc(r["title"])} ({esc(rkind(r))})</option>' for r in my_reports)
  + "</select></label>"
  '<div class="muted sm">When you pick a report, the photo or PDF is sent to Google Gemini with your question. Leave it on No report for more privacy.</div>'
  if my_reports else '<div class="muted sm">Add an X-ray, ultrasound or test report on the <a class="link" href="/reports">Reports page</a> and the AI helper can explain it.</div>'
@@ -2597,179 +2637,49 @@ def helper():
  + '<p class="muted sm">General information only. It is not a diagnosis. In an emergency call 112.</p>'
  )
  return page(body, "/helper", True, VOICE_JS)
-SHOPS_JS = r"""<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script><script>
-(function(){
-var D=["Mo","Tu","We","Th","Fr","Sa","Su"];
-function mins(t){var p=t.split(":");if(p.length!==2)return NaN;var h=parseInt(p[0],10),m=parseInt(p[1],10);if(isNaN(h)||isNaN(m)||h>24||m>59)return NaN;return h*60+m;}
-function dayIdx(s){return D.indexOf(s.slice(0,2));}
-function daysOf(spec){
- var set={},ok=true;
- spec.split(",").forEach(function(part){
-  part=part.trim();if(!part)return;
-  var r=part.split("-");
-  if(r.length===1){var i=dayIdx(r[0]);if(i<0||r[0].length!==2){ok=false;return;}set[i]=1;}
-  else{var a=dayIdx(r[0]),b=dayIdx(r[1]);if(a<0||b<0){ok=false;return;}var k=a;for(var n=0;n<8;n++){set[k]=1;if(k===b)break;k=(k+1)%7;}}
- });
- return ok?set:null;
-}
-function parseHours(oh){
- if(!oh)return null;
- oh=oh.trim();
- if(oh==="24/7")return{all:true};
- var week=[[],[],[],[],[],[],[]],any=false;
- var rules=oh.split(";");
- for(var i=0;i<rules.length;i++){
-  var rule=rules[i].trim();if(!rule)continue;
-  if(rule.indexOf("PH")===0||rule.indexOf("SH")===0)continue;
-  var days=null,rest=rule,sp=rule.search(/[0-9]/);
-  var low=rule.toLowerCase();
-  var offMatch=(low.slice(-3)==="off"||low.slice(-6)==="closed");
-  if(offMatch){
-   var ds=rule.replace(/off$/i,"").replace(/closed$/i,"").trim();
-   var dd=ds?daysOf(ds):daysOf("Mo-Su");
-   if(!dd)return null;
-   for(var k in dd)week[k]=[];
-   continue;
-  }
-  if(sp<0)return null;
-  var dpart=rule.slice(0,sp).trim(),tpart=rule.slice(sp).trim();
-  days=dpart?daysOf(dpart):daysOf("Mo-Su");
-  if(!days)return null;
-  var iv=[];
-  var ts=tpart.split(",");
-  for(var j=0;j<ts.length;j++){
-   var se=ts[j].trim().split("-");
-   if(se.length!==2)return null;
-   var s=mins(se[0].trim()),e=mins(se[1].trim());
-   if(isNaN(s)||isNaN(e))return null;
-   iv.push([s,e]);
-  }
-  for(var d in days)week[d]=iv;
-  any=true;
- }
- return any?{week:week}:null;
-}
-function isOpen(p,now){
- if(!p)return null;
- if(p.all)return true;
- var d=(now.getDay()+6)%7,m=now.getHours()*60+now.getMinutes();
- var today=p.week[d],prev=p.week[(d+6)%7],i;
- for(i=0;i<today.length;i++){var s=today[i][0],e=today[i][1];if(e>s){if(m>=s&&m<e)return true;}else if(m>=s)return true;}
- for(i=0;i<prev.length;i++){var s2=prev[i][0],e2=prev[i][1];if(e2<=s2&&m<e2)return true;}
- return false;
-}
-window.AKShops={parseHours:parseHours,isOpen:isOpen};
-if(typeof document==="undefined")return;
-var $=function(id){return document.getElementById(id);};
-var out=$("shopout"),stat=$("shopstat");
-function say(t){stat.textContent=t;}
-function dist(a,b,c,d){var R=6371,x=(c-a)*Math.PI/180,y=(d-b)*Math.PI/180,q=Math.sin(x/2)*Math.sin(x/2)+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(y/2)*Math.sin(y/2);return 2*R*Math.asin(Math.sqrt(q));}
-function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
-function draw(list,lat,lon){
- out.textContent="";
- if(!list.length){say("No pharmacies found here. Try a bigger area or another place name.");return;}
- var med=($("medname").value||"").trim();
- say(list.length+" shops near you, nearest first."+(med?" Call to ask if they have "+med+".":""));
- list.forEach(function(s){
-  var c=el("div","card");
-  var top=el("div","row");top.style.justifyContent="space-between";top.style.alignItems="flex-start";
-  top.appendChild(el("h3","",s.name));
-  var b=el("span","chip",s.open===true?"Open now":s.open===false?"Closed now":"Hours not listed");
-  b.style.cssText="cursor:default;font-size:12px;padding:4px 10px;font-weight:700;color:"+(s.open===true?"var(--good)":s.open===false?"var(--bad)":"var(--warn)");
-  top.appendChild(b);c.appendChild(top);
-  c.appendChild(el("div","muted sm",s.km.toFixed(1)+" km away"+(s.addr?" · "+s.addr:"")));
-  if(s.hours)c.appendChild(el("div","muted sm","Hours: "+s.hours));
-  var row=el("div","row");
-  if(s.phone){var a=el("a","btn sm","Call "+s.phone);a.href="tel:"+s.phone.split(";")[0].replace(/[^0-9+]/g,"");row.appendChild(a);}
-  var rb=el("button","btn sm","Show route");rb.type="button";rb.onclick=function(){showRoute(s);};row.appendChild(rb);
-  var g=el("a","btn ghost sm","Open in Google Maps");g.href="https://www.google.com/maps/dir/?api=1&destination="+s.lat+","+s.lon;g.target="_blank";g.rel="noopener noreferrer";row.appendChild(g);
-  c.appendChild(row);out.appendChild(c);
- });
-}
-var origin=null,map=null,layer=null;
-function get(url,opt,ms){
- opt=opt||{};opt.referrerPolicy="origin";
- var ac=typeof AbortController!=="undefined"?new AbortController():null,tm=null;
- if(ac){opt.signal=ac.signal;tm=setTimeout(function(){ac.abort();},ms||15000);}
- return fetch(url,opt).then(function(r){if(tm)clearTimeout(tm);return r;},function(e){if(tm)clearTimeout(tm);throw e;});
-}
-function showRoute(s){
- var box=$("shopmap");box.hidden=false;$("routeinfo").hidden=false;
- if(typeof L==="undefined"){$("routeinfo").textContent="Map could not load. Use Directions instead.";return;}
- if(!map){map=L.map(box,{zoomControl:true});L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap",referrerPolicy:"origin"}).addTo(map);}
- if(layer)layer.remove();
- layer=L.layerGroup().addTo(map);
- var a=[origin.lat,origin.lon],b=[s.lat,s.lon];
- L.circleMarker(a,{radius:8,color:"#fff",weight:3,fillColor:"#D32F2F",fillOpacity:1}).addTo(layer).bindTooltip("You");
- L.marker(b).addTo(layer).bindTooltip(s.name);
- map.fitBounds([a,b],{padding:[30,30]});
- setTimeout(function(){map.invalidateSize();map.fitBounds([a,b],{padding:[30,30]});},50);
- $("routeinfo").textContent="Finding the road route...";
- box.scrollIntoView({behavior:"smooth",block:"center"});
- get("https://router.project-osrm.org/route/v1/driving/"+a[1]+","+a[0]+";"+b[1]+","+b[0]+"?overview=full&geometries=geojson",{},12000).then(function(r){return r.json();}).then(function(j){
-  if(!j.routes||!j.routes.length)throw 0;
-  var r=j.routes[0],line=L.geoJSON(r.geometry,{style:{color:"#D32F2F",weight:6,opacity:.9}}).addTo(layer);
-  map.fitBounds(line.getBounds(),{padding:[30,30]});
-  var mn=Math.max(1,Math.round(r.duration/60));
-  $("routeinfo").textContent=s.name+": "+(r.distance/1000).toFixed(1)+" km by road, about "+(mn>=60?Math.floor(mn/60)+" h "+(mn%60)+" min":mn+" min")+" by car.";
- }).catch(function(){
-  L.polyline([a,b],{color:"#D32F2F",weight:4,dashArray:"8 8"}).addTo(layer);
-  $("routeinfo").textContent="Road route not available now. The dotted line is a straight line, "+s.km.toFixed(1)+" km. Use Directions for the road.";
- });
-}
-var EP=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://overpass.private.coffee/api/interpreter"];
-function query(lat,lon,r,n){
- var q='[out:json][timeout:20];(nwr["amenity"="pharmacy"](around:'+r+','+lat+','+lon+');nwr["shop"="chemist"](around:'+r+','+lat+','+lon+'););out center tags 80;';
- return get(EP[n],{method:"POST",body:"data="+encodeURIComponent(q),headers:{"Content-Type":"application/x-www-form-urlencoded"}},16000).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(j){if(!j||!j.elements)throw 0;return j;}).catch(function(){if(n+1<EP.length)return query(lat,lon,r,n+1);throw 1;});
-}
-function find(lat,lon){
- origin={lat:lat,lon:lon};$("shopmap").hidden=true;$("routeinfo").hidden=true;
- say("Looking for pharmacies near you...");out.textContent="";
- var now=new Date();
- query(lat,lon,3000,0).then(function(j){return j.elements.length>=3?j:query(lat,lon,8000,0);}).then(function(j){
-  var list=j.elements.map(function(e){
-   var t=e.tags||{},la=e.lat||(e.center&&e.center.lat),lo=e.lon||(e.center&&e.center.lon);
-   if(la==null||lo==null)return null;
-   var a=[t["addr:housenumber"],t["addr:street"],t["addr:suburb"]||t["addr:city"]].filter(Boolean).join(", ");
-   return{name:t.name||"Medical shop (no name listed)",lat:la,lon:lo,km:dist(lat,lon,la,lo),addr:a,phone:t.phone||t["contact:phone"]||"",hours:t.opening_hours||"",open:isOpen(parseHours(t.opening_hours),now)};
-  }).filter(Boolean).sort(function(a,b){return a.km-b.km;}).slice(0,25);
-  draw(list,lat,lon);
- }).catch(function(){say("The shop list is busy right now. Wait a few seconds and tap the button again, or type your area below.");});
-}
-$("useloc").onclick=function(){
- if(!navigator.geolocation){say("This phone cannot share its location. Type your area below instead.");return;}
- say("Getting your location...");
- navigator.geolocation.getCurrentPosition(function(p){find(p.coords.latitude,p.coords.longitude);},function(er){
-  say(er&&er.code===1?"Location is turned off for this site. Allow it in your browser settings, or type your area below.":"Could not get your location. Switch on GPS and try again, or type your area below.");$("area").focus();
- },{enableHighAccuracy:false,timeout:20000,maximumAge:300000});
-};
-$("areaform").onsubmit=function(ev){
- ev.preventDefault();var a=$("area").value.trim();if(!a)return;
- say("Finding that place...");
- get("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q="+encodeURIComponent(a),{},12000).then(function(r){return r.json();}).then(function(j){
-  if(!j.length){say("Could not find that place. Try the town or area name.");return;}
-  find(parseFloat(j[0].lat),parseFloat(j[0].lon));
- }).catch(function(){say("Could not look up that place. Try again.");});
-};
-})();
-
-</script>"""
+# Medicine shops (owner 2026-12-08: "it was saying the OpenStreetMap shop is busy ... delete it or make it advanced").
+# The free OpenStreetMap servers were often down or overloaded, and even when they answered they had 0 shops mapped
+# around Palia Kalan. Google Maps knows the town's medical stores, so the page now shows Google's map of them inside the
+# app (no key, nothing to pay) and one tap opens Google Maps with every shop, open hours, phone and directions.
+SHOPS_JS = r"""<script>(function(){
+var $=function(i){return document.getElementById(i)},W=window.AKSHOPW||'medical store',st=$('shopstat');
+function say(t){st.textContent=t}
+function show(q,ll,open,where){$('shopmap').src='https://www.google.com/maps?q='+encodeURIComponent(q)+(ll?'&ll='+ll+'&z=14':'&z=13')+'&output=embed';
+ $('shopres').hidden=false;$('shopopen').href=open;$('shopwhere').textContent=where;
+ var m=($('medname').value||'').trim();$('shopmed').hidden=!m;$('shopmedn').textContent=m;say('');
+ setTimeout(function(){$('shopres').scrollIntoView({behavior:'smooth',block:'start'})},60)}
+$('useloc').onclick=function(){
+ if(!navigator.geolocation){say('This phone cannot share its location. Type your area below instead.');$('area').focus();return}
+ say('Getting your location...');
+ navigator.geolocation.getCurrentPosition(function(p){var ll=p.coords.latitude.toFixed(5)+','+p.coords.longitude.toFixed(5);
+  show(W,ll,'https://www.google.com/maps/search/'+encodeURIComponent(W)+'/@'+ll+',15z','Near you')},
+ function(er){say(er&&er.code===1?'Location is turned off for this site. Allow it in your browser settings, or type your area below.':'Could not get your location. Switch on GPS and try again, or type your area below.');$('area').focus()},
+ {enableHighAccuracy:false,timeout:20000,maximumAge:300000})};
+$('areaform').onsubmit=function(e){e.preventDefault();var a=$('area').value.trim();if(!a){$('area').focus();return}
+ var q=W+' near '+a;show(q,'','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q),a)};
+})();</script>"""
 @app.get("/shops")
 @authed
 def shops():
+ import ak_place
+ word = "medical store" if ak_place.where_cc() in ("", "IN") else "pharmacy"  # the words Google understands there
  body = (
  '<h1>Find a medicine shop</h1>'
- '<div class="card"><label for="medname">Medicine name (optional)</label>'
- f'<input id="medname" maxlength="80" placeholder="For example: Metformin 500" value="{esc(request.args.get("med", "")[:80])}">'
- '<div class="row"><button type="button" class="btn" id="useloc">Use my location</button></div>'
- '<form id="areaform" class="row" style="gap:8px"><input id="area" maxlength="80" placeholder="Or type your area or town" style="flex:1;min-width:0"><button class="btn ghost">Search</button></form>'
- '<div class="muted sm" id="shopstat" role="status">Tap Use my location to see the nearest medical shops, whether they are open, and the route to each one.</div></div>'
- '<div id="routeinfo" class="card" hidden style="font-weight:600"></div>'
- '<div id="shopmap" hidden style="height:300px;border-radius:18px;border:1px solid var(--line);overflow:hidden"></div>'
- '<div id="shopout" style="display:flex;flex-direction:column;gap:14px"></div>'
- '<p class="muted sm">Shop details come from OpenStreetMap, so some hours or phone numbers may be missing or old. The app cannot see what a shop has in stock, so please call first. Your location is used only for this search and is not saved. It is sent to OpenStreetMap services to find shops and draw the route.</p>'
+ '<div class="card form"><label>Medicine you need (optional)'
+ f'<input id="medname" maxlength="80" autocomplete="off" placeholder="For example: Metformin 500" value="{esc(request.args.get("med", "")[:80])}"></label>'
+ '<button type="button" class="btn" id="useloc">Find shops near me</button>'
+ '<form id="areaform" class="row" style="gap:8px;margin:0"><input id="area" maxlength="80" aria-label="Area, town or city" '
+ 'placeholder="Or type your area, town or city" style="flex:1;min-width:0"><button class="btn ghost">Search</button></form>'
+ '<div class="muted sm" id="shopstat" role="status">Tap Find shops near me to see the medical shops around you on the map.</div></div>'
+ '<div id="shopres" class="card" hidden><h3>Medical shops</h3><div class="muted sm" id="shopwhere"></div>'
+ '<iframe id="shopmap" title="Map of medical shops" style="width:100%;height:380px;border:0;border-radius:14px;margin:8px 0"></iframe>'
+ '<a id="shopopen" class="btn" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps">Open in Google Maps</a>'
+ '<p class="muted sm">Google Maps shows every shop, whether it is open now, its phone number and the way there.</p>'
+ '<p class="sm" id="shopmed" hidden><span>Call the shop first and ask if they have</span> <b id="shopmedn"></b></p></div>'
+ '<p class="muted sm">The map comes from Google Maps. The app cannot see what a shop has in stock, so please call first. '
+ 'Your location is used only for this search and is not saved by the app. It is sent to Google Maps to show the shops.</p>'
  )
- return page(body, "/meds", True, SHOPS_JS)
+ return page(body, "/meds", True, f'<script>window.AKSHOPW="{word}"</script>' + SHOPS_JS)
 MASCOT = '<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" style="flex:none"><defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EF5350"/><stop offset="1" stop-color="#B71C1C"/></linearGradient></defs><rect x="8" y="14" width="48" height="40" rx="16" fill="url(#mg)"/><path d="M32 14V7" stroke="#B71C1C" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="6" r="3.5" fill="#EF5350"/><circle cx="23" cy="31" r="5" fill="#fff"/><circle cx="41" cy="31" r="5" fill="#fff"/><circle cx="24" cy="32" r="2.2" fill="#231213"/><circle cx="42" cy="32" r="2.2" fill="#231213"/><path d="M25 43q7 6 14 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M30 20h4v3h3v4h-3v3h-4v-3h-3v-4h3z" fill="#fff" opacity=".0"/></svg>'
 CHECK_SYSTEM = (
  "You are the Smart Health Check inside AK Healthcare, a personal health app in India. Reply in the language the person wrote in (English, Hindi or Hinglish). Use simple, calm, kind words, under 250 words. "
@@ -2831,7 +2741,7 @@ def check():
    error = "Tell us what is bothering you first."
   else:
    urgent = bool(URGENT.search(symptom + " " + cond))
-   lines = [f"Age: {f.get('age', '').strip()[:3] or 'not given'}", f"Sex: {f.get('sex', 'not given')[:10]}", f"Main problem: {symptom}", f"For how long: {f.get('dur', 'not given')[:30]}", f"How bad: {f.get('sev', 'not given')[:12]}", f"Other symptoms: {', '.join(extras) or 'none'}", f"Existing conditions: {cond or 'none'}"]
+   lines = [f"Age: {f.get('age', '').strip()[:3] or 'not given'}", f"Sex: {other_val(f, 'sex', 'sex_other', 30) or f.get('sex', 'not given')[:10]}", f"Main problem: {symptom}", f"For how long: {f.get('dur', 'not given')[:30]}", f"How bad: {f.get('sev', 'not given')[:12]}", f"Other symptoms: {', '.join(extras) or 'none'}", f"Existing conditions: {cond or 'none'}"]
    content = "Person's answers:\n" + "\n".join(lines)
    if f.get("data") == "on":
     content += "\n\nApp data:\n" + health_context(load_vitals(), db_get("medicines", order="created_at"), db_get("appointments", order="starts_at"))
@@ -2859,7 +2769,8 @@ def check():
  + '<form method="post" class="card form" onsubmit="var b=this.querySelector(\'[data-go]\');b.disabled=true;b.textContent=\'Checking…\'">'
  f'<label>What is bothering you?<input name="symptom" maxlength="300" required placeholder="For example: headache since morning" value="{esc(f.get("symptom") or request.args.get("symptom", "")[:300])}"></label>'
  '<div class="two"><label>Age<input name="age" type="number" min="0" max="120" inputmode="numeric" value="' + esc(f.get("age", "")) + '"></label>'
- '<label>Sex<select name="sex">' + opt("sex", ["Male", "Female", "Other"], f.get("sex", "")) + '</select></label></div>'
+ '<label>Sex<select name="sex" data-other="sex_other">' + opt("sex", ["Male", "Female", "Other"], f.get("sex", "")) + '</select></label></div>'
+ + other_box("sex_other", "Write it in your own words", f.get("sex_other", ""), SEX_WORDS, maxlen=30, show=f.get("sex") == "Other") +
  '<label>For how long?<select name="dur">' + opt("dur", ["Since today", "1 to 3 days", "About a week", "More than a week", "On and off for months"], f.get("dur", "")) + '</select></label>'
  '<div><div class="lbl">How bad is it?</div><div class="seg">' + sev + '</div></div>'
  '<div><div class="lbl">Anything else?</div><div class="seg">' + chips + '</div></div>'
@@ -3531,7 +3442,7 @@ def info_page(title, sub, cards, extra=""):
 
 
 def price_list():
- return "".join(f'<div class="item"><div><b>{esc(t)}</b><div class="muted sm">{"Online video consultation from outside India" if a == INTL_FEE else "Online video consultation" if k == "video" else "In-person appointment at the clinic"}</div></div><b>{rupees(a)}</b></div>'
+ return "".join(f'<div class="item"><div><b>{esc(t)}</b><div class="muted sm">{"Online video consultation from outside India" if a == INTL_FEE else "Online video consultation" if k == "video" else "In-person appointment at the clinic"}</div></div><b class="fee">{ak_place.price(a)}</b></div>'
                 for _, (k, d, t, a, n) in SERVICES.items())
 
 

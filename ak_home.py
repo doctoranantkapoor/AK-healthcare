@@ -1622,5 +1622,53 @@ HI_PAIRS = (
      "सही का निशान रहने दें, ताकि डॉक्टर आपकी विज़िट से पहले उन्हें पढ़ सकें।"),
     ("Add a report", "रिपोर्ट जोड़ें"),
     ("Reports the patient shared", "मरीज़ की शेयर की गई रिपोर्ट"),
+    # every "Other" opens a box to type (2026-12-08)
+    ("What do they do?", "वे क्या काम करते हैं?"),
+    ("For example: Physiotherapist", "जैसे: फ़िज़ियोथेरेपिस्ट"),
+    ("Write what they do.", "लिखें कि वे क्या काम करते हैं।"),
+    ("For example: Dr. Sharma", "जैसे: डॉ. शर्मा"),
+    ("What kind of report?", "कौन-सी रिपोर्ट है?"),
+    ("For example: MRI", "जैसे: MRI"),
+    ("Write it in your own words", "अपने शब्दों में लिखें"),
+    ("How are they related to you?", "वे आपके क्या लगते हैं?"),
+    ("For example: Grandchild", "जैसे: पोता या पोती"),
+    ("Write how they are related to you.", "लिखें कि वे आपके क्या लगते हैं।"),
+    ("What kind of insurance?", "कौन-सा बीमा है?"),
+    ("For example: Group insurance", "जैसे: ग्रुप बीमा"),
+    ("Write what kind of insurance it is.", "लिखें कि यह कौन-सा बीमा है।"),
+    ("Where I live", "मैं कहाँ रहता/रहती हूँ"),
+    # medicine shops on Google Maps (2026-12-08)
+    ("Medicine you need (optional)", "आपको कौन-सी दवा चाहिए (वैकल्पिक)"),
+    ("Find shops near me", "मेरे पास की दुकानें खोजें"),
+    ("Or type your town or area", "या अपना कस्बा या इलाका लिखें"),
+    ("Area, town or city", "इलाका, कस्बा या शहर"),
+    ("Tap Find shops near me to see the medical shops around you on the map.",
+     "अपने आस-पास की दवा की दुकानें नक्शे पर देखने के लिए मेरे पास की दुकानें खोजें दबाएँ।"),
+    ("Medical shops", "दवा की दुकानें"),
+    ("Near you", "आपके पास"),
+    ("Map of medical shops", "दवा की दुकानों का नक्शा"),
+    ("Open in Google Maps", "Google Maps में खोलें"),
+    ("Google Maps shows every shop, whether it is open now, its phone number and the way there.",
+     "Google Maps हर दुकान दिखाता है: अभी खुली है या नहीं, उसका फ़ोन नंबर और वहाँ जाने का रास्ता।"),
+    ("Call the shop first and ask if they have", "पहले दुकान पर फ़ोन करके पूछें कि उनके पास यह है या नहीं:"),
+    ("The map comes from Google Maps. The app cannot see what a shop has in stock, so please call first. "
+     "Your location is used only for this search and is not saved by the app. It is sent to Google Maps to show the shops.",
+     "नक्शा Google Maps से आता है। ऐप यह नहीं देख सकता कि दुकान में क्या स्टॉक है, इसलिए पहले फ़ोन करें। आपकी लोकेशन केवल इस खोज के "
+     "लिए इस्तेमाल होती है और ऐप इसे सेव नहीं करता। दुकानें दिखाने के लिए यह Google Maps को भेजी जाती है।"),
+    ("Getting your location...", "आपकी लोकेशन ली जा रही है..."),
+    ("This phone cannot share its location. Type your area below instead.", "यह फ़ोन अपनी लोकेशन नहीं बता सकता। नीचे अपना इलाका लिखें।"),
+    ("Location is turned off for this site. Allow it in your browser settings, or type your area below.",
+     "इस साइट के लिए लोकेशन बंद है। ब्राउज़र की सेटिंग में इसे चालू करें, या नीचे अपना इलाका लिखें।"),
+    ("Could not get your location. Switch on GPS and try again, or type your area below.",
+     "आपकी लोकेशन नहीं मिली। GPS चालू करके फिर कोशिश करें, या नीचे अपना इलाका लिखें।"),
+    ("Your country, state, city and address", "आपका देश, राज्य, शहर और पता"),
+    ("Tap to choose another language", "दूसरी भाषा चुनने के लिए टैप करें"),
+    ("Book in your own time", "अपने समय में बुक करें"),
+    ("When your phone is not on India time, you choose the time on your own clock. The app shows India time "
+     "(IST, GMT+5:30) next to it, and the clinic sees both. Video calls are from 9 AM to 8 PM India time; the "
+     "booking form shows these hours on your clock.",
+     "जब आपका फ़ोन भारत के समय पर नहीं होता, तो आप अपनी घड़ी के समय में समय चुनते हैं। ऐप उसके साथ भारत का समय (IST, GMT+5:30) "
+     "दिखाता है, और क्लिनिक दोनों देखता है। वीडियो कॉल भारत के समय से सुबह 9 बजे से रात 8 बजे तक होते हैं; बुकिंग फ़ॉर्म ये घंटे "
+     "आपकी घड़ी में दिखाता है।"),
 )
 HI = json.dumps({_hash(en): hi for en, hi in HI_PAIRS}, ensure_ascii=False, separators=(",", ":"))

@@ -53,7 +53,7 @@ check("numbers are plain digits", all(n.isdigit() for _, n in ak_world.SOS.value
 # ---------------------------------------------------------------- /abroad
 a = G(anon, "/abroad")
 check("/abroad opens without signing in", a.status_code == 200 and "Patients outside India" in a.text, a.status_code)
-for t in ("Times are India time", "In an emergency", "Medicines and prescriptions", "Medicine reminders on your clock",
+for t in ("Book in your own time", "In an emergency", "Medicines and prescriptions", "Medicine reminders on your clock",
           "Your language", "Your phone number", "₹2,500"):
     check(f"/abroad: {t}", t in a.text)
 check("/abroad lists the emergency numbers", "<td>United States</td><td>911</td>" in a.text and "<td>Nepal</td><td>102</td>" in a.text)
@@ -142,7 +142,7 @@ miss = set()
 for x, u in ((hi_anon, "/"), (hi_anon, "/abroad"), (hi_p1, "/abroad"), (hi_p1, "/telehealth")):
     pp = P(); pp.feed(G(x, u).text)
     miss |= {t for t in pp.out if h(t) not in d and not t.endswith("· AK Healthcare") and t not in names
-             and not re.fullmatch(r"[\d₹,.:+ ()/-]+|AK Healthcare|Dr\. .*|Kapoor Clinic|AK|SK|🌐 EN|हिन्दी|English|SIDDHARTH KAPOOR|→|(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d+ \w+, \d+:\d\d [AP]M|\d+:\d\d [AP]M", t)}
+             and not re.fullmatch(r"[\d₹,.:+ ()/-]+|AK Healthcare|Dr\. .*|Kapoor Clinic|AK|SK|🌐 EN|EN|हिन्दी|English|SIDDHARTH KAPOOR|→|(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d+ \w+, \d+:\d\d [AP]M|\d+:\d\d [AP]M", t)}
 check("no English left on the front page and /abroad in Hindi", not miss, miss)
 
 # ---------------------------------------------------------------- the in-browser parts

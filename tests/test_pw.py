@@ -17,7 +17,8 @@ check("sign-in: no hint (old passwords still work)", "At least 6 characters" not
 
 r = anon().post(B + "/login", data={"mode": "up", "name": "Test", "email": "pwshort@example.com", "password": "abc"})
 check("sign-up: 3 characters refused in plain words", "Your password needs at least 6 characters." in r.text, r.text[:300])
-r = anon().post(B + "/login", data={"mode": "up", "name": "Test", "email": "pwsimple@example.com", "password": "simple"}, allow_redirects=False)
+r = anon().post(B + "/login", data={"mode": "up", "name": "Test", "email": "pwsimple@example.com", "password": "simple",
+                                          "country": "IN", "region_in": "Uttar Pradesh", "city": "Lakhimpur", "address": "Station road 4"}, allow_redirects=False)
 check("sign-up: 6 small letters accepted (no capital/number/symbol needed)", r.status_code in (302, 303) and "/login" in r.headers.get("Location", ""), (r.status_code, r.text[:200]))
 
 rs = anon().get(B + "/reset").text

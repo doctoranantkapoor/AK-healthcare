@@ -478,7 +478,7 @@ def fake_table(T, method, params, body, u):
         mine = [r for r in rows if r["user_id"] == uid]
         if method == "GET": return R(_match(mine, params))
         if method == "POST":
-            cols = {"insurance_policies": {"kind", "insurer", "policy_no", "member_id", "tpa", "helpline", "covers", "sum_insured", "valid_until"},
+            cols = {"insurance_policies": {"kind", "kind_other", "insurer", "policy_no", "member_id", "tpa", "helpline", "covers", "sum_insured", "valid_until"},
                     "mind_checks": {"kind", "score"}, "food_logs": {"day", "meal", "what"}}[T]
             if set(body) - cols: return deny
             lim = {"insurance_policies": 10, "mind_checks": 500, "food_logs": 5000}[T]
@@ -534,6 +534,9 @@ def fake_table(T, method, params, body, u):
             return R([])
     if T == "family_members":
         if method == "POST":
+            if set(body) - {"name", "relation", "birth_date", "sex", "relation_other", "sex_other"}: return deny
+            if any(k in body and body[k] is not None and not (1 <= len(body[k]) <= n) for k, n in (("relation_other", 60), ("sex_other", 30))):
+                return R({"message": "check constraint"}, 400)
             if sum(1 for r in rows if r["user_id"] == uid) >= 10: return R({"message": "You can add up to 10 family members"}, 400)
             rows.append(dict(body, id=len(rows) + 100, user_id=uid, created_at=now)); return R([], 201)
         if method == "DELETE":
@@ -545,6 +548,11 @@ def fake_table(T, method, params, body, u):
 def fake_http(method, path, token=None, **kw):
     u = dict(USERS[token], tok=token) if token in USERS else None
     body = kw.get("data")
+    if path.startswith("/rest/v1/") and method != "GET":  # every write is kept for /fake/writes (tests read it)
+        try: _b = json.loads(body) if body else None
+        except (TypeError, ValueError): _b = None
+        S.setdefault("writes", []).append({"table": path.split("/rest/v1/")[1].split("?")[0], "method": method, "body": _b,
+                                           "who": u["email"] if u else None})
     if path == "/auth/v1/signup":
         d = json.loads(body)
         S.setdefault("signups", []).append(d)
@@ -852,6 +860,11 @@ def fake_sign():
     import ak_checks
     d = request.get_json(force=True)
     return {"sig": ak_checks.sign("answer", d["q"], d["a"])}
+
+
+@A.app.get("/fake/writes")
+def fake_writes():
+    return json.dumps(S.get("writes", []), default=str)
 
 
 @A.app.get("/fake/checks")
