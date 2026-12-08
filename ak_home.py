@@ -86,7 +86,8 @@ details.more>.item:first-of-type{border-top:1px solid var(--line,#F3DCDC)}detail
 
 
 def med_counts():
-    meds, logs = A.par(lambda: A.db_get("medicines", order="created_at"), lambda: A.db_get("medicine_logs", taken_on=f"eq.{A.today()}"))
+    day = A.my_today()  # read the cookie here: par() threads have no request
+    meds, logs = A.par(lambda: A.db_get("medicines", order="created_at"), lambda: A.db_get("medicine_logs", taken_on=f"eq.{day}"))
     slots = [(m, t) for m in meds if m["active"] for t in m["times"]]
     done = sum(1 for m, t in slots if any(l["medicine_id"] == m["id"] and l["slot"] == t for l in logs))
     return done, len(slots)

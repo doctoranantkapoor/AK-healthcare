@@ -603,6 +603,7 @@ def notes_view(bid):
     body = (f'<div class="row noprint"><a class="btn ghost sm" href="{back}">Back</a></div>'
             "<h2>Doctor's notes</h2>"
             + rx_html(n, b)
+            + (__import__("ak_world").rx_note(b, n) if mine else "")
             + _care().sheets_html(n.get("care"))
             + f'<div class="acts noprint" style="margin-top:12px">{"".join(acts)}</div>')
     return A.page(VCSS + body, "/doctor" if mine else "/", True)

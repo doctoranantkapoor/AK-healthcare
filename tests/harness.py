@@ -781,10 +781,13 @@ def fake_post(url, *a, **kw):
                                        {"area": "Upper left back tooth", "seen": "A small dark spot", "may_be": "a possible cavity", "level": "soon"}],
                           "care": ["Brush twice a day for two minutes", "Clean between your teeth once a day"],
                           "see_dentist": "Book a check-up and cleaning in the next few weeks.", "urgent": False})
+    elif str(body.get("systemInstruction", {}).get("parts", [{}])[0].get("text", "")).startswith("Translate this answer"):
+        # fake translation: Cyrillic prefix + the text; a translator that slips in a dose must still be filtered
+        out = "ПЕРЕВОД: " + prompt + ("\nДайте парацетамол 500 mg." if "SLIP" in prompt else "")
     else:
         used = "PATIENT RECORD" in prompt
         out = ("A reading of 150/95 is high. **What you can do**\n- Rest and check again.\n- Take paracetamol 500 mg. Give it every 6 hours.\n- Keep taking your metformin as prescribed.\n\nRecord used: " + ("yes" if used else "no")
-               + "\nNEXT: video, shop=Metformin 500, reminder")
+               + "\nNEXT: video, shop=Metformin 500, reminder" + ("\nLANG: Russian" if any("\u0400" <= ch <= "\u04ff" for ch in prompt) else "\nLANG: English"))
     r = R({"candidates": [{"content": {"parts": [{"text": out}]}}]}); r.status_code = 200; r.ok = True
     return r
 _rq.post = fake_post

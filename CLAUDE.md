@@ -54,7 +54,7 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care` and `crawl.js` (every page in Chromium) → "ALL PASSED".
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium) and `crawl.js` (every page in Chromium) → "ALL PASSED".
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
 - **Improvement run, 3 times a day** (owner's request 2026-12-07: "compare it every day and see what to add", later
@@ -117,6 +117,36 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
   patient's reports are shared with the doctors (`reports.shared`, RLS "doctors read shared reports") with *Add a report*;
   the notes writer lists the reports the patient shared (`A.rcard`). Tests: `tests/test_care.py` (36); harness fakes
   `reports` (one shared, one private for tok-p1).
+
+## Patients outside India (2026-12-08) — `ak_world.py`, migration `20261208100000_patient_time_zone`
+Owner: "some patients are international, from Nepal, Russia ... think like every continent ... patients should feel happy,
+and the doctor should not be blamed". The app was opened as visitors from RU, NP, US, GB, AE, AU, NG, BR, JP (Playwright
+with each time zone, language and `x-vercel-ip-country`). Fixed:
+- **Local emergency number**: `SOS` (country → number, from Wikipedia's list of emergency numbers, read 2026-12-08; only
+  clear entries, e.g. US/CA 911, NP 102, AE 998, SA 997, GB 999, AU 000; others keep 112). `world_inject` (after_request)
+  adds `window.AKSOS`/`window.AKIN` + `WORLD_JS` to every page; the script swaps `tel:112` and "112" next to call/
+  emergency words (English and Hindi, after the Hindi words arrive: `LG_JS` now fires an `akl` event), never readings
+  like 182/112 or "112 mg/dL", and **only when the phone's clock is not India time** (a VPN user in India keeps 112).
+- **India time + "Your time"**: every `datetime-local` box gets "This is India time. Your time (Moscow): …" and booking
+  times (`data-at` on the booking summary, upcoming card, video-call list) get "Your time (city): …", only when the
+  phone's offset is not +5:30. Bookings are still picked and stored in India time.
+- **Medicines on the patient's clock**: the phone's zone goes to cookie `aktz` (→ `A.my_tz()`/`my_now()`/`my_today()`,
+  used by /meds, ticks, `/api/dose/taken`, `/api/doses`, Home's dose count; read before `par()`, whose threads have no
+  request) and to `profiles.tz` via `POST /api/tz` (zones with India's offset save null; a DB trigger checks the name
+  in `pg_timezone_names`). `due_doses`, `due_refills`, `due_missed`, `due_followups` use `user_tz()` = coalesce(tz,
+  'Asia/Kolkata'), so nothing changed for patients in India (tested on a local Postgres before applying).
+- **Ask AI in any language, still filtered**: `LANG_RULE` makes the AI answer non-English/Hindi questions in English and
+  end with `LANG: <language>`; `pop_lang` removes it, `ak_ai.safe_text` checks the English, `translate()` (Gemini,
+  "translate only, never add a medicine") puts it into the patient's language and is checked again. The doctor check
+  signs the English. Speaking: Nepali, Urdu, Russian, Arabic, French, Spanish added to `HELPER_LANGS`.
+- **/abroad** (public; links from the front page, /telehealth): fee ₹2,500, times, paying (rupees; card refused → ask the
+  bank or write on Feedback), emergency (your number + table), medicines/prescriptions (Indian names; show a local
+  doctor or pharmacist), what a video call can do, reminders on your clock, language, phone with country code.
+- **Prescription note** (`rx_note`, under the notes of a patient abroad: IP country, phone clock or a `+` phone number):
+  "The medicine names here are the ones sold in India. Before you buy anything, show this prescription to a local
+  doctor or pharmacist". Protects the doctor.
+- Not built (owner decisions): prices shown in the patient's currency (money), full Nepali/Russian app text (large).
+  Tests: `tests/test_world.py` (71 incl. `world_pw.js`).
 
 ## Family, emergency card, BMI, camera test, share (2026-12-02) — `ak_tools.py`
 - `/family`: up to 10 family members (trigger `family_members_limit`; own rows only). Booking forms on /visits and
@@ -249,8 +279,12 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   (Vercel syd1 + Supabase ap-southeast-2); moving both to Mumbai would be a big migration and needs the owner's OK.
 - **Front page** (signed out, `ak_front.landing3()`; the old AI-robot page is `landing2_old()` in `ak_app.py`): designed
   after comparing clinic templates (Framer Curely, MediPro, VitalCare), Cleveland Clinic, MedlinePlus, Practo and 1mg.
-  Hero "Your doctor and dentist, in your phone" with two buttons, both doctors with fees and Book, 3 steps (the pay step
-  follows `CF_ON`), six feature tiles, latest 3 articles, CTA, Call 112, AI note. Small red "eyebrow" labels (`.fr-eye`).
+  Hero "Your doctor and dentist, in your phone" with two buttons, "What is AK Healthcare?" (one paragraph + 4 tiles),
+  both doctors with fees and Book, **4 steps** (free account → doctor and time → pay (follows `CF_ON`) → meet the doctor),
+  **"Everything the app does"** (owner 2026-12-08: "add what features our app has, how our app works, what our app
+  does": `ak_front.FEATURES`, 7 groups with ✓ lines: See a doctor, Medicines, Track your health, Your health records,
+  Ask AI, Patients outside India, Safe and simple; Hindi in `FRONT_HI`; only real features, nothing promised that the
+  app doesn't do), latest 3 articles, CTA, Call 112, AI note. Small red "eyebrow" labels (`.fr-eye`).
   **No star ratings, reviews or testimonials**: patients' ratings are private and nothing may be invented (a public
   average would need the owner's OK and a SECURITY DEFINER aggregate).
 - **/doctor hub "What do you need help with?"** (`ak_front.problem_card()`, `/doctor?for=<key>#need`): symptom-first chips
@@ -528,7 +562,8 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   "unused index" notes and the old app_code backup tables), 20261203121000_feedback_owner_by_email,
   20261203140000_abha_insurance_articles_mind_food, 20261206120000_membership, 20261206150000_owner_fingerprint_lock,
   20261206170000_sleep_activity, 20261207060000_more_owners_shared_chats, 20261207080000_owners_only_existing_accounts,
-  20261207120000_delete_my_account, 20261207140000_feedback_to_chandni, 20261208060000_visit_notes_care.
+  20261207120000_delete_my_account, 20261207140000_feedback_to_chandni, 20261208060000_visit_notes_care,
+  20261208100000_patient_time_zone.
 - **Feedback goes to Chandni Kapoor (owner 2026-12-07: "all the feedbacks and all the problems")**: every message on
   /feedback (problems, ideas, praise, contact and payment questions) pushes "📝 <kind>" + sender + first 110 characters
   to `A.FEEDBACK_TO` = chandnikapoor.mbd@gmail.com (`fb_alert()`; arrives only on phones where she turned on

@@ -46,7 +46,7 @@ TABS = [
  ("/account", "Me", "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"),
  ]
 TAB_GROUPS = {
- "/doctor": ("doctor", "doctors", "visits", "telehealth", "booking", "chat", "checks", "care", "call", "notes", "call-test", "aftercare"),
+ "/doctor": ("doctor", "doctors", "visits", "telehealth", "booking", "chat", "checks", "care", "call", "notes", "call-test", "aftercare", "abroad"),
  "/health": ("health", "vitals", "sugar", "meds", "reports", "pulse", "journey", "plans", "plan", "insights", "check", "bodymap", "teeth", "shops", "export", "emergency-card", "bmi"),
  "/helper": ("helper",),
  "/account": ("account", "feedback", "help", "privacy", "family", "payments", "share", "membership"),
@@ -65,6 +65,29 @@ def now():
  return datetime.now(TZ)
 def today():
  return now().date().isoformat()
+def my_tz():
+ """The patient's own clock for medicine times and "today" (cookie aktz, set by the phone; ak_world). India time when
+ the phone is on India time or the cookie is missing, so nothing changes for patients in India."""
+ z = g.get("my_tz")
+ if z is None:
+  z = TZ
+  try:
+   c = (request.cookies.get("aktz") or "")[:64]
+  except RuntimeError:  # no request (a par() thread): India time
+   c = ""
+  if c and re.fullmatch(r"[A-Za-z]+(/[A-Za-z0-9_+-]+){1,2}", c):
+   try:
+    zz = ZoneInfo(c)
+    if datetime.now(zz).utcoffset() != datetime.now(TZ).utcoffset():
+     z = zz
+   except Exception:
+    pass
+  g.my_tz = z
+ return z
+def my_now():
+ return datetime.now(my_tz())
+def my_today():
+ return my_now().date().isoformat()
 def parse_ts(s):
  return datetime.fromisoformat(s.replace("Z", "+00:00")).astimezone(TZ)
 def fmt_dt(s):
@@ -253,7 +276,7 @@ def booking_summary(b, finished=False):
  if b.get("member_discount"):
   pay = f'<div class="muted sm"><span>Member price:</span> {int(b["member_discount"])}% <span>off</span></div>' + pay
  where = "" if b["kind"] == "video" else f'<div class="muted sm" style="margin-top:8px"><span>Clinic address:</span> <span>{CLINIC_NAME}</span>, <span>{CLINIC_ADDR}</span></div>'
- return f'<div class="card bk">{doc_head(b)}<div class="bk-grid">{grid}</div>{where}{soon}{booking_steps(b, finished)}{pay}</div>'
+ return f'<div class="card bk">{doc_head(b)}<div class="bk-grid">{grid}</div><div data-at="{esc(b["starts_at"])}"></div>{where}{soon}{booking_steps(b, finished)}{pay}</div>'
 def change_controls(b, nxt=""):
  """Move or cancel a booking. Works for the patient and for reception."""
  if b["status"] == "cancelled":
@@ -527,7 +550,7 @@ _SAFE = ["/", "/doctor", "/health", "/health/:key", "/helper", "/account", "/med
          "/insurance", "/family", "/emergency-card", "/report", "/bmi", "/risk", "/cycle", "/vaccines", "/buddies", "/notes",
          "/notes/:id", "/checks", "/checks/:id", "/teeth", "/bodymap", "/check", "/pulse", "/plans", "/insights", "/journey",
          "/care", "/payments", "/booking/:id", "/manage", "/about", "/pricing", "/help", "/privacy", "/terms", "/contact",
-         "/refunds", "/delivery", "/feedback", "/call-test", "/share", "/login", "/recordings", "/sleep", "/move", "/breathe", "/refs", "/install", "/aftercare", "/aftercare/:key"]
+         "/refunds", "/delivery", "/feedback", "/call-test", "/share", "/login", "/recordings", "/sleep", "/move", "/breathe", "/refs", "/install", "/aftercare", "/aftercare/:key", "/abroad"]
 SPEC_RULES = ('<script type="speculationrules">'
               + json.dumps({"prefetch": [{"where": {"href_matches": _SAFE}, "eagerness": "moderate"}]}, separators=(",", ":"))
               + "</script>")
@@ -904,7 +927,7 @@ def upcoming_card(mine):
    act = f'<a class="btn" href="/call/{b["id"]}">📹 Start video call</a>'
  more = f'<a class="link" href="/visits">+{len(mine) - 1} <span>more</span></a>' if len(mine) > 1 else '<a class="link" href="/visits">See all</a>'
  return (f'<div class="card upc"><div class="between"><h3>Upcoming appointment</h3>{more}</div>{doc_head(b)}'
-         f'<div class="upc-when"><span>{ico(I_CAL)}{date}</span><span>{ico(I_CLOCK)}{time}</span></div><div class="row">{act}</div></div>')
+         f'<div class="upc-when"><span>{ico(I_CAL)}{date}</span><span>{ico(I_CLOCK)}{time}</span></div><div data-at="{esc(b["starts_at"])}"></div><div class="row">{act}</div></div>')
 def doctors_card():
  """/doctor hub: the clinic's doctors (photo or initials, qualifications from their profile), fees and booking buttons. No phone numbers."""
  D = ak_doctors
@@ -1124,7 +1147,7 @@ def sugar_page():
 @authed
 def meds_page():
  meds = db_get("medicines", order="created_at")
- logs = db_get("medicine_logs", taken_on=f"eq.{today()}")
+ logs = db_get("medicine_logs", taken_on=f"eq.{my_today()}")
  slots = sorted(((m, t) for m in meds if m["active"] for t in m["times"]), key=lambda s: s[1])
  rows = ""
  for m, t in slots:
@@ -1282,11 +1305,11 @@ def meds_edit(mid):
 @authed
 def meds_dose():
  mid, slot = int(request.form["id"]), request.form["slot"]
- existing = db_get("medicine_logs", medicine_id=f"eq.{mid}", slot=f"eq.{slot}", taken_on=f"eq.{today()}")
+ existing = db_get("medicine_logs", medicine_id=f"eq.{mid}", slot=f"eq.{slot}", taken_on=f"eq.{my_today()}")
  if existing:
   db_delete("medicine_logs", existing[0]["id"])
  else:
-  db_insert("medicine_logs", {"medicine_id": mid, "slot": slot, "taken_on": today()})
+  db_insert("medicine_logs", {"medicine_id": mid, "slot": slot, "taken_on": my_today()})
  return go("/meds")
 @app.post("/meds/toggle")
 @authed
@@ -1370,7 +1393,7 @@ def telehealth_page():
  mine_card = ""
  if mine:
   mine_card = '<div class="card"><h3>My video calls</h3>' + "".join(
- f'<a class="item rowlink" href="/booking/{b["id"]}"><div><b>{fmt_dt(b["starts_at"])}</b><div class="muted sm">{rupees(b["amount"])}</div></div>{booking_chip(b)}</a>' for b in mine
+ f'<a class="item rowlink" href="/booking/{b["id"]}"><div data-at="{esc(b["starts_at"])}"><b>{fmt_dt(b["starts_at"])}</b><div class="muted sm">{rupees(b["amount"])}</div></div>{booking_chip(b)}</a>' for b in mine
  ) + "</div>"
  intl = abroad()
  # Order: my calls (if any), then one booking card (doctor, fee, time, pay), then how it works.
@@ -1387,6 +1410,7 @@ def telehealth_page():
  '<button class="btn">Continue to payment</button>'
  + ('<p class="muted sm">You are booking from outside India, so the international fee applies.</p>' if intl else
     f'<p class="muted sm">Calling from outside India? The international video call fee is {rupees(INTL_FEE)}.</p>')
+ + '<a class="link sm" href="/abroad">Living outside India? Read this first →</a>'
  + '</form>'
  + '<div class="card"><h3>How it works</h3><ol class="muted" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">'
  "<li>The call happens inside this app, not on your phone line.</li>"
@@ -2292,8 +2316,10 @@ def render_answer(text):
   b = re.sub(r"(?m)^\s*[-*]\s+", "• ", b)
   parts.append("<p>" + b.replace("\n", "<br>") + "</p>")
  return "".join(parts)
-HELPER_LANGS = {"en-IN": "English", "hi-IN": "Hindi", "ta-IN": "Tamil", "bn-IN": "Bengali", "te-IN": "Telugu", "mr-IN": "Marathi", "gu-IN": "Gujarati", "pa-IN": "Punjabi", "kn-IN": "Kannada", "ml-IN": "Malayalam"}
-LANG_LABELS = {"en-IN": "English", "hi-IN": "हिन्दी", "ta-IN": "தமிழ்", "bn-IN": "বাংলা", "te-IN": "తెలుగు", "mr-IN": "मराठी", "gu-IN": "ગુજરાતી", "pa-IN": "ਪੰਜਾਬੀ", "kn-IN": "ಕನ್ನಡ", "ml-IN": "മലയാളം"}
+HELPER_LANGS = {"en-IN": "English", "hi-IN": "Hindi", "ta-IN": "Tamil", "bn-IN": "Bengali", "te-IN": "Telugu", "mr-IN": "Marathi", "gu-IN": "Gujarati", "pa-IN": "Punjabi", "kn-IN": "Kannada", "ml-IN": "Malayalam",
+                "ne-NP": "Nepali", "ur-IN": "Urdu", "ru-RU": "Russian", "ar-SA": "Arabic", "fr-FR": "French", "es-ES": "Spanish"}
+LANG_LABELS = {"en-IN": "English", "hi-IN": "हिन्दी", "ta-IN": "தமிழ்", "bn-IN": "বাংলা", "te-IN": "తెలుగు", "mr-IN": "मराठी", "gu-IN": "ગુજરાતી", "pa-IN": "ਪੰਜਾਬੀ", "kn-IN": "ಕನ್ನಡ", "ml-IN": "മലയാളം",
+               "ne-NP": "नेपाली", "ur-IN": "اردو", "ru-RU": "Русский", "ar-SA": "العربية", "fr-FR": "Français", "es-ES": "Español"}
 VOICE_JS = r"""<script>
 (function(){
 var K='akchat',H=[];
@@ -2334,7 +2360,8 @@ if(mic){
 function langOf(t){
  if(/[ऀ-ॿ]/.test(t))return 'hi-IN';if(/[஀-௿]/.test(t))return 'ta-IN';if(/[ঀ-৿]/.test(t))return 'bn-IN';
  if(/[ఀ-౿]/.test(t))return 'te-IN';if(/[઀-૿]/.test(t))return 'gu-IN';if(/[਀-੿]/.test(t))return 'pa-IN';
- if(/[ಀ-೿]/.test(t))return 'kn-IN';if(/[ഀ-ൿ]/.test(t))return 'ml-IN';return 'en-IN';}
+ if(/[ಀ-೿]/.test(t))return 'kn-IN';if(/[ഀ-ൿ]/.test(t))return 'ml-IN';if(/[Ѐ-ӿ]/.test(t))return 'ru-RU';
+ if(/[؀-ۿ]/.test(t))return (sel&&sel.value==='ur-IN')?'ur-IN':'ar-SA';if(sel&&/^(fr|es)-/.test(sel.value))return sel.value;return 'en-IN';}
 var lb=document.getElementById('listen'),synth=window.speechSynthesis;
 if(lb){
  if(!synth||!ans){lb.hidden=true;}
@@ -2389,7 +2416,7 @@ def helper():
    if use_data:
     content = ak_ai.record_text() + "\n\nMy question:\n" + q
    if spoke:
-    content = f"(The person spoke this aloud in {spoke}. Reply in {spoke}.)\n" + content
+    content = ak_world.spoke_note(spoke) + content
    parts_in = [{"text": content}]
    if chosen:
     info = f"Report notes:\nType: {RKINDS.get(chosen['kind'], 'Report')}. Name: {chosen['title']}. Date: {chosen.get('report_date') or 'not given'}."
@@ -2403,7 +2430,7 @@ def helper():
      else:
       error = "That report file could not be opened. Try again."
    body = {
- "systemInstruction": {"parts": [{"text": HELPER_SYSTEM + ak_ai.RECORD_RULE + ak_ai.NO_MED_RULE + ak_ai.NEXT_RULE + lang_note()}]},
+ "systemInstruction": {"parts": [{"text": HELPER_SYSTEM + ak_ai.RECORD_RULE + ak_ai.NO_MED_RULE + ak_ai.NEXT_RULE + lang_note() + ak_world.LANG_RULE}]},
  "contents": [m for qa in hist for m in ({"role": "user", "parts": [{"text": qa[0]}]}, {"role": "model", "parts": [{"text": qa[1]}]})] + [{"role": "user", "parts": parts_in}],
  "generationConfig": {"maxOutputTokens": 2000},
  }
@@ -2446,10 +2473,16 @@ def helper():
      error = f"The AI helper could not answer right now (error {r.status_code}). {detail[:200]}".strip()
    except requests.RequestException:
     error = error or "The AI helper could not be reached. Try again in a minute."
+ en_answer = answer
  if answer:
+  answer, ai_lang = ak_world.pop_lang(answer)  # the language the question was written in (LANG_RULE)
   answer, acts = ak_ai.split_next(answer, urgent)
   # the safety net: no sentence that names or doses a medicine reaches the patient (or the doctor-check signature)
   answer = ak_ai.safe_text(answer, ak_ai.own_med_names(), rx=bool(chosen and chosen.get("kind") == "prescription"))
+  # questions in other languages (Nepali, Russian, Arabic ...): the AI answers in English, the checked English is
+  # translated, so the medicine filter above always sees the words; the doctor check signs the English it read
+  en_answer = answer
+  answer = ak_world.translate(answer, ai_lang)
  banner = ""
  if urgent:
   banner = (
@@ -2462,7 +2495,7 @@ def helper():
   reply = (
  f'<div class="card" id="ans" data-q="{esc(q)}" data-a="{esc(answer)}"><div class="lbl">AI helper</div>' + render_answer(answer)
  + '<div class="row"><button type="button" class="btn ghost sm" id="listen">Listen</button></div>'
- + ak_ai.actions_html(acts) + ak_ai.AI_NOTE + ak_checks.check_form(q, answer) + '</div>'
+ + ak_ai.actions_html(acts) + ak_ai.AI_NOTE + ak_checks.check_form(q, en_answer) + '</div>'
  )
  if error:
   reply = '<div class="card"><p>' + esc(error) + "</p></div>"
@@ -3580,8 +3613,8 @@ def api_dose_taken():
  rows = db_get("medicines", id=f"eq.{mid}", user_id=f"eq.{u['id']}", select="id,times")
  if not rows or slot not in (rows[0].get("times") or []):
   return app.response_class('{"error":"not found"}', status=404, mimetype="application/json")
- if not db_get("medicine_logs", medicine_id=f"eq.{mid}", slot=f"eq.{slot}", taken_on=f"eq.{today()}", select="id"):
-  db_insert("medicine_logs", {"medicine_id": mid, "slot": slot, "taken_on": today()})
+ if not db_get("medicine_logs", medicine_id=f"eq.{mid}", slot=f"eq.{slot}", taken_on=f"eq.{my_today()}", select="id"):
+  db_insert("medicine_logs", {"medicine_id": mid, "slot": slot, "taken_on": my_today()})
  resp = app.response_class('{"ok":true}', mimetype="application/json")
  if u["new"]:
   set_session(resp, u["new"])
@@ -3607,8 +3640,9 @@ def service_worker():
 @app.get("/api/doses")
 @authed
 def api_doses():
- meds, logs = par(lambda: db_get("medicines", active="eq.true"), lambda: db_get("medicine_logs", taken_on=f"eq.{today()}"))
- n = now()
+ n = my_now()
+ day = n.date().isoformat()  # read here: par() threads have no request
+ meds, logs = par(lambda: db_get("medicines", active="eq.true"), lambda: db_get("medicine_logs", taken_on=f"eq.{day}"))
  hm = n.strftime("%H:%M")
  back = n - timedelta(hours=3)
  lo = back.strftime("%H:%M") if back.date() == n.date() else "00:00"
@@ -3923,7 +3957,7 @@ LG_JS = (
  "['placeholder','title','aria-label','alt'].forEach(function(a){var v=n.getAttribute(a);if(v){var r=tr(v);if(r!==v)n.setAttribute(a,r)}});"
  "if(n.nodeName==='INPUT'&&/^(submit|button)$/.test(n.type)){var q=n.value,z=tr(q);if(z!==q)n.value=z}"
  "for(var c=n.firstChild;c;c=c.nextSibling)w(c)}}"
- "fetch('/i18n/'+L+'.json?v=1').then(function(r){return r.json()}).then(function(d){D=d;w(document.body);"
+ "fetch('/i18n/'+L+'.json?v=1').then(function(r){return r.json()}).then(function(d){D=d;w(document.body);document.dispatchEvent(new Event('akl'));"
  "new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(w)})}).observe(document.body,{childList:true,subtree:true})}).catch(function(){});})();</script>"
 )
 
@@ -4098,3 +4132,4 @@ import ak_well  # noqa: E402  sleep log, walking and exercise log, calm breathin
 import ak_refs  # noqa: E402  medical reference sites for the doctors, trusted reading for patients
 import ak_store  # noqa: E402  what the app stores need: "Delete my account" (+ the public how-to page)
 import ak_care  # noqa: E402  after-care sheets: steps for home after a treatment (/aftercare; doctors add them to visit notes)
+import ak_world  # noqa: E402  patients outside India: local emergency number, their own clock, AI in their language (/abroad)

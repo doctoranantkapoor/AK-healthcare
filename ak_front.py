@@ -72,16 +72,75 @@ def _latest_articles():
         return []
 
 
+# What the app does, grouped like the app itself (owner 2026-12-08: "at the home page add what features our app has, how
+# our app works, what our app does"). Every line is a real feature; nothing is promised that the app does not do.
+FEATURES = (
+    (H.I_VIDEO, "See a doctor", "Your own clinic doctors, by video or in person.", (
+        "Video call from home, inside the app",
+        "Book a visit at the clinic",
+        "Your prescription and the doctor's notes in the app",
+        "Chat with your doctor for 7 days after the visit, by text or voice",
+        "Reminders before every appointment",
+        "Steps for care at home after a treatment",
+    ), ("/aftercare", "See the after-care steps")),
+    (H.I_PILL, "Medicines", "The right dose at the right time.", (
+        "A reminder at every dose time, even when the app is closed",
+        "Mark a dose taken right from the reminder",
+        "See how many doses are left before they run out",
+        "A family member can be told if a dose is missed",
+        "A check for medicines that may not go well together",
+    ), None),
+    (H.I_PULSE, "Track your health", "Simple charts that show how you are doing.", (
+        "Blood pressure, sugar, oxygen, pulse, temperature and weight",
+        "Sugar diary with your estimated HbA1c",
+        "Water, food, sleep and walking",
+        "Periods, a mood and stress check, and calm breathing",
+        "A clear alert when a reading needs attention",
+    ), None),
+    (H.I_DOC, "Your health records", "Everything in one safe place.", (
+        "Test reports, shared with your doctor only if you want",
+        "A printable report for your doctor",
+        "Emergency card with blood group, allergies and medicines",
+        "Vaccines, insurance papers and your ABHA number",
+        "Add family members and book visits for them",
+        "Download all your data at any time",
+    ), None),
+    (H.I_HELP, "Ask AI", "Health questions answered in simple words.", (
+        "Answers in Hindi, English or your own language, any time",
+        "A real doctor can check any AI answer, free",
+        "Smart health check and tap where it hurts",
+        "Teeth photo check, sent to the dentist if you want",
+        "The AI never tells you to take or stop a medicine: only your doctor decides",
+    ), None),
+    (H.I_GLOBE, "Patients outside India", "From Nepal, the Gulf, Europe, America or anywhere.", (
+        "International video call with Dr. Anil Kapoor",
+        "Every booking time also shown on your own clock",
+        "Your country's emergency number",
+        "Ask the AI in your own language",
+        "Medicine reminders on your own clock",
+    ), ("/abroad", "Read more for patients abroad")),
+    (H.I_SHIELD, "Safe and simple", "Made to be easy for everyone in the family.", (
+        "Your records are private. Doctors see your reports only if you share them",
+        "No ads and no tracking",
+        "Hindi and English, and bigger text if you want",
+        "Install it on your phone like any other app",
+        "Works on phones, tablets and computers",
+    ), ("/install", "How to install the app")),
+)
+
+
+def features_html():
+    cards = ""
+    for icon, title, sub, items, link in FEATURES:
+        lis = "".join(f"<li>{t}</li>" for t in items)
+        more = f'<a class="link" href="{link[0]}"><span>{link[1]}</span> →</a>' if link else ""
+        cards += (f'<div class="fr-g"><div class="fr-gh">{_ico(icon)}<div><h3>{title}</h3><small>{sub}</small></div></div>'
+                  f'<ul class="fr-ok">{lis}</ul>{more}</div>')
+    return f'<div class="fr-feat">{cards}</div>'
+
+
 def landing3():
     trust = "<small>Video calls and clinic visits</small>"
-    tiles = "".join(f'<div class="fr-t">{_ico(i)}<b>{t}</b><small>{d}</small></div>' for i, t, d in (
-        (H.I_PILL, "Medicine reminders", "On your phone at each dose time, even when the app is closed."),
-        (H.I_PULSE, "My readings", "Blood pressure, sugar, weight and more, with simple charts."),
-        (H.I_CHAT, "Chat with your doctor", "Message your doctor after your visit, by text or voice."),
-        (H.I_DOC, "Prescriptions and reports", "Your doctor's notes and your test reports in one place."),
-        (H.I_HELP, "Ask a health question", "AI answers in simple words, and a doctor can check them."),
-        (H.I_ID, "Emergency card", "Blood group, allergies and medicines, ready for a hospital."),
-    ))
     arts = _latest_articles()
     art_html = ""
     if arts:
@@ -89,6 +148,8 @@ def landing3():
         art_html = ('<section class="fr-sec"><span class="fr-eye">From our doctors</span><h2>Health articles</h2>'
                     f'<div class="fr-arts">{"".join(ak_plus.art_card(a) for a in arts)}</div>'
                     '<a class="link" href="/articles">All articles →</a></section>')
+    pay = ("<li><div><b>Pay online</b><small>UPI, card or net banking. Your booking is confirmed at once.</small></div></li>" if A.CF_ON
+           else "<li><div><b>Pay</b><small>Pay by UPI. The clinic confirms your booking.</small></div></li>")
     body = (
         '<div class="fr">'
         '<section class="fr-hero"><span class="fr-eye">Your clinic, online</span>'
@@ -97,17 +158,27 @@ def landing3():
         "Keep your medicines, readings and reports safe in one place.</p>"
         '<div class="fr-cta"><a class="btn" href="/login?mode=up">Create free account</a><a class="btn ghost" href="/login">Sign in</a></div>'
         f'<div class="fr-docs"><span class="stack">{D.avatar("anil")}{D.avatar("sid")}</span><div><b>Dr. Anil Kapoor · Dr. Siddharth Kapoor</b>{trust}</div></div>'
-        '<div class="fr-ticks"><span>Private to you</span><span>No ads</span><span>Hindi and English</span></div></section>'
+        '<div class="fr-ticks"><span>Free to join</span><span>Private to you</span><span>No ads</span><span>Hindi and English</span></div></section>'
+        '<section class="fr-sec fr-what"><span class="fr-eye">What is AK Healthcare?</span><h2>One app for your health</h2>'
+        f'<p><span>AK Healthcare is the app of</span> <b>{A.CLINIC_NAME}</b>, <span>Palia Kalan</span>. '
+        "<span>It brings your doctor, your medicines and your health records together, so you always know what to do next.</span></p>"
+        '<div class="fr-4">'
+        f'<div>{_ico(H.I_VIDEO)}<b>See your doctor</b><small>By video from home or at the clinic</small></div>'
+        f'<div>{_ico(H.I_PILL)}<b>Never miss a medicine</b><small>A reminder at every dose</small></div>'
+        f'<div>{_ico(H.I_DOC)}<b>Keep your records</b><small>Reports, prescriptions and readings</small></div>'
+        f'<div>{_ico(H.I_HELP)}<b>Understand your health</b><small>Simple answers, checked by doctors</small></div>'
+        "</div></section>"
         '<section class="fr-sec"><span class="fr-eye">Our doctors</span><h2>Meet your doctors</h2>'
         f'<div class="fr-two">{_doc_card("anil")}{_doc_card("sid")}</div></section>'
-        '<section class="fr-sec"><span class="fr-eye">How it works</span><h2>See a doctor in 3 steps</h2><ol class="fr-steps">'
+        '<section class="fr-sec"><span class="fr-eye">How it works</span><h2>See a doctor in 4 steps</h2><ol class="fr-steps fr-steps4">'
+        "<li><div><b>Create your free account</b><small>It takes one minute, with your email.</small></div></li>"
         "<li><div><b>Choose a doctor and a time</b><small>A video call from home, or a visit to the clinic.</small></div></li>"
-        + ("<li><div><b>Pay online</b><small>UPI, card or net banking. Your booking is confirmed at once.</small></div></li>" if A.CF_ON
-           else "<li><div><b>Pay</b><small>Pay by UPI. The clinic confirms your booking.</small></div></li>") +
-        "<li><div><b>Meet your doctor</b><small>Then read your prescription in the app and chat with your doctor for 7 days.</small></div></li>"
+        + pay +
+        "<li><div><b>Meet your doctor</b><small>Then read your prescription in the app, get medicine reminders and chat with your doctor for 7 days.</small></div></li>"
         "</ol></section>"
-        '<section class="fr-sec"><span class="fr-eye">One app for your health</span><h2>Everything in one place</h2>'
-        f'<div class="fr-grid">{tiles}</div></section>'
+        '<section class="fr-sec"><span class="fr-eye">Features</span><h2>Everything the app does</h2>'
+        '<p class="sub">All of this is free. You pay only when you book a doctor.</p>'
+        + features_html() + "</section>"
         + art_html +
         '<section class="fr-end"><h2>Start in one minute</h2><div>Free to join. You pay only when you book a doctor.</div>'
         '<div class="row" style="justify-content:center"><a class="btn" href="/login?mode=up">Create free account</a><a class="btn ghost" href="/login">Sign in</a></div></section>'
@@ -117,6 +188,111 @@ def landing3():
         "</div>"
     )
     return A.page(body)
+
+
+FEAT_CSS = """
+.fr-what p{margin:0;font-size:16.5px;line-height:1.55;color:#4E3A3C}
+.fr-4{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fr-4>div{display:flex;flex-direction:column;gap:6px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px}
+.fr-4 b{font-size:15.5px;line-height:1.25}.fr-4 small{color:var(--muted);font-size:13.5px;line-height:1.35}
+.fr-feat{display:grid;gap:12px}
+.fr-g{display:flex;flex-direction:column;gap:10px;background:#fff;border:1px solid var(--line);border-radius:22px;padding:16px;box-shadow:var(--shadow)}
+.fr-gh{display:flex;gap:12px;align-items:center}.fr-gh h3{margin:0;font-size:18px}.fr-gh small{color:var(--muted);font-size:13.5px;line-height:1.35}
+.fr-ok{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.fr-ok li{position:relative;padding-left:26px;line-height:1.4;font-size:15px;color:#3B2A2C}
+.fr-ok li::before{content:"✓";position:absolute;left:0;top:0;width:19px;height:19px;border-radius:50%;background:#FDECEC;color:#D32F2F;font-weight:900;font-size:12px;display:grid;place-items:center}
+@media (min-width:760px){.fr-g:last-child:nth-child(odd){grid-column:1/-1}.fr-4{grid-template-columns:repeat(4,minmax(0,1fr))}.fr-feat{grid-template-columns:repeat(2,minmax(0,1fr))}.fr-steps.fr-steps4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+"""
+A.CSS_PARTS.append(FEAT_CSS)
+
+FRONT_HI = (
+    ("Free to join", "जुड़ना मुफ़्त"),
+    ("Private to you", "सिर्फ़ आपके लिए, निजी"),
+    ("No ads", "कोई विज्ञापन नहीं"),
+    ("What is AK Healthcare?", "AK Healthcare क्या है?"),
+    ("One app for your health", "आपकी सेहत के लिए एक ऐप"),
+    ("AK Healthcare is the app of", "AK Healthcare इसका ऐप है:"),
+    ("Palia Kalan", "पलिया कलाँ"),
+    ("It brings your doctor, your medicines and your health records together, so you always know what to do next.",
+     "यह आपके डॉक्टर, आपकी दवाओं और आपके सेहत के रिकॉर्ड को एक जगह लाता है, ताकि आपको हमेशा पता रहे कि आगे क्या करना है।"),
+    ("See your doctor", "अपने डॉक्टर से मिलें"),
+    ("By video from home or at the clinic", "घर से वीडियो पर या क्लिनिक में"),
+    ("Never miss a medicine", "कोई दवा न छूटे"),
+    ("A reminder at every dose", "हर खुराक पर रिमाइंडर"),
+    ("Keep your records", "अपने रिकॉर्ड संभालें"),
+    ("Reports, prescriptions and readings", "रिपोर्ट, पर्चे और रीडिंग"),
+    ("Understand your health", "अपनी सेहत समझें"),
+    ("Simple answers, checked by doctors", "आसान जवाब, डॉक्टरों की जाँच के साथ"),
+    ("See a doctor in 4 steps", "4 कदम में डॉक्टर से मिलें"),
+    ("Create your free account", "अपना मुफ़्त अकाउंट बनाएँ"),
+    ("It takes one minute, with your email.", "अपने ईमेल से, बस एक मिनट लगता है।"),
+    ("Then read your prescription in the app, get medicine reminders and chat with your doctor for 7 days.",
+     "फिर ऐप में अपना पर्चा पढ़ें, दवा के रिमाइंडर पाएँ और 7 दिन तक अपने डॉक्टर से चैट करें।"),
+    ("Features", "सुविधाएँ"),
+    ("Everything the app does", "ऐप क्या-क्या करता है"),
+    ("All of this is free. You pay only when you book a doctor.", "यह सब मुफ़्त है। पैसे सिर्फ़ डॉक्टर बुक करने पर लगते हैं।"),
+    ("Your own clinic doctors, by video or in person.", "आपके अपने क्लिनिक के डॉक्टर, वीडियो पर या आमने-सामने।"),
+    ("Video call from home, inside the app", "घर से वीडियो कॉल, ऐप के अंदर ही"),
+    ("Book a visit at the clinic", "क्लिनिक में विज़िट बुक करें"),
+    ("Your prescription and the doctor's notes in the app", "आपका पर्चा और डॉक्टर के नोट्स ऐप में"),
+    ("Chat with your doctor for 7 days after the visit, by text or voice", "विज़िट के बाद 7 दिन तक डॉक्टर से चैट, लिखकर या बोलकर"),
+    ("Reminders before every appointment", "हर अपॉइंटमेंट से पहले रिमाइंडर"),
+    ("Steps for care at home after a treatment", "इलाज के बाद घर पर देखभाल के कदम"),
+    ("See the after-care steps", "इलाज के बाद की देखभाल देखें"),
+    ("Medicines", "दवाएँ"),
+    ("The right dose at the right time.", "सही खुराक, सही समय पर।"),
+    ("A reminder at every dose time, even when the app is closed", "हर खुराक के समय रिमाइंडर, ऐप बंद होने पर भी"),
+    ("Mark a dose taken right from the reminder", "रिमाइंडर पर ही 'ले ली' दबाएँ"),
+    ("See how many doses are left before they run out", "दवा ख़त्म होने से पहले देखें कि कितनी खुराक बची हैं"),
+    ("A family member can be told if a dose is missed", "खुराक छूटने पर परिवार के किसी सदस्य को बताया जा सकता है"),
+    ("A check for medicines that may not go well together", "उन दवाओं की जाँच जो साथ में ठीक न हों"),
+    ("Track your health", "अपनी सेहत पर नज़र रखें"),
+    ("Simple charts that show how you are doing.", "आसान चार्ट जो दिखाते हैं कि आप कैसे हैं।"),
+    ("Blood pressure, sugar, oxygen, pulse, temperature and weight", "ब्लड प्रेशर, शुगर, ऑक्सीजन, नब्ज़, बुखार और वज़न"),
+    ("Sugar diary with your estimated HbA1c", "शुगर डायरी, अनुमानित HbA1c के साथ"),
+    ("Water, food, sleep and walking", "पानी, खाना, नींद और चलना"),
+    ("Periods, a mood and stress check, and calm breathing", "पीरियड्स, मूड और तनाव की जाँच, और शांत साँस"),
+    ("A clear alert when a reading needs attention", "जब किसी रीडिंग पर ध्यान देना हो, तो साफ़ अलर्ट"),
+    ("Your health records", "आपके सेहत के रिकॉर्ड"),
+    ("Everything in one safe place.", "सब कुछ एक सुरक्षित जगह पर।"),
+    ("Test reports, shared with your doctor only if you want", "जाँच रिपोर्ट, डॉक्टर के साथ सिर्फ़ तब शेयर जब आप चाहें"),
+    ("A printable report for your doctor", "आपके डॉक्टर के लिए प्रिंट होने वाली रिपोर्ट"),
+    ("Emergency card with blood group, allergies and medicines", "ब्लड ग्रुप, एलर्जी और दवाओं वाला इमरजेंसी कार्ड"),
+    ("Vaccines, insurance papers and your ABHA number", "टीके, बीमा के कागज़ और आपका ABHA नंबर"),
+    ("Add family members and book visits for them", "परिवार के सदस्य जोड़ें और उनके लिए विज़िट बुक करें"),
+    ("Download all your data at any time", "अपना पूरा डेटा कभी भी डाउनलोड करें"),
+    ("Health questions answered in simple words.", "सेहत के सवालों के जवाब आसान शब्दों में।"),
+    ("Answers in Hindi, English or your own language, any time", "हिंदी या अंग्रेज़ी में जवाब, कभी भी"),
+    ("A real doctor can check any AI answer, free", "कोई भी AI जवाब असली डॉक्टर से मुफ़्त जाँच करवाएँ"),
+    ("Smart health check and tap where it hurts", "स्मार्ट हेल्थ चेक और जहाँ दर्द हो वहाँ छुएँ"),
+    ("Teeth photo check, sent to the dentist if you want", "दाँतों की फ़ोटो जाँच, आप चाहें तो डेंटिस्ट को भेजें"),
+    ("The AI never tells you to take or stop a medicine: only your doctor decides",
+     "AI कभी कोई दवा लेने या बंद करने को नहीं कहता: यह सिर्फ़ आपके डॉक्टर तय करते हैं"),
+    ("From Nepal, the Gulf, Europe, America or anywhere.", "नेपाल, खाड़ी देशों, यूरोप, अमेरिका या कहीं से भी।"),
+    ("International video call with Dr. Anil Kapoor", "डॉ. अनिल कपूर के साथ अंतरराष्ट्रीय वीडियो कॉल"),
+    ("Every booking time also shown on your own clock", "बुकिंग का हर समय आपकी अपनी घड़ी पर भी दिखता है"),
+    ("Your country's emergency number", "आपके देश का इमरजेंसी नंबर"),
+    ("Ask the AI in your own language", "अपनी भाषा में AI से पूछें"),
+    ("Medicine reminders on your own clock", "आपकी अपनी घड़ी पर दवा के रिमाइंडर"),
+    ("Read more for patients abroad", "विदेश के मरीज़ों के लिए और पढ़ें"),
+    ("Safe and simple", "सुरक्षित और आसान"),
+    ("Made to be easy for everyone in the family.", "परिवार में सबके लिए आसान बनाया गया।"),
+    ("Your records are private. Doctors see your reports only if you share them",
+     "आपके रिकॉर्ड निजी हैं। डॉक्टर आपकी रिपोर्ट तभी देखते हैं जब आप शेयर करें"),
+    ("No ads and no tracking", "कोई विज्ञापन नहीं, कोई ट्रैकिंग नहीं"),
+    ("Hindi and English, and bigger text if you want", "हिंदी और अंग्रेज़ी, और चाहें तो बड़े अक्षर"),
+    ("Install it on your phone like any other app", "इसे फ़ोन पर किसी भी ऐप की तरह इंस्टॉल करें"),
+    ("Works on phones, tablets and computers", "फ़ोन, टैबलेट और कंप्यूटर पर चलता है"),
+    ("How to install the app", "ऐप कैसे इंस्टॉल करें"),
+)
+
+
+def _merge_hi():
+    import json
+    H.HI = json.dumps({**json.loads(H.HI), **{H._hash(en): hi for en, hi in FRONT_HI}}, ensure_ascii=False, separators=(",", ":"))
+
+
+_merge_hi()
 
 
 # ------------------------------------------------------------------ "What do you need help with?" on the /doctor hub

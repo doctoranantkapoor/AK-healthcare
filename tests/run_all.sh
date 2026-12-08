@@ -19,6 +19,7 @@ run "NEWF=1" test_organized.py
 run "NEWF=1" test_store.py
 run "NEWF=1" test_feedback.py
 run "NEWF=1" test_care.py
+run "NEWF=1" test_world.py
 if [ "$1" != "--no-crawl" ]; then
   NEWF=1 ./start_more.sh > /dev/null
   out=$(timeout 580 node crawl.js 2>&1 | tail -1); echo "crawl.js: $out"
