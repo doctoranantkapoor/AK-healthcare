@@ -46,7 +46,7 @@ TABS = [
  ("/account", "Me", "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"),
  ]
 TAB_GROUPS = {
- "/doctor": ("doctor", "doctors", "visits", "telehealth", "booking", "chat", "checks", "care", "call", "notes", "call-test"),
+ "/doctor": ("doctor", "doctors", "visits", "telehealth", "booking", "chat", "checks", "care", "call", "notes", "call-test", "aftercare"),
  "/health": ("health", "vitals", "sugar", "meds", "reports", "pulse", "journey", "plans", "plan", "insights", "check", "bodymap", "teeth", "shops", "export", "emergency-card", "bmi"),
  "/helper": ("helper",),
  "/account": ("account", "feedback", "help", "privacy", "family", "payments", "share", "membership"),
@@ -527,7 +527,7 @@ _SAFE = ["/", "/doctor", "/health", "/health/:key", "/helper", "/account", "/med
          "/insurance", "/family", "/emergency-card", "/report", "/bmi", "/risk", "/cycle", "/vaccines", "/buddies", "/notes",
          "/notes/:id", "/checks", "/checks/:id", "/teeth", "/bodymap", "/check", "/pulse", "/plans", "/insights", "/journey",
          "/care", "/payments", "/booking/:id", "/manage", "/about", "/pricing", "/help", "/privacy", "/terms", "/contact",
-         "/refunds", "/delivery", "/feedback", "/call-test", "/share", "/login", "/recordings", "/sleep", "/move", "/breathe", "/refs", "/install"]
+         "/refunds", "/delivery", "/feedback", "/call-test", "/share", "/login", "/recordings", "/sleep", "/move", "/breathe", "/refs", "/install", "/aftercare", "/aftercare/:key"]
 SPEC_RULES = ('<script type="speculationrules">'
               + json.dumps({"prefetch": [{"where": {"href_matches": _SAFE}, "eagerness": "moderate"}]}, separators=(",", ":"))
               + "</script>")
@@ -4097,3 +4097,4 @@ import ak_lock  # noqa: E402  doctors' opt-in fingerprint/face lock (WebAuthn); 
 import ak_well  # noqa: E402  sleep log, walking and exercise log, calm breathing
 import ak_refs  # noqa: E402  medical reference sites for the doctors, trusted reading for patients
 import ak_store  # noqa: E402  what the app stores need: "Delete my account" (+ the public how-to page)
+import ak_care  # noqa: E402  after-care sheets: steps for home after a treatment (/aftercare; doctors add them to visit notes)

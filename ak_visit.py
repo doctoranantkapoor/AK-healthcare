@@ -71,6 +71,11 @@ def _t(v, n):
     return "\n".join(r for r in rows if r).strip()[:n]
 
 
+def _care():
+    import ak_care  # noqa: PLC0415  (ak_care is imported after this module)
+    return ak_care
+
+
 def is_owner():
     return (g.user.get("email") or "").lower() in A.OWNER_EMAILS
 
@@ -186,6 +191,8 @@ def notes_card(n):
         small.append(f'{len(meds)} <span>{"medicine" if len(meds) == 1 else "medicines"}</span>')
     if n.get("follow_up"):
         small.append(f'<span>Follow-up</span> {date_word(n["follow_up"])}')
+    if n.get("care"):
+        small.append(_care().card_line(n["care"]))
     line = f'<div class="muted sm">{" · ".join(small)}</div>' if small else ""
     return (f'<div class="card"><h3>Your doctor\'s notes</h3><div class="muted sm">{DOC_NAMES.get(n["doctor"], "Your doctor")}</div>'
             f'{"".join(bits)}{line}<div class="row"><a class="btn" href="/notes/{n["booking_id"]}">Open notes and prescription</a></div></div>')
@@ -477,7 +484,8 @@ def notes_write(bid):
             return A.go(f"/notes/{bid}/write", "Choose a follow-up date from today up to 2 years ahead.", True)
         row = {"complaint": _t(f.get("complaint"), 500) or None, "diagnosis": _t(f.get("diagnosis"), 1000) or None,
                "medicines": _meds_from_form(f), "tests": _t(f.get("tests"), 600) or None,
-               "advice": _t(f.get("advice"), 1500) or None, "follow_up": fud.isoformat() if fud else None}
+               "advice": _t(f.get("advice"), 1500) or None, "follow_up": fud.isoformat() if fud else None,
+               "care": _care().clean(f.getlist("care"))}
         if not any(v for v in row.values()):
             return A.go(f"/notes/{bid}/write", "Write at least one thing before saving.", True)
         if cur:
@@ -485,8 +493,10 @@ def notes_write(bid):
         else:
             A.db("POST", "visit_notes", body={"booking_id": bid, **row}, prefer="return=minimal")
         doc = DOC_NAMES.get(my_doc(), "Your doctor")
+        what = ["notes"] + (["prescription"] if row["medicines"] else []) + (["after-care steps"] if row["care"] else [])
+        what = what[0] if len(what) == 1 else ", ".join(what[:-1]) + " and " + what[-1]
         push_to(b["user_id"], {"t": "notes", "tag": f"notes-{bid}", "title": f"📝 {doc} " + ("updated your visit notes" if cur else "wrote your visit notes"),
-                               "body": "Your notes" + (" and prescription" if row["medicines"] else "") + " are ready. Tap to open.",
+                               "body": f"Your {what} are ready. Tap to open.",
                                "url": f"/notes/{bid}"}, ttl=86400)
         return A.go(f"/notes/{bid}", "Saved. The patient can see it now.")
     earlier = [n for n in A.db_get("visit_notes", user_id=f"eq.{b['user_id']}", order="created_at.desc", limit="6",
@@ -521,10 +531,11 @@ def notes_write(bid):
         + f'<label>Tests to do<input name="tests" maxlength="600" value="{esc(v.get("tests") or "")}" placeholder="For example: CBC, fasting sugar, X-ray"></label>'
         f'<label>Advice<textarea name="advice" maxlength="1500" rows="3" placeholder="Food, rest, care at home, when to come back sooner">{esc(v.get("advice") or "")}</textarea></label>'
         f'<label>Follow-up date<input name="follow_up" type="date" min="{A.today()}" value="{esc(v.get("follow_up") or "")}"></label>'
-        '<div class="muted sm">The patient gets a notification and sees this at once. On the follow-up date they get a reminder to book.</div>'
+        + _care().writer_field(v.get("care"), my_doc())
+        + '<div class="muted sm">The patient gets a notification and sees this at once. On the follow-up date they get a reminder to book.</div>'
         f'<button class="btn">{"Save changes" if cur else "Save and send to the patient"}</button></form>'
     )
-    return A.page(VCSS + body, "/", True, MORE_JS + ak_rx.WRITER_JS)
+    return A.page(VCSS + body, "/", True, MORE_JS + ak_rx.WRITER_JS + _care().WRITER_JS)
 
 
 def rx_html(n, b):
@@ -577,6 +588,7 @@ def notes_view(bid):
     body = (f'<div class="row noprint"><a class="btn ghost sm" href="{back}">Back</a></div>'
             "<h2>Doctor's notes</h2>"
             + rx_html(n, b)
+            + _care().sheets_html(n.get("care"))
             + f'<div class="acts noprint" style="margin-top:12px">{"".join(acts)}</div>')
     return A.page(VCSS + body, "/doctor" if mine else "/", True)
 
@@ -706,6 +718,8 @@ def record_lines(uid):
             line += f"; prescribed: {meds[:400]}"
         if n.get("follow_up"):
             line += f"; follow-up on {n['follow_up']}"
+        if n.get("care"):
+            line += "; " + _care().ai_line(n["care"])
         out.append(line)
     return out
 

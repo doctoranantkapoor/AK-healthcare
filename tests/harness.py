@@ -477,14 +477,15 @@ def fake_table(T, method, params, body, u):
         return R(_match(vis, params))
     if T == "visit_notes":
         if method == "POST":
-            if not own or not docme or set(body) - {"booking_id", "complaint", "diagnosis", "medicines", "tests", "advice", "follow_up"}: return deny
+            if not own or not docme or set(body) - {"booking_id", "complaint", "diagnosis", "medicines", "tests", "advice", "follow_up", "care"}: return deny
+            if not set(body.get("care") or []) <= {"extraction", "rct", "filling", "scaling", "denture", "wound"} or len(body.get("care") or []) > 4: return R({"message": "visit_notes_care_check"}, 400)
             b = S["bookings"].get(body["booking_id"])
             if not b: return R({"message": "Booking not found"}, 400)
             if any(r["booking_id"] == b["id"] for r in rows): return R({"message": "duplicate key"}, 409)
             rows.append(dict(body, user_id=b["user_id"], doctor=docme, created_at=now, updated_at=now, follow_up_sent=False)); return R([], 201)
         if method == "PATCH":
             for r in _match(rows, params):
-                if r["doctor"] != docme or set(body) - {"complaint", "diagnosis", "medicines", "tests", "advice", "follow_up"}: continue
+                if r["doctor"] != docme or set(body) - {"complaint", "diagnosis", "medicines", "tests", "advice", "follow_up", "care"}: continue
                 r.update(body); r["updated_at"] = now
             return R([])
     if T == "visit_intake":

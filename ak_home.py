@@ -191,6 +191,7 @@ def doctor_hub():
         + rows((
             ("/visits", I_CAL, "My bookings", "Your appointments, past and upcoming"),
             ("/notes", I_DOC, "Doctor's notes", "Notes and prescriptions from your consultations"),
+            ("/aftercare", I_HEART, "Care at home after treatment", "Steps after a tooth is out, a filling, stitches and more"),
             ("/report", I_CLIP, "Report for my doctor", "Your readings and medicines on one page"),
             ("/chat", I_CHAT, "Chat with your doctor", "Opens after a paid appointment"),
             ("/articles", I_BOOK, "Health articles", "Written by our doctors, in simple words"),
