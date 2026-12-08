@@ -795,7 +795,29 @@ if os.environ.get("MEMB"):
 import requests as _rq
 _real_post = _rq.post
 GEMINI_SEEN = []
+SHOP_CALLS = []
 def fake_post(url, *a, **kw):
+    if "places.googleapis.com" in url or "routes.googleapis.com" in url:  # Google Places / Routes stand-in (ak_shops)
+        body = kw.get("json") or {}
+        SHOP_CALLS.append({"url": url, "body": body, "key": (kw.get("headers") or {}).get("X-Goog-Api-Key")})
+        if "places" in url:
+            c = (body.get("locationRestriction") or {}).get("circle", {}).get("center") or {"latitude": 28.4436, "longitude": 80.5872}
+            la, lo = c["latitude"], c["longitude"]
+            wk = ["Monday: 9:00 AM – 9:00 PM", "Tuesday: 9:00 AM – 9:00 PM", "Wednesday: 9:00 AM – 9:00 PM", "Thursday: 9:00 AM – 9:00 PM",
+                  "Friday: 9:00 AM – 9:00 PM", "Saturday: 9:00 AM – 9:00 PM", "Sunday: Closed"]
+            out = {"places": [
+                {"id": "pB", "displayName": {"text": "Care Chemist"}, "shortFormattedAddress": "Station Road", "location": {"latitude": la + 0.02, "longitude": lo},
+                 "currentOpeningHours": {"openNow": False, "weekdayDescriptions": wk}, "businessStatus": "OPERATIONAL"},
+                {"id": "pA", "displayName": {"text": "City Medical Store"}, "shortFormattedAddress": "Opposite old hospital", "location": {"latitude": la + 0.005, "longitude": lo},
+                 "currentOpeningHours": {"openNow": True, "weekdayDescriptions": wk}, "nationalPhoneNumber": "05871 000000", "businessStatus": "OPERATIONAL"},
+                {"id": "pC", "displayName": {"text": "Old Closed Chemist"}, "location": {"latitude": la, "longitude": lo}, "businessStatus": "CLOSED_PERMANENTLY"},
+                {"id": "pD", "displayName": {"text": "New Life Pharmacy"}, "location": {"latitude": la + 0.01, "longitude": lo}, "businessStatus": "OPERATIONAL"}]}
+        else:
+            per = {"DRIVE": 360, "TWO_WHEELER": 300, "WALK": 1020}[body["travelMode"]]
+            out = [{"originIndex": 0, "destinationIndex": i, "duration": f"{per * (i + 1)}s", "distanceMeters": 1200 * (i + 1), "condition": "ROUTE_EXISTS"}
+                   for i in range(len(body["destinations"]))]
+        r = R(out); r.status_code = 200; r.ok = True
+        return r
     if "generativelanguage" not in url:
         return _real_post(url, *a, **kw)
     body = kw.get("json") or {}
@@ -820,6 +842,11 @@ def fake_post(url, *a, **kw):
     elif str(body.get("systemInstruction", {}).get("parts", [{}])[0].get("text", "")).startswith("Translate this answer"):
         # fake translation: Cyrillic prefix + the text; a translator that slips in a dose must still be filtered
         out = "ПЕРЕВОД: " + prompt + ("\nДайте парацетамол 500 mg." if "SLIP" in prompt else "")
+    elif os.environ.get("DEMO_NAME"):  # a clean sample answer for the app video and store pictures
+        out = ("152/96 is higher than it should be. A healthy reading is below 120/80, and **your readings this week are also high "
+               "(average 149/94)**.\n\n**What you can do now**\n- Sit quietly for 5 minutes and check again.\n- Write down each reading, "
+               "so Dr. Anil Kapoor can see them.\n\n**Call 112 at once** if you have chest pain, a very bad headache or weakness on one side."
+               "\nNEXT: video, clinic, reading\nLANG: English")
     else:
         used = "PATIENT RECORD" in prompt
         out = ("A reading of 150/95 is high. **What you can do**\n- Rest and check again.\n- Take paracetamol 500 mg. Give it every 6 hours.\n- Keep taking your metformin as prescribed.\n\nRecord used: " + ("yes" if used else "no")
@@ -828,6 +855,16 @@ def fake_post(url, *a, **kw):
     return r
 _rq.post = fake_post
 os.environ.setdefault("GEMINI_API_KEY", "test-key")
+os.environ.setdefault("GOOGLE_MAPS_KEY", "test-maps-key")
+if os.environ.get("DEMO_NAME"):  # sample patient name for store pictures and the app video
+    USERS["tok-p1"]["name"] = os.environ["DEMO_NAME"]
+    for _r in list(S["bookings"].values()) + REPORTS:
+        if _r.get("patient_name") == "Test Patient": _r["patient_name"] = os.environ["DEMO_NAME"]
+
+
+@A.app.get("/fake/shop-calls")
+def fake_shop_calls():
+    return json.dumps(SHOP_CALLS)
 
 @A.app.get("/fake/gemini-last")
 def fake_gemini_last():

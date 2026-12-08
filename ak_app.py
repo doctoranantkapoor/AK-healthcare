@@ -2637,49 +2637,7 @@ def helper():
  + '<p class="muted sm">General information only. It is not a diagnosis. In an emergency call 112.</p>'
  )
  return page(body, "/helper", True, VOICE_JS)
-# Medicine shops (owner 2026-12-08: "it was saying the OpenStreetMap shop is busy ... delete it or make it advanced").
-# The free OpenStreetMap servers were often down or overloaded, and even when they answered they had 0 shops mapped
-# around Palia Kalan. Google Maps knows the town's medical stores, so the page now shows Google's map of them inside the
-# app (no key, nothing to pay) and one tap opens Google Maps with every shop, open hours, phone and directions.
-SHOPS_JS = r"""<script>(function(){
-var $=function(i){return document.getElementById(i)},W=window.AKSHOPW||'medical store',st=$('shopstat');
-function say(t){st.textContent=t}
-function show(q,ll,open,where){$('shopmap').src='https://www.google.com/maps?q='+encodeURIComponent(q)+(ll?'&ll='+ll+'&z=14':'&z=13')+'&output=embed';
- $('shopres').hidden=false;$('shopopen').href=open;$('shopwhere').textContent=where;
- var m=($('medname').value||'').trim();$('shopmed').hidden=!m;$('shopmedn').textContent=m;say('');
- setTimeout(function(){$('shopres').scrollIntoView({behavior:'smooth',block:'start'})},60)}
-$('useloc').onclick=function(){
- if(!navigator.geolocation){say('This phone cannot share its location. Type your area below instead.');$('area').focus();return}
- say('Getting your location...');
- navigator.geolocation.getCurrentPosition(function(p){var ll=p.coords.latitude.toFixed(5)+','+p.coords.longitude.toFixed(5);
-  show(W,ll,'https://www.google.com/maps/search/'+encodeURIComponent(W)+'/@'+ll+',15z','Near you')},
- function(er){say(er&&er.code===1?'Location is turned off for this site. Allow it in your browser settings, or type your area below.':'Could not get your location. Switch on GPS and try again, or type your area below.');$('area').focus()},
- {enableHighAccuracy:false,timeout:20000,maximumAge:300000})};
-$('areaform').onsubmit=function(e){e.preventDefault();var a=$('area').value.trim();if(!a){$('area').focus();return}
- var q=W+' near '+a;show(q,'','https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q),a)};
-})();</script>"""
-@app.get("/shops")
-@authed
-def shops():
- import ak_place
- word = "medical store" if ak_place.where_cc() in ("", "IN") else "pharmacy"  # the words Google understands there
- body = (
- '<h1>Find a medicine shop</h1>'
- '<div class="card form"><label>Medicine you need (optional)'
- f'<input id="medname" maxlength="80" autocomplete="off" placeholder="For example: Metformin 500" value="{esc(request.args.get("med", "")[:80])}"></label>'
- '<button type="button" class="btn" id="useloc">Find shops near me</button>'
- '<form id="areaform" class="row" style="gap:8px;margin:0"><input id="area" maxlength="80" aria-label="Area, town or city" '
- 'placeholder="Or type your town or area" style="flex:1;min-width:0"><button class="btn ghost">Search</button></form>'
- '<div class="muted sm" id="shopstat" role="status">Tap Find shops near me to see the medical shops around you on the map.</div></div>'
- '<div id="shopres" class="card" hidden><h3>Medical shops</h3><div class="muted sm" id="shopwhere"></div>'
- '<iframe id="shopmap" title="Map of medical shops" style="width:100%;height:380px;border:0;border-radius:14px;margin:8px 0"></iframe>'
- '<a id="shopopen" class="btn" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps">Open in Google Maps</a>'
- '<p class="muted sm">Google Maps shows every shop, whether it is open now, its phone number and the way there.</p>'
- '<p class="sm" id="shopmed" hidden><span>Call the shop first and ask if they have</span> <b id="shopmedn"></b></p></div>'
- '<p class="muted sm">The map comes from Google Maps. The app cannot see what a shop has in stock, so please call first. '
- 'Your location is used only for this search and is not saved by the app. It is sent to Google Maps to show the shops.</p>'
- )
- return page(body, "/meds", True, f'<script>window.AKSHOPW="{word}"</script>' + SHOPS_JS)
+# The medicine shop finder (/shops, /api/shops) lives in ak_shops.py.
 MASCOT = '<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" style="flex:none"><defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EF5350"/><stop offset="1" stop-color="#B71C1C"/></linearGradient></defs><rect x="8" y="14" width="48" height="40" rx="16" fill="url(#mg)"/><path d="M32 14V7" stroke="#B71C1C" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="6" r="3.5" fill="#EF5350"/><circle cx="23" cy="31" r="5" fill="#fff"/><circle cx="41" cy="31" r="5" fill="#fff"/><circle cx="24" cy="32" r="2.2" fill="#231213"/><circle cx="42" cy="32" r="2.2" fill="#231213"/><path d="M25 43q7 6 14 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M30 20h4v3h3v4h-3v3h-4v-3h-3v-4h3z" fill="#fff" opacity=".0"/></svg>'
 CHECK_SYSTEM = (
  "You are the Smart Health Check inside AK Healthcare, a personal health app in India. Reply in the language the person wrote in (English, Hindi or Hinglish). Use simple, calm, kind words, under 250 words. "
@@ -4111,3 +4069,4 @@ import ak_care  # noqa: E402  after-care sheets: steps for home after a treatmen
 import ak_place  # noqa: E402  where the patient lives (sign-up, /my-place): international fee, money, emergency number, language
 import ak_world  # noqa: E402  patients outside India: local emergency number, their own clock, AI in their language (/abroad)
 import ak_lang  # noqa: E402  the app in each country's and Indian state's main language (AI-translated once, shared by everyone)
+import ak_shops  # noqa: E402  find a medicine shop anywhere: Google map, the way there, open or closed, minutes by car/bike/walk/run
