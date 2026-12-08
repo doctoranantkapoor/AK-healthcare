@@ -54,7 +54,7 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback` and `crawl.js` (every page in Chromium) → "ALL PASSED".
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care` and `crawl.js` (every page in Chromium) → "ALL PASSED".
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
 - **Improvement run, 3 times a day** (owner's request 2026-12-07: "compare it every day and see what to add", later
@@ -69,6 +69,9 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
   other owner decisions are only suggested, never built. Since 2026-12-07 (owner: "compare ... our design, our logo,
   everything") it also screenshots our main pages and compares design, logo, grouping and how organized it looks with
   2–3 of the best-designed health apps; small tidy-ups may be built, a new logo/colours/big redesign only suggested.
+  Apps compared after the first 41 (rotate to others next): eSanjeevani, Clove Dental, Doctolib, Amazon One Medical
+  (8 Dec, 2:43 run, interrupted; finished in the 10:43 run), Narayana Health NH Care, Max MyHealth, Livi/Kry, Doctor
+  Anywhere (8 Dec, 10:43 run). Design compared so far: Doctolib, One Medical, Clove Dental.
 
 ## Medicine reminders that arrive with the app closed (2026-12-02, owner's complaint "reminders are not coming")
 - Before this, dose reminders only showed while the app was open, and "Turn on reminders" asked for permission but never
@@ -101,6 +104,19 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - Booking page extras (`booking_extras`): Add to calendar (Google link + `.ics` with a 15-min alarm), Receipt
   (`/booking/<id>/receipt`, number `AK-000005`, `LEGAL_NAME`, printable), Test camera and microphone, Book again.
   `/payments` lists paid bookings with receipts.
+- **After-care sheets** (2026-12-08, `ak_care.py`, migration `20261208060000_visit_notes_care`, idea from Clove Dental's
+  post-treatment instructions): 6 sheets (`SHEETS`: extraction, rct, filling, scaling, denture, wound), each "What to do",
+  "Call the clinic or come back if" and a 112 line, English + Hindi (`HI_SHEETS`, merged into `ak_home.HI` at import).
+  The doctor ticks up to 4 in the notes writer (`writer_field`; Dr. Siddharth sees dental first); saved in
+  `visit_notes.care` (DB check: only these keys, ≤4); shown under the notes and in print (`sheets_html`), counted on the
+  booking card, sent to the AI (`ai_line`). Public `/aftercare` (Teeth / Wounds) and `/aftercare/<key>` (Print, Book a
+  visit), row "Care at home after treatment" on the /doctor hub. **No medicine names** (the test runs every line through
+  `ak_ai.safe_text`; "your dentist prescribed" trips the filter, so all sheets say "your doctor prescribed"). A doctor
+  should read the sheets once. New sheet = add the key to `SHEETS` and to the SQL check.
+- **Reports before the visit** (2026-12-08, like Max MyHealth / NH Care): the pre-visit card says how many of the
+  patient's reports are shared with the doctors (`reports.shared`, RLS "doctors read shared reports") with *Add a report*;
+  the notes writer lists the reports the patient shared (`A.rcard`). Tests: `tests/test_care.py` (36); harness fakes
+  `reports` (one shared, one private for tok-p1).
 
 ## Family, emergency card, BMI, camera test, share (2026-12-02) — `ak_tools.py`
 - `/family`: up to 10 family members (trigger `family_members_limit`; own rows only). Booking forms on /visits and
@@ -512,7 +528,7 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   "unused index" notes and the old app_code backup tables), 20261203121000_feedback_owner_by_email,
   20261203140000_abha_insurance_articles_mind_food, 20261206120000_membership, 20261206150000_owner_fingerprint_lock,
   20261206170000_sleep_activity, 20261207060000_more_owners_shared_chats, 20261207080000_owners_only_existing_accounts,
-  20261207120000_delete_my_account, 20261207140000_feedback_to_chandni.
+  20261207120000_delete_my_account, 20261207140000_feedback_to_chandni, 20261208060000_visit_notes_care.
 - **Feedback goes to Chandni Kapoor (owner 2026-12-07: "all the feedbacks and all the problems")**: every message on
   /feedback (problems, ideas, praise, contact and payment questions) pushes "📝 <kind>" + sender + first 110 characters
   to `A.FEEDBACK_TO` = chandnikapoor.mbd@gmail.com (`fb_alert()`; arrives only on phones where she turned on
