@@ -133,7 +133,10 @@ check("English and Hindi are never sent for translation", ak_world.translate("x"
 # ---------------------------------------------------------------- Hindi
 d = requests.get(B + "/i18n/hi.json").json()
 pairs = list(ak_world.WORDS) + list(ak_front.FRONT_HI)
-check("every new sentence has its Hindi", all(d.get(h(en)) == hi for en, hi in pairs), [en for en, hi in pairs if d.get(h(en)) != hi])
+import ak_hisimple  # noqa: E402  the very simple Hindi lines (2026-12-13) replace the older ones on purpose
+SIMPLE = dict(ak_hisimple.PAIRS)
+check("every new sentence has its Hindi", all(d.get(h(en)) == SIMPLE.get(en, hi) for en, hi in pairs),
+      [en for en, hi in pairs if d.get(h(en)) != SIMPLE.get(en, hi)])
 check("no new sentence names a medicine", all(ak_ai.safe_text(en) == en for en, _ in pairs), [en for en, _ in pairs if ak_ai.safe_text(en) != en])
 hi_anon, hi_p1 = s(), s("tok-p1")
 for x in (hi_anon, hi_p1): x.get(B + "/lang/hi")

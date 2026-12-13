@@ -1,0 +1,35 @@
+# Hindi voice-over for the 45 s patient guide (Kokoro TTS, Apache-2.0). Writes vo/<n>.wav and prints durations.
+import sys, json, numpy as np, soundfile as sf
+from kokoro_onnx import Kokoro
+V = sys.argv[1] if len(sys.argv) > 1 else "hf_alpha"
+SP = float(sys.argv[2]) if len(sys.argv) > 2 else 1.0
+LINES = [
+ "ए के हेल्थ केयर ऐप, ऐसे चलाएँ।",
+ "पहले, फ्री में खाता बनाएँ।",
+ "होम पर, सब कुछ एक जगह।",
+ "अपनी परेशानी चुनें, डॉक्टर बुक करें।",
+ "ऑनलाइन पैसे दें, बुकिंग पक्की।",
+ "समय पर, वीडियो कॉल शुरू करें।",
+ "डॉक्टर का पर्चा, ऐप में ही मिलेगा।",
+ "दवा के समय, फ़ोन याद दिलाएगा।",
+ "बीपी और शुगर, यहाँ लिख लें।",
+ "कोई भी सवाल, ए आई से पूछें।",
+ "अपने डॉक्टर से, चैट करें।",
+ "इमरजेंसी में, एक टैप में कॉल।",
+ "पास की दवा दुकान, नक्शे पर।",
+ "घरवालों के लिए भी, बुकिंग करें।",
+ "आज ही जुड़ें। ए के हेल्थ केयर डॉट साइट।",
+]
+k = Kokoro('/tmp/claude-0/video/tts/kokoro-v1.0.onnx', '/tmp/claude-0/video/tts/voices-v1.0.bin')
+out = []
+for i, t in enumerate(LINES):
+    a, sr = k.create(t, voice=V, speed=SP, lang='hi')
+    a = np.asarray(a, dtype=np.float32)
+    # trim silence at both ends
+    thr = 0.01 * np.max(np.abs(a)); idx = np.where(np.abs(a) > thr)[0]
+    a = a[max(0, idx[0] - 240): idx[-1] + 480]
+    sf.write(f'/tmp/claude-0/video/hi/vo/{i}.wav', a, sr)
+    out.append(round(len(a) / sr, 3))
+    print(i, out[-1], t, k.tokenizer.phonemize(t, 'hi'))
+json.dump(out, open('/tmp/claude-0/video/hi/vo/durs.json', 'w'))
+print("total speech", round(sum(out), 2))

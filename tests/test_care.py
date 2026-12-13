@@ -88,8 +88,10 @@ txt = [en for en, _ in ak_care.HI_SHEETS]
 check("no sentence names a medicine (no-blame filter leaves them alone)",
       all(ak_ai.safe_text(t) == t for t in txt), [t for t in txt if ak_ai.safe_text(t) != t])
 d = requests.get(B + "/i18n/hi.json").json()
-check("every sheet sentence has its Hindi", all(d.get(h(en)) == hi for en, hi in ak_care.HI_SHEETS),
-      [en for en, hi in ak_care.HI_SHEETS if d.get(h(en)) != hi])
+import ak_hisimple  # noqa: E402  the very simple Hindi lines (2026-12-13) replace the older ones on purpose
+SIMPLE = dict(ak_hisimple.PAIRS)
+check("every sheet sentence has its Hindi", all(d.get(h(en)) == SIMPLE.get(en, hi) for en, hi in ak_care.HI_SHEETS),
+      [en for en, hi in ak_care.HI_SHEETS if d.get(h(en)) != SIMPLE.get(en, hi)])
 for x in (p1, sid, anil): x.get(B + "/lang/hi")
 miss = set()
 for x, u in [(p1, "/aftercare")] + [(p1, f"/aftercare/{k}") for k in TITLES] + [(p1, "/notes/5"), (sid, "/notes/5/write"), (p1, "/doctor"), (p1, "/booking/6"), (anil, "/notes/6/write")]:

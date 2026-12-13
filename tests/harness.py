@@ -842,6 +842,11 @@ def fake_post(url, *a, **kw):
     elif str(body.get("systemInstruction", {}).get("parts", [{}])[0].get("text", "")).startswith("Translate this answer"):
         # fake translation: Cyrillic prefix + the text; a translator that slips in a dose must still be filtered
         out = "ПЕРЕВОД: " + prompt + ("\nДайте парацетамол 500 mg." if "SLIP" in prompt else "")
+    elif os.environ.get("DEMO_NAME") and any("ऀ" <= ch <= "ॿ" for ch in prompt):  # a Hindi question gets a Hindi sample answer
+        out = ("152/96 सामान्य से ज़्यादा है। सही रीडिंग 120/80 से कम होती है, और **इस हफ़्ते आपकी रीडिंग भी ज़्यादा रही हैं "
+               "(औसत 149/94)**।\n\n**अभी क्या करें**\n- 5 मिनट शांत बैठें और फिर से जाँचें।\n- हर रीडिंग लिखें, ताकि डॉ. अनिल कपूर "
+               "उन्हें देख सकें।\n\n**तुरंत 112 पर कॉल करें** अगर सीने में दर्द, बहुत तेज़ सिरदर्द या एक तरफ़ कमज़ोरी हो।"
+               "\nNEXT: video, clinic, reading\nLANG: Hindi")
     elif os.environ.get("DEMO_NAME"):  # a clean sample answer for the app video and store pictures
         out = ("152/96 is higher than it should be. A healthy reading is below 120/80, and **your readings this week are also high "
                "(average 149/94)**.\n\n**What you can do now**\n- Sit quietly for 5 minutes and check again.\n- Write down each reading, "
@@ -858,6 +863,13 @@ os.environ.setdefault("GEMINI_API_KEY", "test-key")
 os.environ.setdefault("GOOGLE_MAPS_KEY", "test-maps-key")
 if os.environ.get("DEMO_NAME"):  # sample patient name for store pictures and the app video
     USERS["tok-p1"]["name"] = os.environ["DEMO_NAME"]
+    if any("\u0900" <= ch <= "\u097f" for ch in os.environ["DEMO_NAME"]):  # Hindi video: the sample profile in Hindi too
+        S["prof"] = {"11111111-1111-4111-8111-111111111111": {"user_id": "11111111-1111-4111-8111-111111111111", "blood_group": "B+",
+                     "allergies": "पेनिसिलिन", "emergency_name": "आशा (बहन)", "emergency_phone": "9876543210", "birth_date": "1980-05-01",
+                     "phone": "9999999999", "country": "IN", "region": "Uttar Pradesh", "city": "पलिया कलाँ",
+                     "address": "इंद्रा नगर, पलिया कलाँ 262902"},
+                     "66666666-6666-4666-8666-666666666666": {"user_id": "66666666-6666-4666-8666-666666666666", "country": "IN", "region": "Uttar Pradesh", "city": "Lakhimpur", "address": "Test road 2, Lakhimpur"},
+                     "44444444-4444-4444-8444-444444444444": {"user_id": "44444444-4444-4444-8444-444444444444", "country": "IN", "region": "Uttar Pradesh", "city": "Palia Kalan", "address": "Clinic road, Palia Kalan"}}
     for _r in list(S["bookings"].values()) + REPORTS:
         if _r.get("patient_name") == "Test Patient": _r["patient_name"] = os.environ["DEMO_NAME"]
 

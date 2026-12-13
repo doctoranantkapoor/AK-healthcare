@@ -3831,7 +3831,7 @@ _HI = {}
 def hi_json():
  if not _HI:
   d = {}
-  for part in (HI_0, HI_1, HI_2, HI_3, ak_home.HI):
+  for part in (HI_0, HI_1, HI_2, HI_3, ak_home.HI, ak_hisimple.HI):  # the simple Hindi lines win
    d.update(json.loads(part))
   _HI["j"] = json.dumps(d, ensure_ascii=False, separators=(",", ":"))
   _HI["v"] = hashlib.sha1(_HI["j"].encode()).hexdigest()[:10]  # new lines reach browsers at once despite the cache
@@ -3893,14 +3893,39 @@ def i18n_dict(code):
 
 LG_CSS = "<style>header.bar .brand{margin-right:auto}.lgd{position:relative}.lgd summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:4px;padding:7px 10px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:.85rem;font-weight:700;color:#8E1B1B}.lgd summary::-webkit-details-marker{display:none}.lgm{position:absolute;right:0;top:calc(100% + 6px);z-index:9;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:6px;min-width:150px}.lgm a{display:block;padding:10px 12px;border-radius:10px;text-decoration:none;color:#222;font-weight:600}.lgm a[aria-current]{background:#FDECEC;color:#8E1B1B}</style>"
 
+# Hindi only: dates, times and lines that carry a name or a number are turned into simple Hindi by these rules when the
+# dictionary has no exact line ("Sun 13 Dec, 6:57 PM" -> "रवि, 13 दिसंबर, शाम 6:57"; "2 of 4 doses taken today").
+HI_RULES_JS = (
+ "var MO={Jan:'जनवरी',Feb:'फ़रवरी',Mar:'मार्च',Apr:'अप्रैल',May:'मई',Jun:'जून',Jul:'जुलाई',Aug:'अगस्त',Sep:'सितंबर',Oct:'अक्टूबर',Nov:'नवंबर',Dec:'दिसंबर'},"
+ "DY={Mon:'सोम',Tue:'मंगल',Wed:'बुध',Thu:'गुरु',Fri:'शुक्र',Sat:'शनि',Sun:'रवि'};"
+ "function Tn(x){return D[h(x)]||x}"
+ "function hm(a,hh,mm,ap){var H=(+hh)%12+(ap==='PM'?12:0);return(H<4?'रात':H<12?'सुबह':H<16?'दोपहर':H<20?'शाम':'रात')+' '+(+hh)+':'+mm}"
+ r"function dt(t){return t.replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)(day|sday|nesday|rsday|urday)?,? (\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?:uary|ruary|ch|il|e|y|ust|tember|ober|ember)?\b/g,"
+ "function(a,d,f,n,m){return DY[d]+(f?'वार':'')+', '+n+' '+MO[m]})"
+ r".replace(/\b(\d{1,2}):(\d{2}) ?(AM|PM)\b/g,hm)}"
+ "var RU=["
+ r"[/^Good (morning|afternoon|evening), (.+)$/,function(m){return 'नमस्ते, '+m[2]}],"
+ r"[/^(\d+) of (\d+) doses taken today$/,function(m){return 'आज '+m[2]+' में से '+m[1]+' बार दवा ली'}],"
+ r"[/^(\d+) new$/,function(m){return m[1]+' नया'}],"
+ r"[/^💬 Chat with (.+)$/,function(m){return '💬 '+Tn(m[1])+' से चैट करें'}],"
+ r"[/^💬 (.+)$/,function(m){return '💬 '+Tn(m[1])}],"
+ r"[/^(.+) will be called inside this app\.$/,function(m){return Tn(m[1])+' आपको इसी ऐप में कॉल करेंगे।'}],"
+ r"[/^(.+?) · (.+)\. At your time, tap Start video call\. The doctor is called inside this app, so keep it open\. Allow the camera and microphone when asked\.$/,"
+ "function(m){return Tn(m[1])+' · '+m[2]+'। समय होने पर “वीडियो कॉल शुरू करें” दबाएँ। डॉक्टर इसी ऐप में कॉल करते हैं, इसलिए ऐप खुला रखें। कैमरा और माइक माँगे तो Allow दबाएँ।'}],"
+ r"[/^([A-Z][A-Za-z ()₂]+) ([\d./]+) · ([A-Za-z ]+)$/,function(m){var a=D[h(m[1])],c=D[h(m[3])];return a&&c?a+' '+m[2]+' · '+c:''}],"
+ r"[/^([\d.]+) kg$/,function(m){return m[1]+' किलो'}]];"
+ "function rx(t){var u=dt(t);for(var i=0;i<RU.length;i++){var m=u.match(RU[i][0]);if(m){var r=RU[i][1](m);if(r)return r}}return u!==t?u:''}"
+)
 LG_JS = (
  "<script>(function(){var L=window.AKL;if(!L)return;"
  "function h(s){var x=2166136261;for(var i=0;i<s.length;i++){x^=s.charCodeAt(i);x=Math.imul(x,16777619)>>>0}return x.toString(36)}"
  "var D=null,T={SCRIPT:1,STYLE:1,TEXTAREA:1,CODE:1,NOSCRIPT:1};"
- "function tr(s){var t=s.replace(/\\s+/g,' ').trim();if(t.length<2)return s;var v=D[h(t)];if(!v)return s;return s.replace(s.trim(),function(){return v})}"
+ "function tr(s){var t=s.replace(/\\s+/g,' ').trim();if(t.length<2)return s;var v=D[h(t)]||(L==='hi'?rx(t):'');if(!v)return s;return s.replace(s.trim(),function(){return v})}"
+ + HI_RULES_JS +
  "function w(n){if(n.nodeType===3){var p=n.parentNode;if(p&&T[p.nodeName])return;var v=n.nodeValue,r=tr(v);if(r!==v)n.nodeValue=r}"
- "else if(n.nodeType===1){if(T[n.nodeName])return;"
+ "else if(n.nodeType===1){"
  "['placeholder','title','aria-label','alt'].forEach(function(a){var v=n.getAttribute(a);if(v){var r=tr(v);if(r!==v)n.setAttribute(a,r)}});"
+ "if(T[n.nodeName])return;"
  "if(n.nodeName==='INPUT'&&/^(submit|button)$/.test(n.type)){var q=n.value,z=tr(q);if(z!==q)n.value=z}"
  "for(var c=n.firstChild;c;c=c.nextSibling)w(c)}}"
  "fetch('/i18n/'+L+'.json?v=1').then(function(r){return r.json()}).then(function(d){D=d;w(document.body);document.dispatchEvent(new Event('akl'));"
@@ -4065,6 +4090,7 @@ import ak_ai  # noqa: E402  the AI knows the patient's record, health alerts, ne
 import ak_checks  # noqa: E402  a real doctor checks AI answers; teeth photo check
 import ak_dose  # noqa: E402  child medicine dose calculator for the clinic's doctors
 import ak_home  # noqa: E402  simple layout for patients: home buttons, /doctor and /health hubs
+import ak_hisimple  # noqa: E402  very simple everyday Hindi for the main patient screens (owner 2026-12-13)
 import ak_doctors  # noqa: E402  doctor profiles (/doctors), owners edit them; photos once the owner sends them
 import ak_visit  # noqa: E402  doctor's notes and prescription, receipts, calendar, pre-visit form, ratings, follow-ups
 import ak_tools  # noqa: E402  family members, emergency card, BMI, camera and microphone test, share the app

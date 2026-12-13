@@ -54,7 +54,7 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops` and `crawl.js` (every page in Chromium) → "ALL PASSED".
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple` and `crawl.js` (every page in Chromium) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
@@ -178,6 +178,22 @@ Migration `20261208120000_patient_place_languages` (to apply right before the de
 (Apache-2.0, voice `af_heart`), music made from scratch with numpy, phone screens captured from the test harness with the
 sample patient "Riya Sharma" (no real patient data). `store/video/README.md` explains how to remake it (`make.sh` mixes
 and joins). The MP4, English .srt, caption and thumbnail were sent to the owner; the MP4 is not in the repo.
+
+## Very simple Hindi (owner 2026-12-13: "the Hindi is very hard to read ... very very simple Hindi in the app also")
+- `ak_hisimple.py` (`PAIRS`, loaded LAST by `hi_json()`, so it wins over HI_0..HI_3 and `ak_home.HI_PAIRS`): plain
+  spoken Hindi for the main patient screens (sign-up, Home, /doctor, booking + payment, video-call card, doctor's notes,
+  /meds, /vitals, /helper, doctor chat, emergency card, /shops, /family). Words people use every day: दवा, पैसे दें,
+  बुकिंग, डॉक्टर को दिखाएँ, बीपी, शुगर, धड़कन, इमरजेंसी, प्राइवेसी; not परामर्श, भुगतान, निदान, स्वास्थ्य चेतावनियाँ,
+  दंत चिकित्सक, वैकल्पिक, आपातकालीन. The brand shows as "एके हेल्थकेयर" in Hindi. **Next: the same simplification for the
+  remaining pages** (the owner asked for the whole app; the video screens were done first).
+- `HI_RULES_JS` (in `LG_JS`, Hindi only) translates what a dictionary can't: dates and times ("Sun 13 Dec, 6:57 PM" →
+  "रवि, 13 दिसंबर, शाम 6:57"; सुबह/दोपहर/शाम/रात from the hour), "Good evening, <name>" → "नमस्ते, <name>",
+  "2 of 4 doses taken today", "1 new", "💬 <doctor>", "<reading> <value> · High", "71 kg" → "71 किलो", and the
+  video-call card lines with the doctor's name. `LG_JS` now also translates textarea placeholders.
+- Hindi app video (2026-12-13, 45 s, 1080×1920, 60 fps): a patient's guide in 13 steps, voice Kokoro `hf_alpha`
+  (lines written for the voice: "ए के हेल्थ केयर", "ए आई", "फ्री"), app screens captured in Hindi from the harness
+  (`DEMO_NAME="रिया शर्मा" MEMB=1`; a Devanagari DEMO_NAME also makes the sample profile Hindi; Hindi questions get a
+  Hindi sample AI answer). Working files in `/tmp/claude-0/video/hi/` (not kept); only the MP4 was sent to the owner.
 
 ## Family, emergency card, BMI, camera test, share (2026-12-02) — `ak_tools.py`
 - `/family`: up to 10 family members (trigger `family_members_limit`; own rows only). Booking forms on /visits and
