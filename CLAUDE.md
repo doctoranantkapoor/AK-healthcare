@@ -191,10 +191,17 @@ and joins). The MP4, English .srt, caption and thumbnail were sent to the owner;
   "रवि, 13 दिसंबर, शाम 6:57"; सुबह/दोपहर/शाम/रात from the hour), "Good evening, <name>" → "नमस्ते, <name>",
   "2 of 4 doses taken today", "1 new", "💬 <doctor>", "<reading> <value> · High", "71 kg" → "71 किलो", and the
   video-call card lines with the doctor's name. `LG_JS` now also translates textarea placeholders.
-- Hindi app video (2026-12-13, 45 s, 1080×1920, 60 fps): a patient's guide in 13 steps, voice Kokoro `hf_alpha`
-  (lines written for the voice: "ए के हेल्थ केयर", "ए आई", "फ्री"), app screens captured in Hindi from the harness
+- **"अकाउंट", not "खाता"** (owner 2026-12-13): `hi_json()` turns the whole word खाता/खाते/खातों into अकाउंट in every
+  Hindi line (`_KHATA`; words that only contain the letters, like दिखाते, stay). Sign-up button: "अकाउंट बनाएँ".
+- Hindi app video (2026-12-13, 45 s, 60 fps), a patient's guide in **12 steps** (owner, same day: no "ask the AI" step;
+  instead "any question: record it and send it to the doctor; the doctor will make time and answer", shown on the
+  doctor chat with the 🎤 button, with "it opens after you meet the doctor" on screen because that is how the chat works).
+  Two files, same sound: `AK-Healthcare-Hindi-guide.mp4` 1080×1920 (phones) and `…-TV-laptop.mp4` 1920×1080 (owner:
+  "if we are using a TV it should cover the full TV screen ... laptop ... every screen"). Voice Kokoro `hf_alpha`
+  (lines written for the voice: "ए के हेल्थ केयर", "फ्री"), app screens captured in Hindi from the harness
   (`DEMO_NAME="रिया शर्मा" MEMB=1`; a Devanagari DEMO_NAME also makes the sample profile Hindi; Hindi questions get a
-  Hindi sample AI answer). Working files in `/tmp/claude-0/video/hi/` (not kept); only the MP4 was sent to the owner.
+  Hindi sample AI answer). Sources and steps: `store/video/hi/README.md`; working files in `/tmp/claude-0/video/hi/`
+  (not kept); only the MP4s were sent to the owner.
 
 ## Family, emergency card, BMI, camera test, share (2026-12-02) — `ak_tools.py`
 - `/family`: up to 10 family members (trigger `family_members_limit`; own rows only). Booking forms on /visits and

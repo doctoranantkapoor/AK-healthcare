@@ -27,6 +27,13 @@ for en, hi in (("Pay", "पैसे दें"), ("Confirmed", "पक्की
                ("Doctor's notes", "डॉक्टर का पर्चा"), ("Type a message", "मैसेज लिखें")):
     check(f"{en!r} -> {hi}", d.get(ak_home._hash(en)) == hi, d.get(ak_home._hash(en)))
 
+# owner 2026-12-13: "अकाउंट", not "खाता", for the app account; words that only contain the letters (दिखाते) stay
+for en, hi in (("Create account", "अकाउंट बनाएँ"), ("Create your account", "अपना अकाउंट बनाएँ"), ("I already have an account", "मेरा अकाउंट पहले से है"),
+               ("My account", "मेरा अकाउंट")):
+    check(f"{en!r} -> {hi}", d.get(ak_home._hash(en)) == hi, d.get(ak_home._hash(en)))
+check("no खाता / खाते left anywhere in the Hindi", not [v for v in d.values() if ak_app._KHATA.search(v)])
+check("दिखाते is left alone", d.get(ak_home._hash("Simple charts that show how you are doing.")) == "आसान चार्ट जो दिखाते हैं कि आप कैसे हैं।")
+
 # everyday words only
 HARD = ("परामर्श", "भुगतान", "निदान", "आपातकालीन", "दंत चिकित्सक", "वैकल्पिक", "स्वास्थ्य चेतावनी", "चिकित्सीय", "औषधि")
 bad = [(en, hi) for en, hi in P.items() if any(w in hi for w in HARD)]

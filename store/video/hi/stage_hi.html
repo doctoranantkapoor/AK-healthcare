@@ -75,7 +75,7 @@ html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:var(--b
 .chip .ic svg{width:32px;height:32px}
 .chip .ic b{color:#fff;font-family:Disp;font-weight:800;font-size:32px}
 .chip .ic svg path{stroke-dasharray:30;stroke-dashoffset:30}
-.chip span{font-weight:700;font-size:36px;line-height:1.3;color:var(--ink)}
+.chip span{font-weight:700;font-size:36px;line-height:1.3;color:var(--ink);text-wrap:balance}
 #foot{position:absolute;left:0;right:0;top:1800px;display:flex;justify-content:center;gap:12px;z-index:5}
 #foot i{display:block;width:12px;height:12px;border-radius:6px;background:var(--line)}
 #foot i.on{width:44px;background:var(--red)}
@@ -127,7 +127,7 @@ html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:var(--b
   <div id="iicon" class="appicon shinewrap" style="width:300px;height:300px;margin-top:500px"><img src="../lib/icon.png" style="width:300px;height:300px;display:block"><div class="sh" id="ish"></div></div>
   <div id="it1" class="t1" style="font-size:124px;margin-top:70px"><span class="ltr">एके</span> <span class="ltr">हेल्थकेयर</span></div>
   <div id="it2" class="t2" style="font-size:66px;margin-top:20px;width:960px;font-weight:700">ऐप कैसे चलाएँ</div>
-  <div id="it3" class="t3" style="font-size:44px;margin-top:14px">आसान हिंदी में, 13 स्टेप</div>
+  <div id="it3" class="t3" style="font-size:44px;margin-top:14px">आसान हिंदी में, 12 स्टेप</div>
   <div id="it4" class="pill" style="margin-top:50px;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.35);padding:14px 34px;font-size:38px">
    <svg width="34" height="34" viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" fill="none" stroke="#fff" stroke-width="2.2"/><circle cx="12" cy="10" r="2.6" fill="#fff"/></svg>
    कपूर क्लिनिक · पलिया कलाँ</div>
@@ -145,7 +145,7 @@ html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:var(--b
    <div style="font-size:42px;font-weight:700;line-height:1.35;width:420px">स्कैन करें, ऐप खुल जाएगा
     <div style="margin-top:16px;font-size:32px;font-weight:600;opacity:.88">फ़ोन, टैबलेट और कंप्यूटर पर</div></div>
   </div>
-  <div id="ot5" class="feat" style="margin-top:60px"><span>वीडियो कॉल</span><span>क्लिनिक बुकिंग</span><span>दवा रिमाइंडर</span><span>रिपोर्ट</span><span>AI से सवाल</span><span>हिंदी में</span></div>
+  <div id="ot5" class="feat" style="margin-top:60px"><span>वीडियो कॉल</span><span>क्लिनिक बुकिंग</span><span>दवा रिमाइंडर</span><span>रिपोर्ट</span><span>डॉक्टर को मैसेज</span><span>हिंदी में</span></div>
   <div id="ot6" style="margin-top:50px;font-size:34px;font-weight:600;opacity:.92;text-align:center;line-height:1.45">कपूर क्लिनिक · निघासन रोड, पलिया कलाँ, खीरी (उ.प्र.)<br>जुड़ना मुफ़्त · कोई विज्ञापन नहीं</div>
  </div>
 </div>
@@ -155,7 +155,7 @@ html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:var(--b
 const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 // [key = shot, [scroll from, scroll to] (CSS px of the 390-wide page), headline (*word* = red), chips]
 const S = [
- ['signup', [0, 440], 'मुफ़्त *खाता* बनाएँ', ['नाम, ईमेल, पासवर्ड लिखें', '‘खाता बनाएँ’ दबाएँ']],
+ ['signup', [0, 440], 'अपना *अकाउंट* बनाएँ', ['नाम, ईमेल, पासवर्ड लिखें', '‘अकाउंट बनाएँ’ दबाएँ']],
  ['home', [0, 420], 'होम पर *सब कुछ*', ['बड़े बटन: डॉक्टर, सवाल, दवा, रीडिंग', 'नीचे के 5 बटन से कहीं भी जाएँ']],
  ['doctor', [0, 150], 'अपना *डॉक्टर* चुनें', ['अपनी परेशानी चुनें', 'सही डॉक्टर और फ़ीस दिखेगी']],
  ['pay', [0, 330], 'ऑनलाइन *पैसे* दें', ['UPI, कार्ड या नेट बैंकिंग', 'पैसे जाते ही बुकिंग पक्की']],
@@ -163,8 +163,7 @@ const S = [
  ['notes', [220, 1250], 'डॉक्टर का *पर्चा*', ['दवा, जाँच और सलाह, सब लिखा', 'एक बटन से दवा रिमाइंडर में']],
  ['meds', [0, 40], 'दवा का *रिमाइंडर*', ['दवा ली? गोले पर टिक करें', 'ऐप बंद हो, तब भी याद दिलाएगा']],
  ['vitals', [0, 90], '*बीपी* और शुगर', ['बीपी, शुगर, वज़न लिखें', 'ज़्यादा हो तो लाल निशान']],
- ['helper', [40, 300], 'AI से *सवाल* पूछें', ['हिंदी में लिखें या बोलें', 'डॉक्टर से जाँच मुफ़्त']],
- ['chat', [0, 0], 'डॉक्टर से *चैट*', ['लिखकर या बोलकर मैसेज', 'आपके डॉक्टर खुद जवाब देंगे']],
+ ['chat', [0, 0], 'डॉक्टर से *पूछें*', ['माइक दबाकर सवाल बोलें, भेजें', 'डॉक्टर खुद जवाब देंगे', 'डॉक्टर से मिलने के बाद चैट खुलती है']],
  ['card', [0, 0], '*इमरजेंसी* कार्ड', ['ब्लड ग्रुप, एलर्जी, दवाएँ', 'एक टैप में 112 पर कॉल']],
  ['shops', [0, 450], 'पास की *दवा दुकान*', ['नक्शे पर पास की दुकानें', 'खुली है या नहीं, और रास्ता']],
  ['family', [0, 100], '*परिवार* की बुकिंग', ['बच्चे, माता-पिता जोड़ें', 'उनके लिए भी बुकिंग करें']],
@@ -180,7 +179,7 @@ const io = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 const eo = x => 1 - Math.pow(1 - x, 3);
 const back = x => { const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
 const prog = (t, a, d) => clamp((t - a) / d);
-const tapAt = s => s.t + s.d - 0.95;
+const tapAt = s => s.t + Math.min(s.d - 0.95, 3.0);  // the long chat step taps while the voice says it
 const titles = $('titles'), pages = $('pages'), chips = $('chips'), foot = $('foot');
 S.forEach((s, i) => {
   let red = false; const html = s[2].split(' ').map(w => { let a = w; const st = a.startsWith('*'); if (st) { red = true; a = a.slice(1); } const en = a.endsWith('*'); if (en) a = a.slice(0, -1);

@@ -3828,11 +3828,16 @@ def lang_note():
 _HI = {}
 
 
+# Owner 2026-12-13: say "अकाउंट", not "खाता", for the app account (the whole word only, so दिखाते stays as it is).
+_KHATA = re.compile("(?<![\u0900-\u097F])खात(?:ा|े|ों)(?![\u0900-\u097F])")
+
+
 def hi_json():
  if not _HI:
   d = {}
   for part in (HI_0, HI_1, HI_2, HI_3, ak_home.HI, ak_hisimple.HI):  # the simple Hindi lines win
    d.update(json.loads(part))
+  d = {k: (_KHATA.sub("अकाउंट", v) if "खात" in v else v) for k, v in d.items()}
   _HI["j"] = json.dumps(d, ensure_ascii=False, separators=(",", ":"))
   _HI["v"] = hashlib.sha1(_HI["j"].encode()).hexdigest()[:10]  # new lines reach browsers at once despite the cache
  return _HI["j"]

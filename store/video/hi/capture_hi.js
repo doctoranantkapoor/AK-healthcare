@@ -44,6 +44,12 @@ require('fs').mkdirSync(OUT, { recursive: true });
     await p.screenshot({ path: OUT + name + '-view.png' });
     const hdr = await p.$('header.bar'); if (hdr) await hdr.screenshot({ path: OUT + name + '-head.png' });
     const tabs = await p.$('nav.tabs'); if (tabs) await tabs.screenshot({ path: OUT + name + '-tabs.png' });
+    if (name === 'chat') {  // the chat fills the screen between the header and the tabs: capture exactly that part, with the 🎤 button
+      const top = await hdr.evaluate(e => e.getBoundingClientRect().bottom), bot = await tabs.evaluate(e => e.getBoundingClientRect().top);
+      BOX[name] = await p.locator('#cmic').evaluate((e, y0) => { const r = e.getBoundingClientRect(); return [r.left, r.top - y0, r.right, r.bottom - y0, e.textContent.trim()]; }, top);
+      await p.screenshot({ path: OUT + name + '-full.png', clip: { x: 0, y: top, width: 390, height: bot - top } });
+      console.log('captured', name, path, 'screen part', top, bot); await c.close(); continue;
+    }
     await p.addStyleTag({ content: 'header.bar,nav.tabs{display:none!important}body{padding-bottom:24px!important}' });
     await p.waitForTimeout(200);
     if (TG[name]) { try { const el = p.locator(TG[name]).first(); BOX[name] = await el.evaluate(e => { const r = e.getBoundingClientRect(); return [r.left, r.top + scrollY, r.right, r.bottom + scrollY, e.textContent.trim().slice(0, 40)]; }); } catch (e) { BOX[name] = 'ERR ' + e.message.slice(0, 80); } }
