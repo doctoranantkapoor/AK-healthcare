@@ -38,7 +38,8 @@ DEFAULT_CARE = [
  {"name": "Dr. Anil Kapoor", "role": "main_doctor", "phone": None},  # his personal number is never shown to patients
  {"name": "Dr. Siddharth Kapoor", "role": "dentist", "phone": None},  # his personal number is never shown to patients
  ]
-FEES = {"main_doctor": [("Appointment", 1000), ("Telehealth video call", 1200), ("International video call", 2500)], "dentist": [("Appointment", 900)]}
+FEES = {"main_doctor": [("Appointment", 1000), ("Video call", 1500), ("International video call", 2500)],
+        "dentist": [("Appointment", 250), ("Video call", 500), ("International video call", 2500)]}  # owner 2026-12-13
 DELETABLE = {"vitals", "medicines", "appointments"}
 # Bottom menu: five simple places. Every page lights up the tab it belongs to (TAB_GROUPS).
 TABS = [
@@ -135,9 +136,12 @@ def parse_phone(raw):
  if len(d) == 12 and d.startswith("91"):
   return d[2:], False
  return None, False
-def video_fee(phone_foreign=False):
+def intl_now(phone_foreign=False):
  import ak_place  # the account says the patient lives outside India: international, without asking
- return INTL_FEE if (phone_foreign or abroad() or ak_place.acct_abroad()) else SERVICES["video"][3]
+ return bool(phone_foreign or abroad() or ak_place.acct_abroad())
+def video_fee(phone_foreign=False, doc="anil"):
+ """The video call fee for this patient: the doctor's own fee in India, INTL_FEE from outside India (both doctors)."""
+ return INTL_FEE if intl_now(phone_foreign) else SERVICES[VIDEO_KEY.get(doc, "video")][3]
 CALL_FROM, CALL_TO = 9, 20  # owner 2026-12-08: no video calls at night; a call starts 9:00 AM to 7:59 PM India time
 def day_hours_err(d):
  """Message when a video call time is outside the day hours, with the same hours on the patient's own clock."""
@@ -216,12 +220,19 @@ def person(care, role):
 # the email (Supabase "Confirm email" is off) and this repo is public, so a listed email with no account could be claimed.
 OWNER_EMAILS = {"doctoranantkapoor@gmail.com", "doctorsiddarthkapoor@gmail.com", "doctorsiddharthkapoor@gmail.com",
                 "chandnikapoor.mbd@gmail.com", "kapoor.anil23@yahoo.com", "kapoorartianil508@gmail.com"}
+# Fees (owner 2026-12-13): Dr. Anil Kapoor video call ₹1,500, clinic ₹1,000; Dr. Siddharth Kapoor video call ₹500,
+# clinic ₹250. A video call booked from outside India is INTL_FEE with either doctor. The database checks the same
+# list on every new booking (bookings_insert_guard); bookings made before 13 Dec keep their old price.
 SERVICES = {
- "video": ("video", "Dr. Anil Kapoor", "Video call with Dr. Anil Kapoor", 1200, "Telehealth video call"),
+ "video": ("video", "Dr. Anil Kapoor", "Video call with Dr. Anil Kapoor", 1500, "Telehealth video call"),
  "video_intl": ("video", "Dr. Anil Kapoor", "International video call with Dr. Anil Kapoor", 2500, "International video call"),
  "anil": ("appointment", "Dr. Anil Kapoor", "Appointment with Dr. Anil Kapoor", 1000, "Dr. Anil Kapoor appointment"),
- "sid": ("appointment", "Dr. Siddharth Kapoor", "Appointment with Dr. Siddharth Kapoor", 900, "Dr. Siddharth Kapoor appointment"),
+ "video_sid": ("video", "Dr. Siddharth Kapoor", "Video call with Dr. Siddharth Kapoor", 500, "Dr. Siddharth Kapoor video call"),
+ "video_sid_intl": ("video", "Dr. Siddharth Kapoor", "International video call with Dr. Siddharth Kapoor", 2500, "International video call with Dr. Siddharth Kapoor"),
+ "sid": ("appointment", "Dr. Siddharth Kapoor", "Appointment with Dr. Siddharth Kapoor", 250, "Dr. Siddharth Kapoor appointment"),
  }
+VIDEO_KEY = {"anil": "video", "sid": "video_sid"}  # doctor key -> video service; + "_intl" from outside India
+INTL_KEY = {"video": "video_intl", "video_sid": "video_sid_intl"}
 BSTATUS = {
  "awaiting_payment": ("Pay to confirm", "warn"),
  "awaiting_confirmation": ("Waiting for confirmation", "warn"),
@@ -322,9 +333,10 @@ def change_controls(b, nxt=""):
 UPI_PA = '9415232231-1@okbizaxis'
 UPI_NAME = 'Kapoor Dental Clinic'
 PAY_QR = {
- 'Telehealth video call': (1200, 'upi://pay?pa=9415232231-1@okbizaxis&pn=Kapoor%20Dental%20Clinic&mc=8011&am=1200.00&cu=INR&tn=Telehealth%20video%20call', 49, '20000000000000000000000001fc5a222697f0827a60f4d2085d71ceede9742eaf3ad046ba175eebf0475d082c548e002087f55555555fc00246622fc0017cd3bf6c27c0106caa0b48b87d47d8fadd782a68e07ffb7c19e68e96254a0e1f2834f9c305f6dc674ff281a36d863f5ac14ed6df242a30b53b041b58e805c0b456ff9836652c27e2fc19fb1ff4c9f1048d1989298a8657cd5723d581a381a22ea3a11fb75f607f10e435fd1b09186f18563ad2583c1ff7b636da0c5776b0e1f20546e2ac78f787d15cb10d2c0277e5e76e7fa14f4df26cd33004662cd31068054d619a3eb81e11e764fcba137d17f009f3000ea48d348987f0ff55ab57820b8ae22b22c175e59fe69f90baa3a50303985d41e2723c382098cb07b6181fd9aeb86bda0000000000000000000000000'),
- 'Dr. Anil Kapoor appointment': (1000, 'upi://pay?pa=9415232231-1@okbizaxis&pn=Kapoor%20Dental%20Clinic&mc=8011&am=1000.00&cu=INR&tn=Dr.%20Anil%20Kapoor%20appointment', 53, '2000000000000000000000000001fc086306b97f0823f3ad60fa085d45c2dde0d742eafa43d074ba175210fe6985d08295362d3e2087f555555555fc0039b88e2820017cff37ceb37c0a53a85c65c7481df4f854f406c066d2c06ed9761bdf5c7c0d9860c9f43b0acd6506184b7361c20c0424c6d50b9260c7645993e5a7000cae69ca57c017bfd675ebeec2e71101ea44a20aeb33f4c314d094396462c53f037e57bfcdd7d4023a668f216261358e3d42335d028f3d63fcc8d077ce25f01dfe4320b0d06eca700bdf269041b960e9dda5369d9502d98d929207ec3c3e0148d73600e6d239ec1376011d157c35827017129e4b04f44162e16bf3007006c12da0cdb550c10a96bac195023d3094617d041c0a399e152061c6da97eefbf6000ee022e448c07f3d6f5819d6c20be718ce5e32175a347cc97fd0baf93f079ded05d5745e81a02c209a5ee50bda21fdb15093e41f000000000000000000000000000'),
- 'Dr. Siddharth Kapoor appointment': (900, 'upi://pay?pa=9415232231-1@okbizaxis&pn=Kapoor%20Dental%20Clinic&mc=8011&am=900.00&cu=INR&tn=Dr.%20Siddharth%20Kapoor%20appointment', 53, '2000000000000000000000000001fcf99306997f08237aad65fa085d4546dde8d742eade439034ba175100fe5885d082b8363c362087f555555555fc0030008e2820017cea57ceb37c00cd031c65c7480f9cb054f422c005b1906ecf361953545c41a860d1b67a8e8c6504b6587372c23c0c2c5ec50db361e7453993f5af0c0ec16dca57d03fbf5a75ebeec3733701ee05a40a5a13f4c310e0dcb864734d7f077e14bf09d7d42220668f216261d5b5fd42335c0988bd63fcc8d067e675f01dfe43e445506e5a700f536a108975e0ec79c5369cb105589f8281270c053e11c8d111008632d8ec33750394f37c35da6053dade4b0df0c064c32ff340141ec02da0cfb560810a96b2c195023d27962dfd041c06819e152061c7ef57eefbf6000dba22e448a07f27af5819d7c20a9318c746321752307ccd7f50bafd1f07d9ac85d7676e839230209b5f6509db21fd19c093fa97000000000000000000000000000'),
+ 'Telehealth video call': (1500, 'upi://pay?pa=9415232231-1@okbizaxis&pn=Kapoor%20Dental%20Clinic&mc=8011&am=1500.00&cu=INR&tn=Telehealth%20video%20call', 53, '2000000000000000000000000000000000000000000000000000001fc5d222697f00825be0f4d20805d61ceede97402ebf7ad046ba01756cbf0475d0082c5a8e0020807f55555555fc0003c5e22fc00017cb37f6c27c00194cea0b48b803bcad0fadd780296e667ffb7c018658d96254a002df89b4f9c3005f6fc674ff2802a35d863f5ac014edbdf242a300f53e041b58e8015c0b456ff9803a1d0c27e2fc019ff0ff4c9f10068b1189298a806d7ce5723d58016204223ea3a011f479f6c7f100e555bd1b091800f58563ad25801c7f77b636da00cd6f6b0e1f20090f622c78f7801d18c310d2c00043f5876e7fa01df41d26cd330028632cd310680056d019a3eb801e01ef64fcba013712bf009f30000ab68d3489807f2fe55ab578020a8ce22b22c0175c55fe69f900bac3e503039805d4de2723c3802098cb07b61801fd86eb86bda000000000000000000000000000000000000000000000000000000'),
+ 'Dr. Anil Kapoor appointment': (1000, 'upi://pay?pa=9415232231-1@okbizaxis&pn=Kapoor%20Dental%20Clinic&mc=8011&am=1000.00&cu=INR&tn=Dr.%20Anil%20Kapoor%20appointment', 57, '20000000000000000000000000000000000000000000000000000000001fc65d522217f0082fe3e9b97a0805d45c25de0d7402eb303d33f4ba0174323fe6985d00824d2a3d7e20807f555555555fc0002fdf8a386000105ff37ceb3ce0090590a7ebffa801be5e894f406c00264ed02fdd66016610111bb43000c9d7411a8c61007984b8361c20c0021c22deef71e00c76451ac15a700108be2931c78002164bbcddc83403a615102b40b2002ea23f8c314d002cdb6a3a26b10037edfbfcdd7d40062e278b3123601f5e38d595f5b0038b2d22f8d890077cc05f01dfe403c3be698d444800b4fe4b041b9600c11cd8a6dc91001783b85ffb1340370e47291b77000e6d235d3e376002932dfe443a90077129f45e8f440323e573b2046001375e6cd7b6e300d15292aa80910023dbc94617d0401c32fa102dc3e01c6da97eefbf60000af063e0588007f36335ec2d740208f2888f5a220174e3a7cc97fd00ba5ea95f7e63005d1749d81a02c0208a19fcc21b201fddce6f77da90000000000000000000000000000000000000000000000000000000000'),
+ 'Dr. Siddharth Kapoor video call': (500, 'upi://pay?pa=9415232231-1@okbizaxis&pn=Kapoor%20Dental%20Clinic&mc=8011&am=500.00&cu=INR&tn=Dr.%20Siddharth%20Kapoor%20video%20call', 57, '20000000000000000000000000000000000000000000000000000000001fcf1b306197f00822e22d677a0805d4986dde8d7402eade439034ba0175220fe5885d0082cd763c3620807f555555555fc00025908e28200017c22d7ceb37c000098f1c65d6c800b8ef054f44ac00b312906ecb3601cc7545c41a8600cd507a8e8c65001f25a7372c23c034254ec50933600072b3993b9af0080f0f6dcd97d0057bb9a75e7eec00d35501ee05a401bda13f4c310e009da064734d7f0077e27bf09d7d403220be8f21626003519bd42335f00389b963fcc8d007ff015f01dfe403f057d06e5a7000d5362108973e00d559a5369df1004339c82812f0c03b6f11c8d0014010df098ecb7750089e4f7c351a600595a1e4b27f0c0022c72ff34014006c11da0cfb5600410396b2c1950023e4c962dfd0401c0cf99e1520601c4c7d7eefbf6000089a22e448a007f115f5819d7c020bda98c7463201752fc7ccd7f500ba9b1f07d9ac805d5656e8392300209ac765085b201fd928093f0970000000000000000000000000000000000000000000000000000000000'),
+ 'Dr. Siddharth Kapoor appointment': (250, 'upi://pay?pa=9415232231-1@okbizaxis&pn=Kapoor%20Dental%20Clinic&mc=8011&am=250.00&cu=INR&tn=Dr.%20Siddharth%20Kapoor%20appointment', 57, '20000000000000000000000000000000000000000000000000000000001fcf993f9997f008237aa8bdfa0805d45465de8d7402ea98059034ba0175203fe5885d0082dd8e3c3620807f555555555fc0002d268e28200017ce357ceb37c00080f30465c70800fa96094f420c000284106ecf3601b7b1e5c41a8600e0d6248e8c650063a588372c23c0282c5940d5b3601674531acb5af00d0ec16c3457d0067bf5a7b2beec01c337006e05a4012db13f8c310e001ca0e4134d7f0077cd7bf09d7d40223d768f2162001d5c57d42335d0098a6163fcc8d0067f3a5f01dfe403e5e0d16e5a7000ce3e0308975e00f459dcb69cb1005589f4e81270c0003e16ad09110014532d4d3f3750039cf31dcbda6002b9adf45edf0c02e4c327f34014016c20da0cfb5600810396b2c1950023f42962dfd0401c00899e1520601c7ead7eefbf60000c0a22e448a007f1aef5819d7c020a6118c746320175ebe7ccd7f500baf92767d9ac805d767ad8392300209b5978d1db201fd19c02c3a970000000000000000000000000000000000000000000000000000000000'),
  }
 def qr_svg(n, hx):
  bits = bin(int(hx, 16))[3:]
@@ -363,6 +375,13 @@ def video_btn(c):
  if not c:
   return ""
  return '<a class="btn" href="/telehealth">Video call Dr. Anil · ' + rupees(video_fee()) + "</a>"
+def fee_rows():
+ """Both doctors' fees, one row each (the Fees card on /visits)."""
+ out = ""
+ for key, name in (("anil", "Dr. Anil Kapoor"), ("sid", "Dr. Siddharth Kapoor")):
+  out += (f'<div class="item"><div><b>{name}</b><div class="muted sm"><span>Video call</span> {rupees(SERVICES[VIDEO_KEY[key]][3])} · '
+          f'<span>At the clinic</span> {rupees(SERVICES[key][3])}</div></div></div>')
+ return out
 PRIVATE_PHONES = {"9415232231", "9415147508"}  # Dr. Siddharth's and Dr. Anil's personal numbers: never shown to patients (owner's decision)
 def call_btn(c, label=None):
  if not c or not c.get("phone"):
@@ -1449,7 +1468,7 @@ def visits_page():
  "<h2>Visits</h2>"
  + mine_card
  + book
- + f'<div class="card"><h3>Fees</h3><div class="muted sm">Dr. Anil Kapoor appointment {rupees(1000)}. Telehealth video call {rupees(1200)} ({rupees(INTL_FEE)} from outside India). Dr. Siddharth Kapoor appointment {rupees(900)}. {pay_line()}</div><div class="row">{rec}</div></div>'
+ + '<div class="card"><h3>Fees</h3>' + fee_rows() + f'<div class="muted sm"><span>Video call from outside India:</span> {rupees(INTL_FEE)}. <span>{pay_line()}</span></div><div class="row">{rec}</div></div>'
  # personal notes (visits to other doctors) are folded away so the page stays simple
  + f'<details class="card"{" open" if up else ""}><summary><h3>My visit notes</h3></summary>{up_html}'
  '<form method="post" action="/visits/add" class="form" style="border-top:1px solid var(--line);padding-top:12px"><h3>Add a visit note</h3>'
@@ -1466,9 +1485,8 @@ def visits_page():
 @app.get("/telehealth")
 @authed
 def telehealth_page():
- care = load_care()
- doc = person(care, "main_doctor")
- name = doc["name"] if doc else "Dr. Anil Kapoor"
+ dk = "sid" if request.args.get("doc") == "sid" else "anil"  # owner 2026-12-13: video calls with both doctors
+ name = ak_doctors.DOCS[dk][0]
  n = now()
  tomorrow = (n + timedelta(days=1)).replace(hour=10, minute=0, second=0, microsecond=0)
  mine = db_get("bookings", user_id=f"eq.{g.user['id']}", kind="eq.video", status="neq.cancelled", order="starts_at.asc", limit="10")
@@ -1481,14 +1499,19 @@ def telehealth_page():
  import ak_place
  intl = abroad() or ak_place.acct_abroad()
  # Order: my calls (if any), then one booking card (doctor, fee, time, pay), then how it works.
+ pick = '<nav class="docpick" aria-label="Choose the doctor">' + "".join(
+  f'<a href="/telehealth{"?doc=sid" if k == "sid" else ""}"{" aria-current=page" if k == dk else ""}>{ak_doctors.avatar(k)}'
+  f'<span><b>{ak_doctors.DOCS[k][0]}</b><small><span>{ak_doctors.DOCS[k][1]}</span> · {ak_place.price(video_fee(doc=k))}</small></span></a>'
+  for k in ("anil", "sid")) + '</nav>'
  body = (
  f"<h2>Video call with {esc(name)}</h2>"
  + mine_card
- + '<form method="post" action="/book" class="card form"><input type="hidden" name="service" value="video">'
- f'<div class="dochead"><a class="docwho" href="/doctors/anil">{ak_doctors.avatar("anil")}<div class="bk-who"><b>{esc(name)}</b>'
- + (f'<span class="muted sm">{ak_doctors.facts_line("anil")}</span>' if ak_doctors.facts_line("anil") else "")
+ + f'<form method="post" action="/book" class="card form"><input type="hidden" name="service" value="{VIDEO_KEY[dk]}">'
+ + pick
+ + f'<div class="dochead"><a class="docwho" href="/doctors/{dk}">{ak_doctors.avatar(dk)}<div class="bk-who"><b>{esc(name)}</b>'
+ + (f'<span class="muted sm">{ak_doctors.facts_line(dk)}</span>' if ak_doctors.facts_line(dk) else "")
  + '<span class="muted sm">10-minute video consultation</span></div></a>'
- f'<div class="fee"><div class="big">{ak_place.price(video_fee())}</div>'
+ f'<div class="fee"><div class="big">{ak_place.price(video_fee(doc=dk))}</div>'
  + ('<span class="muted sm">International</span>' if intl else "") + '</div></div>'
  f'{ak_member.price_note()}{ak_tools.who_field("/telehealth")}{phone_label()}<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" data-day="{CALL_FROM}-{CALL_TO}" required></label>'
  '<p class="muted sm daynote">Video calls are from 9 AM to 8 PM India time.</p>'
@@ -1595,7 +1618,7 @@ def book():
  key = request.form.get("service", "")
  sv = SERVICES.get(key)
  d = valid_when(request.form.get("when", ""))
- back = "/telehealth" if key in ("video", "video_intl") else "/visits"
+ back = ("/telehealth?doc=sid" if key.startswith("video_sid") else "/telehealth") if key.startswith("video") else "/visits"
  ph, foreign = parse_phone(request.form.get("phone", ""))
  if not ph:
   return go(back, "Enter your mobile number so the doctor can reach you. Outside India, start with + and your country code.", True)
@@ -1609,7 +1632,8 @@ def book():
   late = day_hours_err(d)
   if late:
    return go(back, late, True)
-  sv = SERVICES["video_intl"] if video_fee(foreign) == INTL_FEE else SERVICES["video"]
+  vk = "video_sid" if key.startswith("video_sid") else "video"  # the server picks the fee; the patient can't
+  sv = SERVICES[INTL_KEY[vk] if intl_now(foreign) else vk]
  for_name, err = ak_tools.who_name(request.form)  # a family member, or None for the account holder
  if err:
   return go(back, err, True)
@@ -3805,6 +3829,7 @@ details.more>.form{margin-top:10px}
 .timepick label:has(input:checked){border-color:var(--brand);background:var(--brand-50)}
 .timepick small{color:var(--muted);font-weight:500}
 .dochead{display:flex;align-items:center;gap:12px}.dochead .fee{margin-left:auto;text-align:right}
+.docpick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px}.docpick a{display:flex;align-items:center;gap:10px;padding:10px;border:1.5px solid var(--line);border-radius:14px;color:inherit;text-decoration:none;background:#fff;min-width:0}.docpick a[aria-current]{border-color:var(--accent);background:#FFF5F5;box-shadow:0 0 0 2px #FDECEC}.docpick a span{display:flex;flex-direction:column;min-width:0}.docpick b{font-size:14px;line-height:1.25}.docpick small{color:var(--muted);font-size:12.5px}.docpick .dav{width:38px;height:38px;font-size:14px;flex:none}@media(max-width:380px){.docpick{grid-template-columns:1fr}}
 """
 
 AKL = {"hi": "हिन्दी"}

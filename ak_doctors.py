@@ -102,7 +102,7 @@ def short_line(key):
 def book_opts(key):
     if key == "anil":
         return (("Video call", A.video_fee(), "/telehealth"), ("Clinic visit", A.SERVICES["anil"][3], "/visits?service=anil#book"))
-    return (("Clinic visit", A.SERVICES["sid"][3], "/visits?service=sid#book"),)
+    return (("Clinic visit", A.SERVICES["sid"][3], "/visits?service=sid#book"), ("Video call", A.video_fee(doc="sid"), "/telehealth?doc=sid"))
 
 
 def book_btns(key):

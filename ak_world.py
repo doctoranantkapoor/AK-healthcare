@@ -276,7 +276,7 @@ def abroad_page():
         '<p class="muted">You can see our doctors by video call from any country. This is what works differently for you.</p>'
         '<div class="wl">'
         + _card("📹", "Video call from any country",
-                f'<p><span>An international video call with Dr. Anil Kapoor costs</span> <b class="fee">{ak_place.price(A.INTL_FEE)}</b>. '
+                f'<p><span>An international video call costs</span> <b class="fee">{ak_place.price(A.INTL_FEE)}</b>, <span>with Dr. Anil Kapoor or with Dr. Siddharth Kapoor (dentist).</span> '
                 "<span>You book and pay in the app, and the call happens inside the app at your booked time.</span></p>"
                 + ak_place.money_note())
         + _card("🕒", "Book in your own time",

@@ -92,7 +92,7 @@ def doc_key_of(b):
 
 def book_again_url(b):
     if b["kind"] == "video":
-        return "/telehealth"
+        return "/telehealth?doc=sid" if doc_key_of(b) == "sid" else "/telehealth"
     return f"/visits?service={doc_key_of(b)}#book"
 
 

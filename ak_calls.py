@@ -323,12 +323,13 @@ def stop_owners(cid, body, ttl=60):
 def booking_call_card(b):
     """The card on a confirmed video booking: no links, no phone numbers, just a Start button at the right time."""
     doc = b["doctor"]
+    again = "/telehealth?doc=sid" if "siddharth" in (doc or "").lower() else "/telehealth"
     when = A.fmt_dt(b["starts_at"])
     opens, closes = call_window(b)
     n = A.now()
     script = ""
     if booking_done(b["id"]):
-        action = '<p class="muted sm">Your consultation is complete. To talk to the doctor again, please book a new video call.</p><div class="row"><a class="btn ghost" href="/telehealth">Book another video call</a></div>'
+        action = f'<p class="muted sm">Your consultation is complete. To talk to the doctor again, please book a new video call.</p><div class="row"><a class="btn ghost" href="{again}">Book another video call</a></div>'
     elif n < opens:
         action = f'<div class="row"><button class="btn" type="button" disabled>Start video call</button></div><p class="muted sm"><span>The button turns on at</span> {hhmm(opens)} <span>on the day, 10 minutes before your time. We will also remind you.</span></p>'
         wait = (opens - n).total_seconds()
@@ -337,7 +338,7 @@ def booking_call_card(b):
     elif n <= closes:
         action = f'<div class="row"><a class="btn" href="/call/{b["id"]}">📹 Start video call</a></div><p class="muted sm">{esc(doc)} will be called inside this app.</p>'
     else:
-        action = '<p class="muted sm">This call time has passed. To talk to the doctor, please book a new video call.</p><div class="row"><a class="btn ghost" href="/telehealth">Book another video call</a></div>'
+        action = f'<p class="muted sm">This call time has passed. To talk to the doctor, please book a new video call.</p><div class="row"><a class="btn ghost" href="{again}">Book another video call</a></div>'
     card = (f'<div class="card"><h3>Your video call is confirmed</h3><p class="muted sm">{esc(doc)} · {when}. At your time, tap Start video call. '
             'The doctor is called inside this app, so keep it open. Allow the camera and microphone when asked.</p>'
             f'{action}<div class="muted sm">This consultation is recorded for your medical record.</div></div>')
