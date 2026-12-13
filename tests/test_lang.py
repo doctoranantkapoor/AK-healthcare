@@ -107,4 +107,11 @@ with A.app.test_request_context("/", headers={"Cookie": "akl=hi"}):
     check("Hindi keeps its own rules", L.answer_lang("English") == "English")
 check("every language has an English name, its own name and a group", all(len(v) == 3 and v[0] and v[1] for v in L.LANGS.values()))
 
+# the language page's own menu goes back to where the person came from (it used to nest /language?next=/language?next=...)
+t = G(s(), "/language?next=/meds").text
+check("language page: More languages keeps the way back", 'href="/language?next=%2Fmeds"' in t and "next%3D%252F" not in t,
+      __import__("re").findall(r'href="(/language\?[^"]+)"', t)[:3])
+t = G(s(), "/language?next=/language?next=/meds").text
+check("language page: a nested address goes home", "next=%2Flanguage" not in t)
+
 print(f"\n{ok} passed, {fail} failed")

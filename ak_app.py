@@ -3942,7 +3942,12 @@ def lang_inject(resp):
   if "</header>" not in b or "</body>" not in b:
    return resp
   c = cur_lang()
-  nxt = quote(request.full_path.rstrip("?"), safe="")
+  back = request.full_path.rstrip("?")
+  if request.path in ("/language", "/lang-pick"):  # on the language page itself, go back to where the person came from
+   back = request.args.get("next") or "/"           # (not /language?next=/language?next=... again and again)
+   if not back.startswith("/") or back.startswith("//") or "\\" in back or back.startswith("/language"):
+    back = "/"
+  nxt = quote(back, safe="")
   items, short = ak_lang.menu(c, nxt)  # English, Hindi, the patient's own language, More languages
   pick = f'<details class="lgd"><summary aria-label="Language">\U0001F310 <span translate="no">{esc(short)}</span></summary><div class="lgm">{items}</div></details>'
   b = b.replace("</div></header>", pick + "</div></header>", 1)

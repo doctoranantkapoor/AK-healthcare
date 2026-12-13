@@ -148,8 +148,8 @@ with each time zone, language and `x-vercel-ip-country`). Fixed:
   doctor or pharmacist". Protects the doctor.
 - Tests: `tests/test_world.py` (74 incl. `world_pw.js`).
 
-## Place, money, own-time booking, languages, "Other" boxes, shop finder (owner 2026-12-08; on the branch, going live after the video)
-Migration `20261208120000_patient_place_languages` (to apply right before the deploy).
+## Place, money, own-time booking, languages, "Other" boxes, shop finder (owner 2026-12-08; live 2026-12-13)
+Migration `20261208120000_patient_place_languages` (applied 2026-12-13, right before the deploy).
 - **Where the patient lives** (`ak_place.py`): sign-up asks country, state/region, city and full address (compulsory;
   `profiles.country/region/city/address`); existing patients are asked once at `/my-place` (`gate()`; owners never).
   With "Confirm email" on, sign-up returns no session, so the place is asked at `/my-place` after the first sign-in.
@@ -164,7 +164,8 @@ Migration `20261208120000_patient_place_languages` (to apply right before the de
   language" are AI-translated the first time someone opens a page, stored in `i18n_text` (`i18n_get`/`i18n_counts`;
   only the server writes via `i18n_put` with `APP_PAY_SECRET`) and shared. Only the app's own source strings are sent
   (`known()`), never patient text; a translation that adds numbers is refused. "Translated by AI" note + link to English.
-  The country's or Indian state's main language is offered once (banner) and listed first on /language.
+  The country's or Indian state's main language is offered once (banner) and listed first on /language. On /language the
+  header menu's links go back to the page's own `next` (they used to nest `/language?next=/language?next=…` without end).
 - **"Other" boxes**: every "Other" choice opens a typed box (`care_team.role_other`, `reports.kind_other`,
   `family_members.relation_other/sex_other`, `insurance_policies.kind_other`).
 - **Medicine shops** (`ak_shops.py`, replaced the OpenStreetMap search that was often "busy"): Google Maps embed of

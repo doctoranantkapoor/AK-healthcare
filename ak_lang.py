@@ -368,7 +368,7 @@ def banner(b, c, nxt):
 @maybe_user
 def language_page():
     nxt = request.args.get("next") or "/"
-    if not nxt.startswith("/") or nxt.startswith("//") or "\\" in nxt:
+    if not nxt.startswith("/") or nxt.startswith("//") or "\\" in nxt or nxt.startswith("/language"):
         nxt = "/"
     q = quote(nxt, safe="")
     c = A.cur_lang()
