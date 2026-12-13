@@ -1007,6 +1007,13 @@ HI_PAIRS = (
     ("Too many tries. Please wait a few minutes and try again.", "बहुत बार कोशिश हुई। कुछ मिनट रुककर फिर कोशिश करें।"),
     ("Please choose a stronger password: see the list under the password box.", "ज़्यादा मज़बूत पासवर्ड चुनें: पासवर्ड बॉक्स के नीचे की सूची देखें।"),
     ("Please check your email address.", "कृपया अपना ईमेल पता जाँचें।"),
+    ("Check your email", "अपना ईमेल देखें"),
+    ("We sent a link to this address:", "हमने इस पते पर एक लिंक भेजा है:"),
+    ("Open the link to confirm your account, then sign in. Look in spam too.",
+     "अपना अकाउंट पक्का करने के लिए लिंक खोलें, फिर साइन इन करें। स्पैम में भी देखें।"),
+    ("Is this address wrong? Then the email will not reach you. Create the account again with the right address.",
+     "क्या यह पता गलत है? तब ईमेल आप तक नहीं पहुँचेगा। सही पते से अकाउंट फिर से बनाएँ।"),
+    ("Create the account again", "अकाउंट फिर से बनाएँ"),
     ("New password", "नया पासवर्ड"),
     # ---- medicine interaction alerts (ak_rx)
     ("Medicines that can affect each other", "दवाएँ जो एक-दूसरे पर असर डाल सकती हैं"),

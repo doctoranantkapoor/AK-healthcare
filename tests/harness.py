@@ -558,7 +558,7 @@ def fake_http(method, path, token=None, **kw):
         S.setdefault("signups", []).append(d)
         if d["email"] == "taken@example.com":
             return R({"msg": "User already registered"}, 422)
-        if d["email"] == "abroad@example.com":  # "Confirm email" is off in the real project: a session comes back at once
+        if d["email"] == "abroad@example.com":  # a project with "Confirm email" off: a session comes back at once (it is on in the real project since 10 Dec 2026)
             return R({"access_token": "tok-n1", "refresh_token": "rt-n1", "user": {"id": USERS["tok-n1"]["id"]}})
         return R({"id": "new"})
     if path == "/auth/v1/user" and method == "PUT":  # /reset: choose a new password with the emailed link's token

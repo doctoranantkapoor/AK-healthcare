@@ -1,0 +1,341 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Disp;src:url(file:///usr/share/fonts/opentype/inter/InterDisplay-ExtraBold.otf);font-weight:800}
+@font-face{font-family:Disp;src:url(file:///usr/share/fonts/opentype/inter/InterDisplay-Bold.otf);font-weight:700}
+@font-face{font-family:Txt;src:url(file:///usr/share/fonts/opentype/inter/Inter-Medium.otf);font-weight:500}
+@font-face{font-family:Txt;src:url(file:///usr/share/fonts/opentype/inter/Inter-SemiBold.otf);font-weight:600}
+@font-face{font-family:Txt;src:url(file:///usr/share/fonts/opentype/inter/Inter-Bold.otf);font-weight:700}
+@font-face{font-family:Txt;src:url(file:///usr/share/fonts/opentype/inter/Inter-ExtraBold.otf);font-weight:800}
+@font-face{font-family:Dev;src:url(lib/dev600.ttf);font-weight:600}
+@font-face{font-family:Dev;src:url(lib/dev700.ttf);font-weight:700}
+:root{--red:#D32F2F;--red2:#C62828;--dark:#B71C1C;--deep:#8E1B1B;--ink:#231213;--muted:#6F5557;--tint:#FDECEC;--tint2:#FFF5F5;--bg:#FFF9F9;--line:#F3DCDC}
+*{box-sizing:border-box}
+html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:var(--bg)}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:Txt,Dev,sans-serif;color:var(--ink);background:var(--bg)}
+.blob{position:absolute;border-radius:50%;filter:blur(10px);will-change:transform}
+#b1{width:900px;height:900px;background:radial-gradient(circle,rgba(211,47,47,.16),rgba(211,47,47,0) 65%)}
+#b2{width:760px;height:760px;background:radial-gradient(circle,rgba(253,180,180,.40),rgba(253,236,236,0) 65%)}
+#b3{width:620px;height:620px;background:radial-gradient(circle,rgba(183,28,28,.10),rgba(183,28,28,0) 65%)}
+#dots{position:absolute;inset:0;background-image:radial-gradient(rgba(211,47,47,.13) 2px,transparent 2.4px);background-size:40px 40px;
+ -webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.0) 0%,rgba(0,0,0,.55) 40%,rgba(0,0,0,.0) 100%)}
+#parts{position:absolute;inset:0;z-index:1;pointer-events:none}
+#parts i{position:absolute;display:block;border-radius:50%;will-change:transform}
+#sweep{position:absolute;top:-300px;left:0;width:340px;height:2600px;z-index:2;background:linear-gradient(90deg,rgba(211,47,47,0),rgba(211,47,47,.10) 35%,rgba(255,255,255,.55) 50%,rgba(211,47,47,.10) 65%,rgba(211,47,47,0));display:none}
+#titles{position:relative;z-index:3}
+#glare{position:absolute;inset:0;z-index:40;pointer-events:none;background:linear-gradient(110deg,rgba(255,255,255,0) 38%,rgba(255,255,255,.55) 49%,rgba(255,255,255,.0) 60%);background-size:300% 100%;background-repeat:no-repeat}
+#gloss{position:absolute;inset:0;z-index:39;pointer-events:none;border-radius:64px;background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,0) 28%,rgba(255,255,255,0) 72%,rgba(255,255,255,.07))}
+.tap{position:absolute;z-index:8;width:0;height:0;display:none}
+.tap .fg{position:absolute;left:-34px;top:-34px;width:68px;height:68px;border-radius:50%;background:rgba(255,255,255,.5);border:4px solid rgba(183,28,28,.8);box-shadow:0 10px 24px rgba(60,0,0,.35)}
+.tap .rp{position:absolute;left:-40px;top:-40px;width:80px;height:80px;border-radius:50%;border:5px solid rgba(211,47,47,.9)}
+.tap .pr{position:absolute;background:rgba(40,0,0,.22);border-radius:14px}
+.rays{position:absolute;width:1500px;height:1500px;border-radius:50%;background:repeating-conic-gradient(rgba(255,255,255,.10) 0deg 6deg,rgba(255,255,255,0) 6deg 18deg);
+ -webkit-mask-image:radial-gradient(circle,#000 0%,rgba(0,0,0,.6) 30%,transparent 62%);will-change:transform}
+.pulse{position:absolute;border-radius:50%;border:4px solid rgba(255,255,255,.5)}
+.shinewrap{position:relative;overflow:hidden;border-radius:26%}
+.shinewrap .sh{position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,0) 35%,rgba(255,255,255,.65) 50%,rgba(255,255,255,0) 65%);background-size:300% 100%;background-repeat:no-repeat}
+.ltr{display:inline-block;will-change:transform}
+#hook .q{position:relative}
+#hook .qt{background-image:linear-gradient(var(--deep),var(--deep));background-repeat:no-repeat;background-position:0 62%;background-size:0% 9px}
+#ekg{position:absolute;left:0;top:1560px;width:1080px;height:220px;opacity:.10}
+#prog{position:absolute;left:0;top:0;height:8px;background:linear-gradient(90deg,var(--red),var(--dark));z-index:30}
+#top{position:absolute;left:60px;right:60px;top:52px;height:76px;display:flex;align-items:center;justify-content:space-between;z-index:5}
+#top .brand{display:flex;align-items:center;gap:18px;font-family:Disp;font-weight:800;font-size:38px;letter-spacing:-.5px}
+#top .brand img{width:72px;height:72px;border-radius:20px;box-shadow:0 8px 20px rgba(142,27,27,.25)}
+#top .site{font-weight:600;font-size:27px;color:var(--muted)}
+#count{font-weight:700;font-size:26px;color:var(--dark);background:#fff;border:2px solid var(--line);border-radius:999px;padding:8px 20px}
+.tg{position:absolute;left:60px;top:185px;width:960px}
+.eye{display:inline-flex;align-items:center;gap:12px;background:#fff;border:2px solid var(--line);color:var(--dark);font-weight:800;font-size:25px;letter-spacing:3px;
+ padding:10px 22px 10px 18px;border-radius:999px;text-transform:uppercase}
+.eye i{width:14px;height:14px;border-radius:50%;background:var(--red);display:block}
+.h{text-wrap:balance;font-family:Disp;font-weight:800;font-size:96px;line-height:1.03;letter-spacing:-2.6px;margin-top:26px;color:var(--ink)}
+.h .wm{display:inline-block;overflow:hidden;vertical-align:top;padding:0 .04em .16em 0;margin-bottom:-.16em}
+.h .w{display:inline-block;will-change:transform}
+.h em{font-style:normal;color:var(--red)}
+.hi{font-family:Dev;font-weight:700;font-size:46px;line-height:1.35;color:var(--dark);margin-top:14px}
+#phone{position:absolute;left:52px;top:560px;width:543px;height:1196px;border-radius:78px;background:linear-gradient(145deg,#3a2224,#120a0b 55%,#2a1719);
+ padding:14px;box-shadow:0 50px 100px rgba(90,20,20,.30),0 18px 36px rgba(90,20,20,.18),inset 0 0 0 2px rgba(255,255,255,.08);z-index:4;will-change:transform}
+#phone:before{content:"";position:absolute;right:-5px;top:300px;width:6px;height:130px;border-radius:4px;background:#2a1719}
+#phone:after{content:"";position:absolute;left:-5px;top:250px;width:6px;height:80px;border-radius:4px;background:#2a1719}
+#screen{position:relative;width:515px;height:1168px;border-radius:64px;overflow:hidden;background:#fff}
+#sbar{position:absolute;left:0;top:0;width:515px;height:53px;background:#fff;z-index:3;display:flex;align-items:center;justify-content:space-between;padding:6px 40px 0 46px;
+ font-weight:700;font-size:21px;color:#111}
+#island{position:absolute;left:50%;top:12px;width:132px;height:36px;margin-left:-66px;background:#000;border-radius:20px;z-index:4}
+.pg{position:absolute;left:0;top:53px;width:515px;height:1115px;background:#fff;overflow:hidden;will-change:transform}
+.pg .hd{position:absolute;left:0;top:0;width:515px;z-index:2}
+.pg .vp{position:absolute;left:0;top:74px;width:515px;height:951px;overflow:hidden;background:#FFF9F9}
+.pg .vp img{position:absolute;left:0;top:0;width:515px;will-change:transform}
+.pg .tb{position:absolute;left:0;bottom:0;width:515px;z-index:2}
+.pg .shade{position:absolute;inset:0;background:#000;opacity:0;z-index:5}
+#chips{position:absolute;left:470px;top:0;width:570px;z-index:6}
+.chip{display:flex;align-items:center;gap:22px;background:#fff;border:2px solid var(--line);border-radius:30px;padding:22px 28px 22px 22px;
+ box-shadow:0 22px 50px rgba(142,27,27,.16),0 4px 12px rgba(142,27,27,.08);margin-bottom:24px;will-change:transform}
+.chip .ic{flex:0 0 58px;width:58px;height:58px;border-radius:50%;background:var(--red);display:flex;align-items:center;justify-content:center;
+ box-shadow:0 6px 14px rgba(211,47,47,.35)}
+.chip .ic svg{width:32px;height:32px}
+.chip .ic b{color:#fff;font-family:Disp;font-weight:800;font-size:32px}
+.chip .ic svg path{stroke-dasharray:30;stroke-dashoffset:30}
+.chip span{font-weight:700;font-size:33px;line-height:1.22;color:var(--ink);letter-spacing:-.3px}
+#foot{position:absolute;left:0;right:0;top:1800px;display:flex;justify-content:center;gap:12px;z-index:5}
+#foot i{display:block;width:12px;height:12px;border-radius:6px;background:var(--line)}
+#foot i.on{width:44px;background:var(--red)}
+.ov{position:absolute;inset:0;z-index:20;background:radial-gradient(1200px 900px at 50% 38%,#E53935 0%,#D32F2F 35%,#A51F1F 75%,#8E1B1B 100%);color:#fff;
+ display:flex;flex-direction:column;align-items:center;overflow:hidden}
+.ov .ring{position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.14)}
+.ov svg.line{position:absolute;left:0;width:1080px;height:300px}
+.appicon{border-radius:26%;box-shadow:0 0 0 10px rgba(255,255,255,.18),0 40px 80px rgba(60,0,0,.45);will-change:transform}
+.ov .t1{font-family:Disp;font-weight:800;letter-spacing:-3px}
+.ov .t2{font-weight:700;letter-spacing:-.5px;text-align:center}
+.ov .t3{font-family:Dev;font-weight:700;text-align:center;color:rgba(255,255,255,.92)}
+.pill{display:inline-flex;align-items:center;gap:14px;border-radius:999px;font-weight:700}
+#hook{position:absolute;inset:0;z-index:25;background:var(--bg);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:0 70px;gap:46px}
+#hook .q{font-family:Disp;font-weight:800;font-size:96px;line-height:1.02;letter-spacing:-2.6px;color:var(--ink);will-change:transform}
+#hook .q em{font-style:normal;color:var(--red)}
+#hook .x{display:inline-block;width:70px;height:70px;border-radius:50%;background:var(--tint);vertical-align:middle;margin-right:22px;position:relative;top:-8px}
+#hook .x:before,#hook .x:after{content:"";position:absolute;left:18px;top:32px;width:34px;height:7px;border-radius:4px;background:var(--red);transform:rotate(45deg)}
+#hook .x:after{transform:rotate(-45deg)}
+.stk{position:absolute;z-index:7;background:var(--red);color:#fff;font-family:Disp;font-weight:800;font-size:40px;letter-spacing:-.5px;padding:16px 30px;border-radius:22px;
+ box-shadow:0 18px 40px rgba(183,28,28,.38),inset 0 0 0 3px rgba(255,255,255,.25);white-space:nowrap;will-change:transform}
+.stk small{display:block;font-family:Txt;font-weight:700;font-size:24px;letter-spacing:1.5px;opacity:.9;text-transform:uppercase}
+#qr{background:#fff;border-radius:34px;padding:26px;box-shadow:0 30px 60px rgba(60,0,0,.35)}
+#qr svg{display:block;width:260px;height:260px}
+.feat{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 14px;width:960px}
+.feat span{background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.28);border-radius:999px;padding:12px 24px;font-weight:700;font-size:30px}
+</style></head>
+<body><div id="stage">
+ <div id="b1" class="blob"></div><div id="b2" class="blob"></div><div id="b3" class="blob"></div>
+ <div id="dots"></div><div id="parts"></div><div id="sweep"></div>
+ <svg id="ekg" viewBox="0 0 1080 220" preserveAspectRatio="none"><path d="M0 120 H300 L340 120 L370 40 L410 200 L450 70 L480 120 H760 L790 120 L815 80 L840 150 L860 120 H1080" fill="none" stroke="#D32F2F" stroke-width="6" stroke-linejoin="round"/></svg>
+ <div id="prog"></div>
+ <div id="top"><div class="brand"><img src="lib/icon.png">AK Healthcare</div><div id="count"></div></div>
+ <div id="titles"></div>
+ <div id="phone"><div id="screen"><div id="sbar"><span>10:08</span><span style="display:flex;gap:9px;align-items:center">
+  <svg width="30" height="20" viewBox="0 0 30 20"><rect x="0" y="13" width="5" height="7" rx="1.5" fill="#111"/><rect x="8" y="9" width="5" height="11" rx="1.5" fill="#111"/><rect x="16" y="5" width="5" height="15" rx="1.5" fill="#111"/><rect x="24" y="1" width="5" height="19" rx="1.5" fill="#111"/></svg>
+  <svg width="28" height="20" viewBox="0 0 28 20"><path d="M14 18l-4-4.5a6 6 0 0 1 8 0z M5 10a13 13 0 0 1 18 0l-2.6 2.8a9 9 0 0 0-12.8 0z M0.5 5.5a19.5 19.5 0 0 1 27 0L25 8.2a16 16 0 0 0-22 0z" fill="#111"/></svg>
+  <svg width="44" height="22" viewBox="0 0 44 22"><rect x="1" y="1" width="37" height="20" rx="6" fill="none" stroke="#111" stroke-opacity=".45" stroke-width="2"/><rect x="4" y="4" width="28" height="14" rx="3.5" fill="#111"/><rect x="40" y="7" width="3" height="8" rx="1.5" fill="#111" fill-opacity=".45"/></svg>
+ </span></div><div id="island"></div><div id="pages"></div><div id="gloss"></div><div id="glare"></div></div></div>
+ <div id="chips"></div>
+ <div id="foot"></div>
+
+ <div id="hook">
+  <div class="q" id="q1"><span class="x"></span><span class="qt" id="sq1">Waiting in <em>long queues?</em></span></div>
+  <div class="q" id="q2"><span class="x"></span><span class="qt" id="sq2">Travelling <em>far</em> to see a doctor?</span></div>
+  <div class="q" id="q3"><span class="x"></span><span class="qt" id="sq3"><em>Forgetting</em> your medicines?</span></div>
+ </div>
+ <div id="intro" class="ov">
+  <div class="ring" style="width:900px;height:900px;left:90px;top:330px"></div><div class="ring" style="width:1300px;height:1300px;left:-110px;top:130px"></div>
+  <svg class="line" id="iline" style="top:560px" viewBox="0 0 1080 300"><path id="ipath" d="M-20 150 H330 L370 150 L405 40 L450 270 L495 95 L530 150 H1100" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/></svg>
+  <div class="rays" id="irays" style="left:-210px;top:-100px"></div>
+  <div class="pulse" id="ip1"></div><div class="pulse" id="ip2"></div>
+  <div id="iicon" class="appicon shinewrap" style="width:300px;height:300px;margin-top:500px"><img src="lib/icon.png" style="width:300px;height:300px;display:block"><div class="sh" id="ish"></div></div>
+  <div id="it0" style="font-size:44px;font-weight:700;letter-spacing:6px;text-transform:uppercase;margin-top:60px;opacity:.9">Meet</div><div id="it1" class="t1" style="font-size:118px;margin-top:6px"><span class="ltr">A</span><span class="ltr">K</span><span class="ltr">&nbsp;</span><span class="ltr">H</span><span class="ltr">e</span><span class="ltr">a</span><span class="ltr">l</span><span class="ltr">t</span><span class="ltr">h</span><span class="ltr">c</span><span class="ltr">a</span><span class="ltr">r</span><span class="ltr">e</span></div>
+  <div id="it2" class="t2" style="font-size:54px;margin-top:26px;width:900px">Your doctor and dentist,<br>in your phone</div>
+  <div id="it4" class="pill" style="margin-top:56px;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.35);padding:16px 34px;font-size:34px">
+   <svg width="34" height="34" viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" fill="none" stroke="#fff" stroke-width="2.2"/><circle cx="12" cy="10" r="2.6" fill="#fff"/></svg>
+   Kapoor Clinic · Palia Kalan</div>
+ </div>
+
+ <div id="outro" class="ov">
+  <div class="ring" style="width:900px;height:900px;left:90px;top:120px"></div><div class="ring" style="width:1300px;height:1300px;left:-110px;top:-80px"></div>
+  <div class="rays" id="orays" style="left:-210px;top:-315px"></div>
+  <div class="pulse" id="op1"></div><div class="pulse" id="op2"></div>
+  <div id="oicon" class="appicon shinewrap" style="width:210px;height:210px;margin-top:330px"><img src="lib/icon.png" style="width:210px;height:210px;display:block"><div class="sh" id="osh"></div></div>
+  <div id="ot1" class="t1" style="font-size:104px;margin-top:56px">Start free today</div>
+  <div id="ot3" class="pill" style="position:relative;overflow:hidden;margin-top:46px;background:#fff;color:var(--red);padding:22px 46px;font-family:Disp;font-weight:800;font-size:60px;letter-spacing:-1px;box-shadow:0 24px 50px rgba(60,0,0,.35)">akhealthcare.site<i id="ush" style="position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,0) 35%,rgba(255,255,255,.9) 50%,rgba(255,255,255,0) 65%);background-size:300% 100%;background-repeat:no-repeat"></i></div>
+  <div id="ot4" style="margin-top:56px;display:flex;align-items:center;gap:40px">
+   <div id="qr"></div>
+   <div style="font-size:36px;font-weight:700;line-height:1.35;width:420px">Scan to open the app
+    <div style="margin-top:18px;font-size:28px;font-weight:600;opacity:.85">Phones, tablets and computers</div></div>
+  </div>
+  <div id="ot5" class="feat" style="margin-top:70px"><span>Video calls</span><span>Clinic visits</span><span>Medicines</span><span>Health records</span><span>Ask AI</span><span>Many languages</span></div>
+  <div id="ot6" style="margin-top:56px;font-size:30px;font-weight:600;opacity:.9;text-align:center">Kapoor Clinic · Nighasan Road, Palia Kalan, Kheri (UP)<br>Free to join · No ads · Private to you</div>
+ </div>
+</div>
+<script src="lib/qrcode.min.js"></script>
+<script src="narr.js"></script>
+<script>
+const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// [key, page, scroll (CSS px of the 390-wide page), eyebrow, headline (*word* = red), Hindi, chips, numbered]
+const S = [
+ ['home','home',430,'One app','Your whole health, in *one* app','',['Doctors','Medicines','Health records','Ask AI']],
+ ['doctor','doctor',560,'See a doctor','Your own *clinic* doctors','',['Dr. Anil Kapoor · Doctor','Dr. Siddharth Kapoor · Dentist','Video call or clinic visit','Find the right doctor for your problem']],
+ ['visits','visits',790,'Book','Book in *4 easy* steps','',['Make a free account','Choose the doctor and time','Pay safely online','Meet the doctor'],1],
+ ['tele','tele',470,'Video call','See the doctor *from home*','',['Video call inside the app','Nothing else to install','Fee shown before you pay']],
+ ['booking','booking',430,'Your booking','Pay online, get *reminders*','',['Safe online payment','Receipt for every payment','Add it to your calendar','Reminder before your visit']],
+ ['notes','notes',470,'Prescription','Your prescription, *in the app*','',["Doctor's notes after every visit",'Print it or show it anywhere','Care steps for home','Medicines go to your reminders']],
+ ['chat','chat',0,'Doctor chat','*Chat* with your doctor','',['Text or voice messages','For 7 days after your visit','Your own doctor answers']],
+ ['meds','meds',290,'Medicines','Never miss a *dose*','',['A reminder at every dose time','Even when the app is closed','Know how many doses are left','Family can be told if you miss one']],
+ ['vitals','vitals',340,'Readings','*Track* your health','',['Blood pressure, sugar, oxygen, pulse','Temperature and weight','A clear alert when a reading is high']],
+ ['sugar','sugar',280,'Sugar','Sugar diary with *HbA1c*','',['Every sugar reading in one place','Your estimated HbA1c','Clear signs for high or low sugar']],
+ ['body','body',0,'Body and mind','Sleep, walking and *calm*','',['Daily check-in','Sleep and walking','Calm breathing','Periods, water and food']],
+ ['bodymap','bodymap',120,'Not feeling well?','Tap where it *hurts*','',['Smart health check','Teeth photo check','Know what to do next']],
+ ['helper','helper',320,'Ask AI','Ask any *health question*','',['Answers in simple words','In Hindi, English or your language','A real doctor can check it, free','Only your doctor chooses your medicines']],
+ ['records','records',280,'Records','All your records, *one place*','',['Test reports and scans','Vaccines, ABHA and insurance','A report for your doctor','Download your data any time']],
+ ['card','card',90,'Emergency','Your *emergency* card','',['Blood group, allergies, medicines','Your emergency contact','Call 112 in one tap']],
+ ['shops','shops',220,'Medicine shops','Find a *medicine shop*','',['Shops near you on Google Maps','Works anywhere in the world','Get the way there']],
+ ['family','family',0,'Family','Care for the *whole family*','',['Add up to 10 family members','Book for children and parents']],
+ ['abroad','abroad',560,'Outside India','Patients abroad, *welcome*','',['International video call','Times on your own clock',"Your country's emergency number"]],
+ ['lang','lang',[2050,2420],'Languages','In your *own language*','',['English, Hindi and many more','Languages from every continent']],
+ ['account','account',1020,'Safe and simple','Private, simple, *for everyone*','',['No ads, no tracking','Reports shared only if you want','Bigger text if you want','Install it like any app']],
+];
+const STK = { home: ['Free', 'to join', 640, 600, -6], doctor: ['Your own', 'clinic doctors', 610, 600, 5], tele: ['No travel', 'no queue', 650, 600, -6],
+  notes: ['Always', 'in your phone', 630, 600, 5], meds: ['Works when', 'the app is closed', 560, 600, -5], helper: ['Checked by a', 'real doctor, free', 545, 600, 5],
+  card: ['One tap', 'Call 112', 680, 600, -6], shops: ['Works', 'worldwide', 660, 600, 6], abroad: ['Any country', 'any time zone', 600, 600, -5],
+  account: ['No ads', 'no tracking', 650, 600, 5] };
+const TAPS = { home: [35, 768, 355, 820], doctor: [95, 869, 250, 905], visits: [35, 1373, 355, 1419], booking: [35, 1071, 277, 1117],
+  meds: [35, 615, 310, 661], helper: [50, 1001, 237, 1037], card: [269, 179, 352, 216], shops: [35, 885, 355, 931], family: [35, 509, 355, 555] };
+const FPS = 30, HOOK = NARR.HOOK, INTRO = NARR.INTRO, OUTRO = NARR.TOTAL - NARR.OUT_AT, T = 0.5;  // timings follow the voice-over
+let t0 = INTRO; S.forEach((s, i) => { s.d = NARR.durs[i]; s.t = t0; t0 += s.d; });
+const OUT_AT = t0, TOTAL = t0 + OUTRO; window.TOTAL = TOTAL; window.MARKS = { HOOK, INTRO, OUT_AT, TOTAL };
+const K = 515 / 390;
+const $ = id => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const io = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;         // ease in-out cubic
+const eo = x => 1 - Math.pow(1 - x, 3);                                             // ease out cubic
+const back = x => { const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const prog = (t, a, d) => clamp((t - a) / d);
+// build the scene layers
+const titles = $('titles'), pages = $('pages'), chips = $('chips'), foot = $('foot');
+S.forEach((s, i) => {
+  const words = s[4].split(' ').map(w => w.startsWith('*') || w.endsWith('*') || s.inred ? w : w);
+  let red = false; const html = s[4].split(' ').map(w => { let a = w; const st = a.startsWith('*'); if (st) { red = true; a = a.slice(1); } const en = a.endsWith('*'); if (en) a = a.slice(0, -1);
+    const out = `<span class="wm"><span class="w">${red ? '<em>' + a + '</em>' : a}</span></span>`; if (en) red = false; return out; }).join(' ');
+  const g = document.createElement('div'); g.className = 'tg'; g.id = 'tg' + i;
+  g.innerHTML = `<div class="eye"><i></i>${s[3]}</div><div class="h">${html}</div>`; titles.appendChild(g);
+  const p = document.createElement('div'); p.className = 'pg'; p.id = 'pg' + i;
+  p.innerHTML = `<img class="hd" src="shots/${s[1]}-head.png"><div class="vp"><img src="shots/${s[1]}-full.png"></div><img class="tb" src="shots/${s[1]}-tabs.png">` + (TAPS[s[0]] ? '<div class="tap"><div class="pr"></div><div class="rp"></div><div class="fg"></div></div>' : '') + '<div class="shade"></div>';
+  pages.appendChild(p);
+  const c = document.createElement('div'); c.id = 'ch' + i; c.style.position = 'absolute'; c.style.left = 0; c.style.top = 0; c.style.width = '570px';
+  c.innerHTML = s[6].map((x, k) => `<div class="chip"><div class="ic">${s[7] ? '<b>' + (k + 1) + '</b>' : CHECK}</div><span>${x}</span></div>`).join(''); chips.appendChild(c);
+  foot.insertAdjacentHTML('beforeend', '<i></i>');
+  const k = STK[s[0]]; if (k) { const e = document.createElement('div'); e.className = 'stk'; e.id = 'sk' + i; e.innerHTML = `<small>${k[0]}</small>${k[1]}`;
+    e.style.right = '46px'; e.style.top = k[3] + 'px'; e.style.transformOrigin = '100% 50%'; document.getElementById('stage').appendChild(e); }
+});
+// QR code for the outro
+(function () { const q = qrcode(0, 'M'); q.addData('https://akhealthcare.site'); q.make(); const n = q.getModuleCount(); let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
+  $('qr').innerHTML = `<svg viewBox="-1 -1 ${n + 2} ${n + 2}" shape-rendering="crispEdges"><path d="${d}" fill="#231213"/></svg>`; })();
+// floating particles (deterministic)
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const PT = [...Array(34)].map(() => ({ x: rnd() * 1080, y: rnd() * 1920, r: 5 + rnd() * 16, v: 18 + rnd() * 40, ph: rnd() * 6.28, ring: rnd() < .35, a: .10 + rnd() * .22 }));
+$('parts').innerHTML = PT.map(p => `<i style="width:${p.r * 2}px;height:${p.r * 2}px;${p.ring ? 'border:3px solid rgba(211,47,47,' + (p.a + .1).toFixed(2) + ')' : 'background:rgba(211,47,47,' + p.a.toFixed(2) + ')'}"></i>`).join('');
+const PTS = [...$('parts').children];
+// sound effect cues for sfx.py
+const EV = []; NARR.q.forEach(q => EV.push([q, 'tick'])); EV.push([HOOK - 0.95, 'swish']); EV.push([HOOK - 0.5, 'whooshbig']);
+EV.push([HOOK + 0.0, 'shimmer']); EV.push([INTRO - 0.75, 'whoosh']);
+S.forEach((s, i) => { if (i) EV.push([s.t - 0.25, 'whoosh']); s[6].forEach((x, k) => EV.push([s.t + 0.55 + k * 0.48, 'pop']));
+  if (STK[s[0]]) EV.push([s.t + 0.35, 'stamp']); if (TAPS[s[0]]) EV.push([s.t + s.d - 1.1, 'tap']); });
+EV.push([OUT_AT - 0.1, 'whooshbig']); EV.push([OUT_AT + 0.45, 'shimmer']); window.EVENTS = EV;
+const ipath = $('ipath'); const IL = ipath.getTotalLength(); ipath.style.strokeDasharray = IL;
+function setT(el, x, y, s, o) { el.style.transform = `translate(${x}px,${y}px) scale(${s})`; if (o !== undefined) el.style.opacity = o; }
+window.seek = function (t) {
+  // background motion
+  setT($('b1'), -260 + 120 * Math.sin(t / 7), 380 + 90 * Math.cos(t / 9), 1);
+  setT($('b2'), 520 + 110 * Math.cos(t / 8), 980 + 120 * Math.sin(t / 6.5), 1);
+  setT($('b3'), 360 + 140 * Math.sin(t / 10 + 1), -120 + 80 * Math.cos(t / 7), 1);
+  $('ekg').style.transform = `translateX(${-((t * 40) % 1080)}px)`;
+  $('prog').style.width = (1080 * clamp(t / TOTAL)) + 'px';
+  // which scene
+  let cur = -1; for (let i = 0; i < S.length; i++) if (t >= S[i].t - 0.001) cur = i;
+  $('count').textContent = cur >= 0 ? `${cur + 1} / ${S.length}` : '';
+  [...foot.children].forEach((e, i) => e.className = i === cur ? 'on' : '');
+  // phone entrance and float
+  const enter = eo(prog(t, INTRO - 0.7, 1.1)), leave = io(prog(t, OUT_AT - 0.2, 0.9));
+  const bob = 7 * Math.sin(t * 2 * Math.PI / 6);
+  let push = 1; if (cur >= 0) { const sc = S[cur]; push = 1 + 0.025 * io(prog(t, sc.t, sc.d)); }
+  let yaw = 0, sideP = 0; if (cur >= 0) { const sc = S[cur], prev = cur > 0 ? (cur - 1) % 2 : 1; const sw = io(prog(t, sc.t - 0.3, 0.7));
+    const A = i => (i % 2 ? -7 : 8); yaw = A(prev) + (A(cur % 2) - A(prev)) * sw; }
+  yaw += 1.4 * Math.sin(t * 2 * Math.PI / 5.5) + 26 * (1 - enter) - 22 * leave;
+  const pitch = 4 + 1.2 * Math.sin(t * 2 * Math.PI / 7 + 1) + 14 * (1 - enter);
+  let punch = 0; if (cur >= 0 && TAPS[S[cur][0]]) { const tt = S[cur].t + S[cur].d - 1.1; const q = prog(t, tt - 0.5, 1.2); punch = 0.035 * Math.sin(Math.PI * q); }
+  $('phone').style.transformOrigin = '50% 40%';
+  $('phone').style.transform = `perspective(2600px) translate(0px,${(1 - enter) * 900 + leave * 1100 + bob}px) rotateY(${yaw}deg) rotateX(${pitch}deg) scale(${push + punch})`;
+  // glass glare at every new screen
+  let gl = -1; if (cur >= 0) { gl = prog(t, S[cur].t - 0.15, 0.8); } $('glare').style.backgroundPosition = `${(gl <= 0 || gl >= 1) ? -400 : 150 - 150 * io(gl) * 1.0}% 0`;
+  $('glare').style.opacity = gl > 0 && gl < 1 ? 1 : 0;
+  // red sweep across the background at every scene change
+  const sw = $('sweep'); let sv = -1; S.forEach((s, i) => { if (i) { const q = prog(t, s.t - 0.45, 0.6); if (q > 0 && q < 1) sv = q; } });
+  sw.style.display = sv > 0 ? 'block' : 'none'; if (sv > 0) sw.style.transform = `translateX(${-500 + 2100 * io(sv)}px) skewX(-18deg)`;
+  // particles drift up
+  PT.forEach((p, k) => { const y = ((p.y - t * p.v) % 2000 + 2000) % 2000 - 40, x = p.x + 30 * Math.sin(t / 2.3 + p.ph);
+    PTS[k].style.transform = `translate(${x}px,${y}px) scale(${0.85 + 0.15 * Math.sin(t * 1.3 + p.ph)})`; });
+  S.forEach((s, i) => { const e = document.getElementById('sk' + i); if (!e) return; const st = s.t, en = s.t + s.d;
+    const vis = t >= st + 0.3 && t <= en; e.style.display = vis ? 'block' : 'none'; if (!vis) return;
+    const a = prog(t, st + 0.35, 0.5), o = prog(t, en - 0.35, 0.3), k = STK[s[0]];
+    e.style.transform = `rotate(${k[4] * (0.4 + 0.6 * eo(a))}deg) scale(${(0.3 + 0.7 * back(a)) * (1 - 0.3 * o)})`; e.style.opacity = clamp(a * 3) * (1 - o); });
+  // pages: slide like an app moving to the next screen
+  S.forEach((s, i) => {
+    const p = $('pg' + i), a = s.t - T / 2;      // incoming start
+    const inP = i === 0 ? 1 : io(prog(t, a, T)), outP = i === S.length - 1 ? 0 : io(prog(t, s.t + s.d - T / 2, T));
+    const vis = t >= a - 0.05 && t <= s.t + s.d + T;
+    p.style.display = vis ? 'block' : 'none'; if (!vis) return;
+    p.style.transform = `translateX(${(1 - inP) * 515 - outP * 175}px)`;
+    p.style.zIndex = i; p.lastChild.style.opacity = outP * 0.25;
+    const sp = io(prog(t, s.t + 0.9, Math.max(1.4, s.d - (TAPS[s[0]] ? 2.9 : 2.3))));
+    const tp = p.querySelector('.tap'); if (tp) { const b = TAPS[s[0]], scE = Array.isArray(s[2]) ? s[2][1] : s[2], tt = s.t + s.d - 1.1;
+      const on = t > tt - 0.6 && t < tt + 0.55; tp.style.display = on ? 'block' : 'none';
+      if (on) { const cx = (b[0] + b[2]) / 2 * K, cy = 74 + ((b[1] + b[3]) / 2 - scE) * K; tp.style.left = cx + 'px'; tp.style.top = cy + 'px';
+        const a = eo(prog(t, tt - 0.6, 0.5)), pr = prog(t, tt, 0.14), rl = prog(t, tt + 0.14, 0.12), gone = prog(t, tt + 0.3, 0.25);
+        const fg = tp.querySelector('.fg'); fg.style.transform = `translate(${150 * (1 - a)}px,${210 * (1 - a)}px) scale(${1 - 0.22 * pr + 0.22 * rl})`; fg.style.opacity = clamp(a * 1.6) * (1 - gone);
+        const rp = tp.querySelector('.rp'), r = prog(t, tt + 0.05, 0.5); rp.style.transform = `scale(${0.4 + 2.6 * eo(r)})`; rp.style.opacity = r > 0 && r < 1 ? 0.9 * (1 - r) : 0;
+        const pb = tp.querySelector('.pr'); pb.style.left = (b[0] * K - cx) + 'px'; pb.style.top = ((b[1] - scE) * K + 74 - cy) + 'px';
+        pb.style.width = (b[2] - b[0]) * K + 'px'; pb.style.height = (b[3] - b[1]) * K + 'px'; pb.style.opacity = t > tt && t < tt + 0.32 ? 1 : 0; } }
+    const sc = Array.isArray(s[2]) ? s[2][0] + (s[2][1] - s[2][0]) * sp : s[2] * sp; p.querySelector('.vp img').style.transform = `translateY(${-sc * K}px)`;
+  });
+  // titles
+  S.forEach((s, i) => {
+    const g = $('tg' + i), st = s.t, en = s.t + s.d;
+    const vis = t >= st - 0.4 && t <= en + 0.1; g.style.display = vis ? 'block' : 'none'; if (!vis) return;
+    const out = i === S.length - 1 ? prog(t, OUT_AT - 0.3, 0.4) : prog(t, en - 0.32, 0.32);
+    g.style.opacity = 1 - out; g.style.transform = `translateY(${-36 * eo(out)}px)`;
+    const e1 = eo(prog(t, st - 0.15, 0.5)); setT(g.children[0], 0, 0, 0.9 + 0.1 * back(e1), clamp(e1 * 2)); g.children[0].style.clipPath = `inset(0 ${100 - 100 * e1}% 0 0 round 999px)`;
+    [...g.children[1].children].forEach((m, k) => { const w = m.firstChild, e = eo(prog(t, st - 0.05 + k * 0.075, 0.6));
+      w.style.transform = `translateY(${105 * (1 - e)}%) rotate(${6 * (1 - e)}deg)`; w.style.filter = e < 1 ? `blur(${(1 - e) * 8}px)` : 'none'; });
+    
+  });
+  // chips
+  S.forEach((s, i) => {
+    const c = $('ch' + i), st = s.t, en = s.t + s.d; const vis = t >= st && t <= en + 0.05; c.style.display = vis ? 'block' : 'none'; if (!vis) return;
+    const out = i === S.length - 1 ? prog(t, OUT_AT - 0.3, 0.35) : prog(t, en - 0.4, 0.38);
+    [...c.children].forEach((ch, k) => { const e = prog(t, st + 0.55 + k * 0.48, 0.45);
+      ch.style.transform = `translateX(${80 * (1 - eo(e)) - 40 * eo(out)}px) scale(${0.92 + 0.08 * back(e)})`; ch.style.opacity = eo(e) * (1 - out);
+      const ic = ch.firstChild, e2 = prog(t, st + 0.75 + k * 0.48, 0.4); ic.style.transform = `scale(${0.3 + 0.7 * back(prog(t, st + 0.6 + k * 0.48, 0.4))})`;
+      const pa = ic.querySelector('path'); if (pa) pa.style.strokeDashoffset = 30 * (1 - eo(e2)); });
+  });
+  // intro
+  const hk = $('hook'); hk.style.display = t < HOOK + 0.2 ? 'flex' : 'none';
+  [['q1', NARR.q[0]], ['q2', NARR.q[1]], ['q3', NARR.q[2]]].forEach(([id, at]) => { const e = prog(t, at, 0.45); const el = $(id);
+    el.style.transform = `translateX(${-120 * (1 - eo(e))}px) scale(${0.85 + 0.15 * back(e)})`; el.style.opacity = clamp(e * 2.5);
+    const k = +id[1] - 1, sk = io(prog(t, HOOK - 0.95 + k * 0.09, 0.3)); $('s' + id).style.backgroundSize = `${sk * 100}% 9px`; });
+  const ii = $('intro'); const wipe = io(prog(t, INTRO - 0.75, 0.8)), burst = io(prog(t, HOOK - 0.5, 0.6));
+  ii.style.display = wipe >= 1 || burst <= 0 ? 'none' : 'flex';
+  ii.style.clipPath = burst < 1 ? `circle(${burst * 120}% at 50% 50%)` : `inset(0 0 ${wipe * 100}% 0)`;
+  if (wipe < 1 && burst > 0) {
+    const H = HOOK - 0.2;
+    ipath.style.strokeDashoffset = IL * (1 - io(prog(t, H + 0.1, 1.3)));
+    const a = prog(t, H + 0.2, 0.7); $('iicon').style.transform = `scale(${0.55 + 0.45 * back(a)}) rotate(${-12 * (1 - eo(a))}deg)`; $('iicon').style.opacity = clamp(a * 2);
+    $('ish').style.backgroundPosition = `${150 - 150 * io(prog(t, H + 0.9, 0.9))}% 0`;
+    $('irays').style.transform = `rotate(${t * 9}deg) scale(${0.6 + 0.4 * eo(prog(t, H, 1))})`; $('irays').style.opacity = clamp(prog(t, H, 0.6));
+    [['ip1', 0], ['ip2', 0.8]].forEach(([id, d]) => { const q = ((t - H - 0.4 - d) % 1.6 + 1.6) % 1.6 / 1.6, on = t > H + 0.4 + d; const e = $(id);
+      e.style.width = e.style.height = '300px'; e.style.left = '390px'; e.style.top = '500px'; e.style.transform = `scale(${1 + 1.4 * eo(q)})`; e.style.opacity = on ? 0.7 * (1 - q) : 0; });
+    [...$('it1').children].forEach((l, k) => { const e = eo(prog(t, H + 0.85 + k * 0.04, 0.5)); l.style.transform = `translateY(${60 * (1 - e)}px) scale(${0.7 + 0.3 * back(e)})`; l.style.opacity = e; l.style.filter = e < 1 ? `blur(${(1 - e) * 10}px)` : 'none'; });
+    [['it0', H + 0.65], ['it2', H + 1.35], ['it4', H + 1.85]].forEach(([id, at]) => { const e = eo(prog(t, at, 0.55)); setT($(id), 0, 40 * (1 - e), 1, e); });
+    $('iline').style.transform = `translateY(${-30 * wipe}px)`;
+  }
+  // outro
+  const oo = $('outro'); const rise = io(prog(t, OUT_AT - 0.1, 0.8));
+  oo.style.display = rise <= 0 ? 'none' : 'flex'; oo.style.clipPath = `inset(${(1 - rise) * 100}% 0 0 0)`;
+  if (rise > 0) {
+    const o = OUT_AT; const a = prog(t, o + 0.45, 0.7); $('oicon').style.transform = `scale(${0.6 + 0.4 * back(a)}) rotate(${12 * (1 - eo(a))}deg)`; $('oicon').style.opacity = clamp(a * 2);
+    $('osh').style.backgroundPosition = `${150 - 150 * io(prog(t, o + 1.1, 0.9))}% 0`;
+    $('orays').style.transform = `rotate(${-t * 8}deg)`; $('orays').style.opacity = clamp(prog(t, o + 0.3, 0.8));
+    [['op1', 0], ['op2', 0.8]].forEach(([id, d]) => { const q = ((t - o - 0.6 - d) % 1.6 + 1.6) % 1.6 / 1.6, on = t > o + 0.6 + d; const e = $(id);
+      e.style.width = e.style.height = '210px'; e.style.left = '435px'; e.style.top = '330px'; e.style.transform = `scale(${1 + 1.5 * eo(q)})`; e.style.opacity = on ? 0.6 * (1 - q) : 0; });
+    const us = ((t - o - 1.6) % 2.4 + 2.4) % 2.4 / 0.9; $('ush').style.backgroundPosition = `${t > o + 1.6 && us < 1 ? 150 - 150 * io(us) : -300}% 0`;
+    [...$('ot5').children].forEach((sp, k) => { const e = prog(t, o + 2.4 + k * 0.12, 0.45); sp.style.transform = `scale(${0.4 + 0.6 * back(e)})`; sp.style.opacity = clamp(e * 2); });
+    [['ot1', o + 0.8], ['ot3', o + 1.25], ['ot4', o + 1.9], ['ot6', o + 2.8]].forEach(([id, at]) => { const e = eo(prog(t, at, 0.6)); setT($(id), 0, 40 * (1 - e), 1, e); });
+    const pulse = 1 + 0.025 * Math.sin(Math.max(0, t - o - 2) * 2 * Math.PI / 1.6); $('ot3').style.transform += ` scale(${pulse})`;
+  }
+};
+window.ready = (async () => { await document.fonts.ready; await Promise.all([...document.images].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; }))); S.forEach((s, i) => { const c = $('ch' + i); c.style.display = 'block'; c.style.top = Math.round(1150 - (c.offsetHeight - 24) / 2) + 'px'; }); seek(0); return TOTAL; })();
+</script></body></html>

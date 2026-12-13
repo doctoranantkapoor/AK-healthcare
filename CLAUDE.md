@@ -54,7 +54,8 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium) and `crawl.js` (every page in Chromium) → "ALL PASSED".
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops` and `crawl.js` (every page in Chromium) → "ALL PASSED".
+  `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
 - **Improvement run, 3 times a day** (owner's request 2026-12-07: "compare it every day and see what to add", later
@@ -145,8 +146,38 @@ with each time zone, language and `x-vercel-ip-country`). Fixed:
 - **Prescription note** (`rx_note`, under the notes of a patient abroad: IP country, phone clock or a `+` phone number):
   "The medicine names here are the ones sold in India. Before you buy anything, show this prescription to a local
   doctor or pharmacist". Protects the doctor.
-- Not built (owner decisions): prices shown in the patient's currency (money), full Nepali/Russian app text (large).
-  Tests: `tests/test_world.py` (71 incl. `world_pw.js`).
+- Tests: `tests/test_world.py` (74 incl. `world_pw.js`).
+
+## Place, money, own-time booking, languages, "Other" boxes, shop finder (owner 2026-12-08; on the branch, going live after the video)
+Migration `20261208120000_patient_place_languages` (to apply right before the deploy).
+- **Where the patient lives** (`ak_place.py`): sign-up asks country, state/region, city and full address (compulsory;
+  `profiles.country/region/city/address`); existing patients are asked once at `/my-place` (`gate()`; owners never).
+  With "Confirm email" on, sign-up returns no session, so the place is asked at `/my-place` after the first sign-in.
+  The account's country makes the patient international (₹2,500 video fee) without asking, picks the emergency number
+  (`ak_world.SOS`) and the suggested language. Each booking keeps `patient_country/place/address/tz`; the clinic's
+  booking card shows "From: …", the patient's own time and the address.
+- **Money**: patients outside India see "≈ 27 USD" next to rupee prices (rates from open.er-api.com, daily, cached;
+  attribution link). **Payment itself stays in rupees** (Cashfree); a foreign card needs Cashfree International payments.
+- **Own time**: booking boxes show the patient's local time next to India time. **Video calls only 9 AM–8 PM India time**
+  (DB trigger `bookings_day_hours`; staff can still move one).
+- **Languages** (`ak_lang.py`): Hindi stays the hand-made dictionary. ~80 other languages (`LANGS`) + any typed "Other
+  language" are AI-translated the first time someone opens a page, stored in `i18n_text` (`i18n_get`/`i18n_counts`;
+  only the server writes via `i18n_put` with `APP_PAY_SECRET`) and shared. Only the app's own source strings are sent
+  (`known()`), never patient text; a translation that adds numbers is refused. "Translated by AI" note + link to English.
+  The country's or Indian state's main language is offered once (banner) and listed first on /language.
+- **"Other" boxes**: every "Other" choice opens a typed box (`care_team.role_other`, `reports.kind_other`,
+  `family_members.relation_other/sex_other`, `insurance_policies.kind_other`).
+- **Medicine shops** (`ak_shops.py`, replaced the OpenStreetMap search that was often "busy"): Google Maps embed of
+  medical stores near the patient or a typed town, worldwide, route drawn in the app. With the Vercel env var
+  `GOOGLE_MAPS_KEY` (Places API (New) + Routes API, made by the owner in Google Cloud; **not set yet**) it also lists
+  open/closed, hours, phone and minutes by car, two-wheeler, walking and running (walking route at 8 km/h).
+- Tests: `test_place.py` (53), `test_lang.py` (36), `test_shops.py` (32, + `shops_pw.js`).
+
+## App video (2026-12-08, sent to the owner 2026-12-13) — `store/video/`
+2 min 26 s, 1080×1920, English only (owner: "no hindi in it"; other languages via subtitles), Kokoro TTS voice-over
+(Apache-2.0, voice `af_heart`), music made from scratch with numpy, phone screens captured from the test harness with the
+sample patient "Riya Sharma" (no real patient data). `store/video/README.md` explains how to remake it (`make.sh` mixes
+and joins). The MP4, English .srt, caption and thumbnail were sent to the owner; the MP4 is not in the repo.
 
 ## Family, emergency card, BMI, camera test, share (2026-12-02) — `ak_tools.py`
 - `/family`: up to 10 family members (trigger `family_members_limit`; own rows only). Booking forms on /visits and
@@ -563,7 +594,7 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   20261203140000_abha_insurance_articles_mind_food, 20261206120000_membership, 20261206150000_owner_fingerprint_lock,
   20261206170000_sleep_activity, 20261207060000_more_owners_shared_chats, 20261207080000_owners_only_existing_accounts,
   20261207120000_delete_my_account, 20261207140000_feedback_to_chandni, 20261208060000_visit_notes_care,
-  20261208100000_patient_time_zone.
+  20261208100000_patient_time_zone, 20261208120000_patient_place_languages.
 - **Feedback goes to Chandni Kapoor (owner 2026-12-07: "all the feedbacks and all the problems")**: every message on
   /feedback (problems, ideas, praise, contact and payment questions) pushes "📝 <kind>" + sender + first 110 characters
   to `A.FEEDBACK_TO` = chandnikapoor.mbd@gmail.com (`fb_alert()`; arrives only on phones where she turned on
@@ -579,7 +610,10 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   SMTP Settings; the address is in that dashboard, not here). Supabase's email limit went from 2/hour to 30/hour. The owner
   tested /forgot and the email arrived. Supabase warns Gmail is for personal mail: if emails start landing in spam or the
   volume grows (Gmail ≈ 500/day), move to Resend/Brevo with DNS records on akhealthcare.site (DNS is at GoDaddy; Vercel
-  holds no records). Sign-up "Confirm email" is still off; turning it on needs the sign-up page to say "check your email".
+  holds no records). **Sign-up "Confirm email" is ON since about 2026-12-10** (switched on in Supabase, not by code; the
+  AK Healthcare Gmail's Sent folder shows the confirmation emails). On 10 Dec one patient's confirmation bounced because
+  the address was typed wrong, so since 13 Dec the page after sign-up (`check_email_page()`) shows the address the link
+  went to, with "Is this address wrong? … Create the account again". Unconfirmed accounts can't sign in.
 
 ## App features (routes in ak_app.py)
 Dashboard, vitals (incl. Bluetooth live readings), sugar log, medicines + dose tracking, visits/appointments, care team,

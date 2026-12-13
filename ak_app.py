@@ -850,6 +850,18 @@ def sign_err(r, up):
  if "valid email" in low or "invalid email" in low or "email address" in low and "invalid" in low:
   return "Please check your email address."
  return m
+def check_email_page(email):
+ """After sign-up when Supabase must confirm the email first. Shows the address the link went to, so a typo is seen at
+ once (10 Dec 2026: a patient's confirmation email bounced because the address was typed wrong)."""
+ body = (
+ '<div class="auth card form" id="check-email"><h1>Check your email</h1>'
+ f'<p><span>We sent a link to this address:</span><br><b class="ce-addr">{esc(email)}</b></p>'
+ '<p class="muted">Open the link to confirm your account, then sign in. Look in spam too.</p>'
+ '<a class="btn" href="/login">Sign in</a>'
+ '<p class="muted">Is this address wrong? Then the email will not reach you. Create the account again with the right address.</p>'
+ '<a class="link" href="/login?mode=up">Create the account again</a></div>'
+ )
+ return page(body)
 def login_page(up, err="", name="", email="", place=None, place_err=""):
  import ak_place  # sign-up asks where the patient lives (owner 2026-12-08: compulsory)
  name_field = f'<label>Your name<input name="name" autocomplete="name" required value="{esc(name)}"></label>' if up else ""
@@ -888,7 +900,7 @@ def login():
     return login_page(True, sign_err(r, True), name, email, kept)
    d = r.json()
    if not d.get("access_token"):
-    return go("/login", "Check your email to confirm your account, then sign in.")
+    return check_email_page(email)
    ak_place.save(place, d["access_token"], (d.get("user") or {}).get("id") or user_from(d)["id"])  # if this fails, /my-place asks again after sign-in
   else:
    r = http("POST", "/auth/v1/token", params={"grant_type": "password"}, data=json.dumps({"email": email, "password": password}))

@@ -19,7 +19,13 @@ r = anon().post(B + "/login", data={"mode": "up", "name": "Test", "email": "pwsh
 check("sign-up: 3 characters refused in plain words", "Your password needs at least 6 characters." in r.text, r.text[:300])
 r = anon().post(B + "/login", data={"mode": "up", "name": "Test", "email": "pwsimple@example.com", "password": "simple",
                                           "country": "IN", "region_in": "Uttar Pradesh", "city": "Lakhimpur", "address": "Station road 4"}, allow_redirects=False)
-check("sign-up: 6 small letters accepted (no capital/number/symbol needed)", r.status_code in (302, 303) and "/login" in r.headers.get("Location", ""), (r.status_code, r.text[:200]))
+check("sign-up: 6 small letters accepted (no capital/number/symbol needed)", r.status_code == 200 and 'id="check-email"' in r.text, (r.status_code, r.text[:200]))
+# "Confirm email" is on (since 10 Dec 2026): the page shows the address the link went to, so a typo is seen at once
+check("sign-up: 'Check your email' shows the address", "We sent a link to this address:" in r.text and "pwsimple@example.com" in r.text, r.text[:300])
+check("sign-up: a wrong address can be fixed", "Is this address wrong?" in r.text and 'href="/login?mode=up"' in r.text and 'href="/login"' in r.text)
+r = anon().post(B + "/login", data={"mode": "up", "name": "Test", "email": "<b>x@example.com", "password": "simple",
+                                          "country": "IN", "region_in": "Uttar Pradesh", "city": "Lakhimpur", "address": "Station road 4"})
+check("sign-up: the address is escaped on the page", "<b>x@example.com" not in r.text, r.text[:300])
 
 rs = anon().get(B + "/reset").text
 check("reset page: one plain hint", "At least 6 characters" in rs and "minlength=6" in rs, rs[:300])
