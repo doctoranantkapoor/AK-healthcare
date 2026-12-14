@@ -5,8 +5,8 @@
   `doctor_profiles` table (supabase/migrations/20261202100000_doctor_profiles.sql). Everyone can read it; only the
   owner accounts can change it, at `/doctors/<key>/edit`. Nothing is pre-filled and empty fields are hidden:
   never invent a doctor's qualifications or experience.
-- Photos: none yet. The owner will send them; put them at `public/photos/<key>.jpg` (square, ~400 px) and add the key
-  to `PHOTOS`; then they show everywhere (`avatar()`); until then the initials circle is shown. (Vercel serves public/
+- Photos (sent by the owner 2026-12-13): `public/photos/<key>.jpg` (square, 480 px, face and white coat), listed in
+  `PHOTOS`; `avatar()` shows them everywhere. A new photo: replace the file and bump `PHOTO_V`. (Vercel serves public/
   from its CDN and leaves it out of the app, so the app can't check whether the file is there.)
 - Never show phone numbers or emails here.
 """
@@ -62,12 +62,13 @@ def prof(key):
     return profiles().get(key) or {}
 
 
-PHOTOS = set()  # e.g. {"anil", "sid"} once public/photos/anil.jpg and sid.jpg exist
+PHOTOS = {"anil", "sid"}  # public/photos/anil.jpg and sid.jpg (owner 2026-12-13)
+PHOTO_V = "1"  # bump when a photo file changes, so phones fetch the new one
 
 
 def photo(key):
     """Web address of the doctor's photo, or None while there is none."""
-    return f"/photos/{key}.jpg" if key in PHOTOS else None
+    return f"/photos/{key}.jpg?v={PHOTO_V}" if key in PHOTOS else None
 
 
 def avatar(key, cls="dav"):

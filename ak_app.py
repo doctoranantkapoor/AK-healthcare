@@ -3308,6 +3308,17 @@ STORE_SHOTS = [{"src": f"/shots/{k}-{i}-{w}x{h}.png", "sizes": f"{w}x{h}", "type
                for i in range(1, count + 1)]
 
 
+@app.get("/photos/<name>")
+def doctor_photo(name):
+ """Local test runs only: on Vercel, public/photos/ is served by the CDN before the app is asked."""
+ p = os.path.join(PUBLIC_DIR, "photos", name)
+ if not re.fullmatch(r"(anil|sid)\.jpg", name) or not os.path.isfile(p):
+  return ("", 404)
+ r = app.response_class(open(p, "rb").read(), mimetype="image/jpeg")
+ r.headers["Cache-Control"] = "public, max-age=86400"
+ return r
+
+
 @app.get("/shots/<name>")
 def store_shot(name):
  p = os.path.join(PUBLIC_DIR, "shots", name)

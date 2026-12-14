@@ -146,7 +146,7 @@ check("receipt/list label international", "International video call" in text(get
 r = post(s("tok-p2"), "/book", {"service": "sid", "when": when, "phone": "9876543211"})
 bid3 = int(r.headers["Location"].rsplit("/", 1)[1])
 t = text(get(p2, f"/booking/{bid3}"))
-check("p2 (member, 15%) Dr. Siddharth ₹765", "₹765" in t, t[:500])
+check("p2 (member, 15%) Dr. Siddharth ₹213 (₹250 less 15%)", "₹213" in t, t[:500])
 
 # ---- owner stats, switch off: member keeps benefits, others see nothing
 t = text(get(o1, "/membership/settings"))

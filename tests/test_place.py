@@ -82,7 +82,7 @@ check("the money line says you pay in rupees and credits the rates", "You pay in
       and "exchangerate-api.com" in t)
 check("nobody is asked 'India or international?'", "India or international" not in t and "Are you from India" not in t)
 t_in = G(s("tok-p1", place="IN-UP"), "/telehealth").text
-check("a patient in India sees only rupees", "₹1,200" in t_in and "≈" not in t_in and "Rates By Exchange Rate API" not in t_in)
+check("a patient in India sees only rupees", "₹1,500" in t_in and "≈" not in t_in and "Rates By Exchange Rate API" not in t_in)
 check("a visitor in Nepal sees rupees",
       "NPR" in G(s(cc="NP"), "/pricing").text or "NPR" in G(s(cc="NP"), "/abroad").text)
 

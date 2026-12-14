@@ -33,12 +33,12 @@ USERS = {"tok-s1": {"id": "44444444-4444-4444-8444-444444444444", "email": "rece
          "tok-n1": {"id": "99999999-9999-4999-8999-999999999999", "email": "abroad@example.com", "name": "Anna Petrova"}}
 NOW = lambda: datetime.now(timezone.utc)
 BOOK = {"id": 1, "user_id": "11111111-1111-4111-8111-111111111111", "patient_name": "Test Patient", "kind": "video", "doctor": "Dr. Anil Kapoor",
-        "starts_at": NOW().isoformat(), "amount": 1200, "status": "confirmed", "utr": None, "room": None, "pay_id": "cf_123",
+        "starts_at": NOW().isoformat(), "amount": 1500, "status": "confirmed", "utr": None, "room": None, "pay_id": "cf_123",
         "contact_phone": "9999999999", "paid_at": NOW().isoformat(), "created_at": NOW().isoformat()}
-B2 = dict(BOOK, id=2, kind="appointment", doctor="Dr. Siddharth Kapoor", starts_at=(NOW() + timedelta(days=1, hours=2)).isoformat(), amount=900, status="awaiting_payment", pay_id=None, paid_at=None)
+B2 = dict(BOOK, id=2, kind="appointment", doctor="Dr. Siddharth Kapoor", starts_at=(NOW() + timedelta(days=1, hours=2)).isoformat(), amount=250, status="awaiting_payment", pay_id=None, paid_at=None)
 B3 = dict(BOOK, id=3, kind="appointment", doctor="Dr. Anil Kapoor", starts_at=(NOW() + timedelta(days=2, hours=3)).isoformat(), amount=1000, status="confirmed", pay_id="cf_456")
-B4 = dict(BOOK, id=4, kind="video", doctor="Dr. Anil Kapoor", starts_at=(NOW() + timedelta(hours=3, minutes=20)).isoformat(), amount=1200, status="confirmed", pay_id="cf_789")
-B5 = dict(BOOK, id=5, kind="appointment", doctor="Dr. Siddharth Kapoor", starts_at=(NOW() - timedelta(hours=3)).isoformat(), amount=900, status="confirmed", pay_id="cf_999")
+B4 = dict(BOOK, id=4, kind="video", doctor="Dr. Anil Kapoor", starts_at=(NOW() + timedelta(hours=3, minutes=20)).isoformat(), amount=1500, status="confirmed", pay_id="cf_789")
+B5 = dict(BOOK, id=5, kind="appointment", doctor="Dr. Siddharth Kapoor", starts_at=(NOW() - timedelta(hours=3)).isoformat(), amount=250, status="confirmed", pay_id="cf_999")
 B6 = dict(BOOK, id=6, kind="appointment", doctor="Dr. Anil Kapoor", starts_at=(NOW() + timedelta(minutes=50)).isoformat(), amount=1000, status="confirmed", pay_id="cf_606")
 EXTRA = {2: B2, 3: B3, 4: B4, 5: B5} if os.environ.get("EXTRA") else {}
 if os.environ.get("NEWF"): EXTRA[6] = B6
@@ -642,12 +642,19 @@ def fake_http(method, path, token=None, **kw):
         n_ = NOW()
         disc = max([m["discount"] for m in S.get("members", []) if m["user_id"] == u["id"] and m["status"] == "active"
                     and datetime.fromisoformat(m["starts_at"]) <= n_ < datetime.fromisoformat(m["ends_at"])] or [0])
+        # mirrors the new-fee check in bookings_insert_guard (owner 2026-12-13): only today's fees on a new booking
+        fee_ok = ((row["kind"] == "video" and row["doctor"] == "Dr. Anil Kapoor" and row["amount"] in (1500, 2500))
+                  or (row["kind"] == "video" and row["doctor"] == "Dr. Siddharth Kapoor" and row["amount"] in (500, 2500))
+                  or (row["kind"] == "appointment" and row["doctor"] == "Dr. Anil Kapoor" and row["amount"] == 1000)
+                  or (row["kind"] == "appointment" and row["doctor"] == "Dr. Siddharth Kapoor" and row["amount"] == 250))
+        if not fee_ok: return R({"message": "That fee is not right for this booking"}, 400)
         row["member_discount"] = disc
         if disc: row["amount"] = int(row["amount"] * (100 - disc) / 100 + 0.5)
         dd = lambda base: int(base * (100 - disc) / 100 + 0.5)
-        ok_amt = ((row["kind"] == "video" and row["doctor"] == "Dr. Anil Kapoor" and row["amount"] in (dd(1200), dd(2500)))
+        ok_amt = ((row["kind"] == "video" and row["doctor"] == "Dr. Anil Kapoor" and row["amount"] in (dd(1500), dd(2500), dd(1200)))
+                  or (row["kind"] == "video" and row["doctor"] == "Dr. Siddharth Kapoor" and row["amount"] in (dd(500), dd(2500)))
                   or (row["kind"] == "appointment" and row["doctor"] == "Dr. Anil Kapoor" and row["amount"] == dd(1000))
-                  or (row["kind"] == "appointment" and row["doctor"] == "Dr. Siddharth Kapoor" and row["amount"] == dd(900)))
+                  or (row["kind"] == "appointment" and row["doctor"] == "Dr. Siddharth Kapoor" and row["amount"] in (dd(250), dd(900))))
         ph = row.get("contact_phone")
         ok_ph = ph is None or _re.fullmatch(r"[0-9]{10}", ph) or _re.fullmatch(r"\+[1-9][0-9]{7,14}", ph)
         if not ok_amt or not ok_ph: return R({"message": "new row violates check constraint"}, 400)
