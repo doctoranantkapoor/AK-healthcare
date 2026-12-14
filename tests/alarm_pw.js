@@ -9,7 +9,9 @@ async function ctx(b, who, lang) {
   const c = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'en-IN', timezoneId: 'Asia/Kolkata' });
   const ck = [{ name: 'aklq', value: '1', url: BASE }, { name: 'akl', value: lang || 'en', url: BASE }];
   if (who) ck.push({ name: 'who', value: who, url: BASE }, { name: 'at', value: 'x', url: BASE });
-  await c.addCookies(ck); const p = await c.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); return [c, p, errs];
+  await c.addCookies(ck); const p = await c.newPage(); const errs = [];
+  // Chrome's own note when a link is tapped while the page-change animation still runs (the page opens normally)
+  p.on('pageerror', e => { if (!/^Transition was aborted because of invalid state/.test(e.message)) errs.push(e.message); }); return [c, p, errs];
 }
 (async () => {
   // the phone has already allowed sound for the app (an installed app, or after the first tap)

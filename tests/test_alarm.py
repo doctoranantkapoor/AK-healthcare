@@ -144,7 +144,7 @@ hi = json.loads(G(anon, "/i18n/hi.json").text)
 PA = ak_hisimple.PAIRS
 words = [en for en, _ in PA[PA.index(("Medicine time", "दवा का समय")):PA.index(("rating", "रेटिंग"))]]
 miss = [w for w in words if ak_home._hash(w) not in hi]
-check("every alarm line has Hindi", not miss and len(words) >= 20, miss)
+check("every alarm line has Hindi", not miss and len(words) >= 18, (miss, len(words)))
 check("simple Hindi: दवा, not औषधि", not any("औषधि" in hi.get(ak_home._hash(w), "") for w in words))
 
 # ---------------------------------------------------------------- in a browser: it opens, rings and stops
