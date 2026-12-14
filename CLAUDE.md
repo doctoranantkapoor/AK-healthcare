@@ -193,7 +193,9 @@ and joins). The MP4, English .srt, caption and thumbnail were sent to the owner;
   video-call card lines with the doctor's name. `LG_JS` now also translates textarea placeholders.
 - **"अकाउंट", not "खाता"** (owner 2026-12-13): `hi_json()` turns the whole word खाता/खाते/खातों into अकाउंट in every
   Hindi line (`_KHATA`; words that only contain the letters, like दिखाते, stay). Sign-up button: "अकाउंट बनाएँ".
-- **Update 2026-12-14: 52 s, 13 steps.** Owner 2026-12-13: "you can also book from the app, and by calling 9415232231"
+- **Update 2026-12-14: 58 s, 13 steps.** Owner 2026-12-14: "the two photos of the doctors should be in the video" →
+  a full-screen "हमारे डॉक्टर" scene right after the logo (both photos large, names, roles, own voice line), and both
+  photos small next to the phone number on the end screen. Owner 2026-12-13: "you can also book from the app, and by calling 9415232231"
   and "add the photos I sent". New step 4 "फ़ोन से भी बुकिंग" (screen `callbook`: both doctors with photos and the new
   fees, then "📞 फ़ोन करके अपॉइंटमेंट 94152 32231"), the number also on the end screen, and step 3 shows the two
   doctors' photos as big cards. **That number (one of the two in `PRIVATE_PHONES`) appears ONLY in the video, at the

@@ -1,4 +1,4 @@
-# Hindi patient guide video (52 s, 13 steps; first made 2026-12-13, updated 2026-12-14)
+# Hindi patient guide video (58 s, 13 steps; first made 2026-12-13, updated 2026-12-14)
 
 Owner's request: the whole video in very simple Hindi (voice, words on screen and the app screens), 45 seconds, a
 guide that shows patients how to use every main part of the app. Same day, later: say "अकाउंट" (not "खाता"), leave
@@ -9,6 +9,9 @@ appointment" and "add the photos I sent you": a new step 4 (`callbook`: both doc
 fees, then the phone number with a call button; the screen is the app's own page with that card put in by
 `capture_hi.js`), the number on the end screen too, and step 3 shows the two doctors' photos as big cards (`ph/`
 holds copies of `public/photos/*.jpg`). The number is only in this video: the app itself never shows it.
+2026-12-14, owner: "the two photos of the doctors should be in the video": a full-screen "हमारे डॉक्टर" scene
+right after the logo (2.9–9.15 s, own voice line) with both photos large (`ph/anil_big.jpg`, `ph/sid_big.jpg`, the
+1000 px crops), names and roles, and both photos small next to the phone number on the end screen.
 So there are two files with the same sound:
 
 - `AK-Healthcare-Hindi-guide.mp4`: 1080×1920 (phones), from `stage_hi.html`
@@ -24,10 +27,11 @@ folder is `/tmp/claude-0/video/`, see `../README.md`; `lib/` and the Kokoro mode
 2. `node capture_hi.js` — the screens in Hindi (cookie `akl=hi`), plus `boxes.json` with each tapped button's place.
    The chat is captured as the phone shows it (between the header and the tabs) so the 🎤 button is in the picture.
 3. `python3 narrate_hi.py hf_alpha 1.0` — one voice line per step (`vo/<n>.wav`), then `python3 build_hi.py` makes
-   `narr_hi.js` and `voice_hi.wav` (intro 2.9 s, each step = its line + an equal gap, outro from 47.6 s, 52.1 s).
-   Before step 4 copy the photos: `mkdir -p ph && cp <repo>/public/photos/{anil,sid}.jpg ph/`.
+   `narr_hi.js` and `voice_hi.wav` (logo 0–2.9 s, doctors 2.9–9.15 s, each step = its line + an equal gap, outro from 53.85 s, 58.35 s).
+   Before step 4 copy the photos: `mkdir -p ph && cp <repo>/public/photos/{anil,sid}.jpg ph/`, plus larger square
+   crops of the owner's originals as `ph/anil_big.jpg` and `ph/sid_big.jpg` (about 1000 px) for the doctors scene.
 4. `node preview_hi.js <seconds…>` / `node preview_tv.js <seconds…>` for check frames (`preview_hi.js` also writes
-   `events.json` for the sound effects), `python3 ../music2.py 0.6 2.9 47.6 52.1 && cp ../music2.wav music_hi.wav` (music), `python3 sfx_hi.py`.
+   `events.json` for the sound effects), `python3 ../music2.py 0.6 9.15 53.85 58.35 && cp ../music2.wav music_hi.wav` (music), `python3 sfx_hi.py`.
 5. `node render_hi.js && ./make_hi.sh` (phone), then `node render_tv.js && ./make_tv.sh` (TV/laptop; reuses `mix.wav`).
 
 No real patient data: "रिया शर्मा" is a made-up sample patient in the test backend.

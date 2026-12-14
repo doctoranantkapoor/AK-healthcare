@@ -105,6 +105,19 @@ html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:var(--b
 .feat{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 14px;width:1760px}
 .feat span{background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.28);border-radius:999px;padding:10px 26px;font-weight:700;font-size:34px}
 </style>
+<style>
+#idocs{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;z-index:3}
+#ilogo{display:flex;flex-direction:column;align-items:center;will-change:transform}
+.drow{display:flex}
+.dcard{display:flex;flex-direction:column;align-items:center;will-change:transform}
+.dph{border-radius:50%;overflow:hidden;border:10px solid #fff;background:#fff;box-shadow:0 0 0 12px rgba(255,255,255,.18),0 36px 70px rgba(60,0,0,.45)}
+.dph img{width:100%;height:100%;object-fit:cover;display:block;will-change:transform}
+.dn{font-family:Dev;font-weight:800;white-space:nowrap}
+.dr{font-weight:700;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.35);border-radius:999px}
+.oav{display:inline-flex}.oav img{border-radius:50%;border:4px solid #fff;object-fit:cover;box-shadow:0 8px 20px rgba(60,0,0,.35)}
+#dt{font-size:96px;margin-bottom:46px}.drow{gap:180px}.dcard{width:520px}.dph{width:360px;height:360px}
+.dn{font-size:56px;margin-top:34px}.dr{font-size:38px;margin-top:12px;padding:6px 28px}#dp{margin-top:50px}
+.oav img{width:72px;height:72px}.oav img+img{margin-left:-20px}</style>
 <style>#guide{font-weight:700;font-size:30px;color:var(--dark);background:#fff;border:2px solid var(--line);border-radius:999px;padding:8px 24px}
 .ov .t2{font-family:Dev}</style></head>
 <body><div id="stage">
@@ -127,6 +140,7 @@ html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:var(--b
   <svg class="line" id="iline" style="top:560px" viewBox="0 0 1080 300"><path id="ipath" d="M-20 150 H330 L370 150 L405 40 L450 270 L495 95 L530 150 H1100" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/></svg>
   <div class="rays" id="irays"></div>
   <div class="pulse" id="ip1"></div><div class="pulse" id="ip2"></div>
+  <div id="ilogo">
   <div id="iicon" class="appicon shinewrap" style="width:230px;height:230px;margin-top:0"><img src="../lib/icon.png" style="width:230px;height:230px;display:block"><div class="sh" id="ish"></div></div>
   <div id="it1" class="t1" style="font-size:120px;margin-top:36px"><span class="ltr">एके</span> <span class="ltr">हेल्थकेयर</span></div>
   <div id="it2" class="t2" style="font-size:64px;margin-top:6px;width:1400px;font-weight:700">ऐप कैसे चलाएँ</div>
@@ -134,6 +148,8 @@ html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:var(--b
   <div id="it4" class="pill" style="margin-top:36px;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.35);padding:14px 34px;font-size:38px">
    <svg width="34" height="34" viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" fill="none" stroke="#fff" stroke-width="2.2"/><circle cx="12" cy="10" r="2.6" fill="#fff"/></svg>
    कपूर क्लिनिक · पलिया कलाँ</div>
+  </div>
+  <div id="idocs"><div id="dt" class="t1">हमारे डॉक्टर</div><div class="drow"><div class="dcard" id="dc1"><div class="dph"><img src="ph/anil_big.jpg"></div><div class="dn">डॉ. अनिल कपूर</div><div class="dr">डॉक्टर</div></div><div class="dcard" id="dc2"><div class="dph"><img src="ph/sid_big.jpg"></div><div class="dn">डॉ. सिद्धार्थ कपूर</div><div class="dr">दाँतों के डॉक्टर</div></div></div><div id="dp" class="pill" style="background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.35);padding:14px 34px;font-size:38px"><svg width="34" height="34" viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" fill="none" stroke="#fff" stroke-width="2.2"/><circle cx="12" cy="10" r="2.6" fill="#fff"/></svg> कपूर क्लिनिक · पलिया कलाँ</div></div>
  </div>
 
  <div id="outro" class="ov">
@@ -149,7 +165,7 @@ html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:var(--b
     <div style="margin-top:12px;font-size:32px;font-weight:600;opacity:.88">फ़ोन, टैबलेट, लैपटॉप और टीवी पर</div></div>
   </div></div>
   <div id="ot5" class="feat" style="margin-top:38px"><span>वीडियो कॉल</span><span>क्लिनिक बुकिंग</span><span>दवा रिमाइंडर</span><span>रिपोर्ट</span><span>डॉक्टर को मैसेज</span><span>हिंदी में</span></div>
-  <div id="ot6" style="margin-top:30px;font-size:34px;font-weight:600;opacity:.92;text-align:center;line-height:1.45"><div style="font-size:46px;font-weight:800;opacity:1;margin-bottom:10px">📞 अपॉइंटमेंट: 94152 32231</div>कपूर क्लिनिक · निघासन रोड, पलिया कलाँ, खीरी (उ.प्र.)<br>जुड़ना मुफ़्त · कोई विज्ञापन नहीं</div>
+  <div id="ot6" style="margin-top:30px;font-size:34px;font-weight:600;opacity:.92;text-align:center;line-height:1.45"><div style="display:flex;align-items:center;justify-content:center;gap:22px;font-size:46px;font-weight:800;opacity:1;margin-bottom:10px"><span class="oav"><img src="ph/anil.jpg"><img src="ph/sid.jpg"></span><span>📞 अपॉइंटमेंट: 94152 32231</span></div>कपूर क्लिनिक · निघासन रोड, पलिया कलाँ, खीरी (उ.प्र.)<br>जुड़ना मुफ़्त · कोई विज्ञापन नहीं</div>
  </div>
 </div>
 <script src="../lib/qrcode.min.js"></script>
@@ -204,7 +220,7 @@ let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 214748364
 const PT = [...Array(40)].map(() => ({ x: rnd() * 1920, y: rnd() * 1080, r: 5 + rnd() * 16, v: 18 + rnd() * 40, ph: rnd() * 6.28, ring: rnd() < .35, a: .10 + rnd() * .22 }));
 $('parts').innerHTML = PT.map(p => `<i style="width:${p.r * 2}px;height:${p.r * 2}px;${p.ring ? 'border:3px solid rgba(211,47,47,' + (p.a + .1).toFixed(2) + ')' : 'background:rgba(211,47,47,' + p.a.toFixed(2) + ')'}"></i>`).join('');
 const PTS = [...$('parts').children];
-const EV = [[0.05, 'shimmer'], [INTRO - 0.6, 'whoosh']];
+const EV = [[0.05, 'shimmer'], [NARR.DOC_AT - 0.3, 'whoosh'], [NARR.DOC_AT + 0.4, 'pop'], [NARR.DOC_AT + 0.85, 'pop'], [INTRO - 0.6, 'whoosh']];
 S.forEach((s, i) => { if (i) EV.push([s.t - 0.2, 'whoosh']); s[3].forEach((x, k) => EV.push([s.t + 0.45 + k * 0.42, 'pop'])); if (TAPS[s[0]]) EV.push([tapAt(s), 'tap']); });
 EV.push([OUT_AT - 0.1, 'whooshbig']); EV.push([OUT_AT + 0.35, 'shimmer']); window.EVENTS = EV;
 const ipath = $('ipath'); const IL = ipath.getTotalLength(); ipath.style.strokeDasharray = IL;
@@ -283,6 +299,17 @@ window.seek = function (t) {
     [...$('it1').querySelectorAll('.ltr')].forEach((l, k) => { const e = eo(prog(t, H + 0.45 + k * 0.12, 0.45)); l.style.transform = `translateY(${60 * (1 - e)}px) scale(${0.7 + 0.3 * back(e)})`; l.style.opacity = e; l.style.filter = e < 1 ? `blur(${(1 - e) * 10}px)` : 'none'; });
     [['it2', H + 0.85], ['it3', H + 1.1], ['it4', H + 1.35]].forEach(([id, at]) => { const e = eo(prog(t, at, 0.45)); setT($(id), 0, 40 * (1 - e), 1, e); });
     $('iline').style.transform = `translateY(${-30 * wipe}px)`;
+
+    // owner 2026-12-14: "the two photos of the doctors should be in the video": their own scene after the logo
+    const DA = NARR.DOC_AT, lo = io(prog(t, DA - 0.3, 0.5));
+    $('ilogo').style.opacity = 1 - lo; $('ilogo').style.transform = `translateY(${-70 * lo}px) scale(${1 - 0.1 * lo})`;
+    if (lo > 0) { $('ip1').style.opacity = (1 - lo) * parseFloat($('ip1').style.opacity || 0); $('ip2').style.opacity = (1 - lo) * parseFloat($('ip2').style.opacity || 0); }
+    $('idocs').style.opacity = clamp(prog(t, DA - 0.15, 0.3)); $('iline').style.opacity = 1 - 0.8 * lo;
+    { const e = eo(prog(t, DA + 0.05, 0.5)); setT($('dt'), 0, 50 * (1 - e), 1, e); }
+    [['dc1', DA + 0.35], ['dc2', DA + 0.8]].forEach(([id, at]) => { const e = prog(t, at, 0.6), c = $(id);
+      c.style.opacity = clamp(e * 2); c.style.transform = `translateY(${90 * (1 - eo(e))}px) scale(${0.6 + 0.4 * back(e)})`;
+      c.querySelector('img').style.transform = `scale(${1 + 0.06 * prog(t, at, 6)})`; });
+    { const e = eo(prog(t, DA + 1.4, 0.5)); setT($('dp'), 0, 40 * (1 - e), 1, e); }
   }
   // outro
   const oo = $('outro'); const rise = io(prog(t, OUT_AT - 0.1, 0.7));
