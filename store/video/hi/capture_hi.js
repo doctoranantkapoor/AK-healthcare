@@ -3,19 +3,19 @@ const { chromium } = require('playwright');
 const BASE = 'http://localhost:5056', OUT = '/tmp/claude-0/video/hi/shots/';
 const PAGES = [
   ['signup', '/login?mode=up', null], ['home', '/', 'tok-p1'], ['doctor', '/doctor', 'tok-p1'], ['slot', '/doctors/anil', 'tok-p1'], ['callbook', '/doctor', 'tok-p1'], ['pay', '/booking/2', 'tok-p1'],
-  ['video', '/booking/1', 'tok-p1'], ['notes', '/notes/5', 'tok-p1'], ['meds', '/meds', 'tok-p1'], ['vitals', '/vitals', 'tok-p1'],
+  ['video', '/booking/1', 'tok-p1'], ['notes', '/notes/5', 'tok-p1'], ['meds', '/meds/alarm?m=2&s=20:00', 'tok-p1'], ['vitals', '/vitals', 'tok-p1'],
   ['helper', '/helper', 'tok-p1'], ['chat', '/chat/d/anil', 'tok-p1'], ['card', '/emergency-card', 'tok-p1'], ['shops', '/shops', 'tok-p1'],
   ['family', '/family', 'tok-p1'], ['health', '/health', 'tok-p1'], ['tele', '/telehealth', 'tok-p1'], ['visits', '/visits?service=anil#book', 'tok-p1'],
 ];
 const TG = { signup: 'form button.btn >> nth=-1', home: 'a.bigb[href="/doctor"]', doctor: 'text=बीपी, शुगर या थायरॉइड', pay: 'button:has-text("पैसे दें")',
-  video: 'a.btn[href="/call/1"] >> nth=-1', notes: 'button:has-text("रिमाइंडर में डालें")', meds: 'form[action="/meds/dose"] button >> nth=2',
+  video: 'a.btn[href="/call/1"] >> nth=-1', notes: 'button:has-text("रिमाइंडर में डालें")', meds: '.akal-ok',
   vitals: 'text=डालने के लिए दबाएँ >> nth=0', helper: 'form[action*="check"] button >> nth=0', chat: '#rec, button[aria-label*="बोलकर"], .compose button >> nth=-1',
   card: 'text=112 पर कॉल करें >> nth=0', callbook: '#cbcall', slot: '.sp-t:not(:disabled) >> nth=2', shops: 'text=गूगल मैप्स में खोलें >> nth=-1', family: 'form button.btn >> nth=0' };
 const BOX = {};
 const ONLY = process.argv[2] ? process.argv[2].split(',') : null;
 require('fs').mkdirSync(OUT, { recursive: true });
 (async () => {
-  const b = await chromium.launch({ args: ['--lang=hi-IN'] });
+  const b = await chromium.launch({ args: ['--lang=hi-IN', '--autoplay-policy=no-user-gesture-required'] });
   for (const [name, path, tok] of PAGES) {
     if (ONLY && !ONLY.includes(name)) continue;
     const c = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, locale: 'hi-IN', timezoneId: 'Asia/Kolkata',
@@ -63,7 +63,7 @@ require('fs').mkdirSync(OUT, { recursive: true });
       await p.evaluate(() => document.activeElement && document.activeElement.blur());
     }
     await p.waitForTimeout(1800);
-    await p.addStyleTag({ content: '*{animation:none!important;transition:none!important}.toast{display:none!important}' });
+    await p.addStyleTag({ content: '*{animation:none!important;transition:none!important}.toast,#dose-bn{display:none!important}' });
     await p.screenshot({ path: OUT + name + '-view.png' });
     const hdr = await p.$('header.bar'); if (hdr) await hdr.screenshot({ path: OUT + name + '-head.png' });
     const tabs = await p.$('nav.tabs'); if (tabs) await tabs.screenshot({ path: OUT + name + '-tabs.png' });

@@ -224,7 +224,9 @@ and joins). The MP4, English .srt, caption and thumbnail were sent to the owner;
   video")**: whenever a patient-visible screen changes (booking, paying, calls, medicines …), recapture that step and remake
   BOTH Hindi videos (phone 1080×1920 + TV/laptop 1920×1080) and send them to the owner; the improvement runs do this too.
   It is a **patient guide, not an ad** (owner, same day). End screen: **"आज ही इस ऐप का इस्तेमाल करें"** (owner: remove
-  "मुफ़्त"; no "free" anywhere at the end). 2026-12-14: 14 steps, 66 s (new step 4 "दिन और समय चुनें" = tap-a-time booking, voice "आज, कल या परसों का दिन
+  "मुफ़्त"; no "free" anywhere at the end). **Since 2026-12-14 evening** the end screen first says, in gold and in the voice, **"अब अपॉइंटमेंट
+  लेना हुआ और आसान, एके हेल्थकेयर में"** (owner's line), then "आज ही इस ऐप का इस्तेमाल करें"; 71.4 s; wine colours and the
+  white-leaf logo, like the app. 2026-12-14: 14 steps, 66 s (new step 4 "दिन और समय चुनें" = tap-a-time booking, voice "आज, कल या परसों का दिन
   चुनें। फिर ग्यारह से एक, या तीन से पाँच बजे का, खाली समय दबाएँ।", tomorrow's 10 times with 2 booked;
   the video-call step adds "फ़ोन पूछे तो ‘Allow’ दबाएँ", a tip every other app's guide video gives).
 - Hindi app video (2026-12-13, 45 s, 60 fps), a patient's guide in **12 steps** (owner, same day: no "ask the AI" step;

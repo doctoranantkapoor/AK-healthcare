@@ -27,11 +27,11 @@ folder is `/tmp/claude-0/video/`, see `../README.md`; `lib/` and the Kokoro mode
 2. `node capture_hi.js` — the screens in Hindi (cookie `akl=hi`), plus `boxes.json` with each tapped button's place.
    The chat is captured as the phone shows it (between the header and the tabs) so the 🎤 button is in the picture.
 3. `python3 narrate_hi.py hf_alpha 1.0` — one voice line per step (`vo/<n>.wav`), then `python3 build_hi.py` makes
-   `narr_hi.js` and `voice_hi.wav` (logo 0–2.9 s, doctors 2.9–9.15 s, each step = its line + an equal gap, outro from 61.25 s, 66.45 s).
+   `narr_hi.js` and `voice_hi.wav` (logo 0–2.9 s, doctors 2.9–9.15 s, each step = its line + an equal gap, outro from 61.25 s, 71.4 s: first the gold line, then the old end line).
    Before step 4 copy the photos: `mkdir -p ph && cp <repo>/public/photos/{anil,sid}.jpg ph/`, plus larger square
    crops of the owner's originals as `ph/anil_big.jpg` and `ph/sid_big.jpg` (about 1000 px) for the doctors scene.
 4. `node preview_hi.js <seconds…>` / `node preview_tv.js <seconds…>` for check frames (`preview_hi.js` also writes
-   `events.json` for the sound effects), `python3 ../music2.py 0.6 9.15 61.25 66.45 && cp ../music2.wav music_hi.wav` (music), `python3 sfx_hi.py`.
+   `events.json` for the sound effects), `python3 ../music2.py 0.6 9.15 61.25 71.4 && cp ../music2.wav music_hi.wav` (music), `python3 sfx_hi.py`.
 5. `node render_hi.js && ./make_hi.sh` (phone), then `node render_tv.js && ./make_tv.sh` (TV/laptop; reuses `mix.wav`).
 
 No real patient data: "रिया शर्मा" is a made-up sample patient in the test backend.
@@ -41,3 +41,11 @@ No real patient data: "रिया शर्मा" is a made-up sample patient
 3:30 PM tomorrow for another sample patient so two times are crossed out), then the same page after a tap
 (`slot-after.png`). The end screen says "आज ही इस ऐप का इस्तेमाल करें" (no "मुफ़्त"); the video-call step tells
 patients to tap "Allow" when the phone asks.
+
+2026-12-14, evening: **new colours and a new end line.** The app moved to wine red with small marigold highlights and a
+logo with a white leaf (see "Design" in CLAUDE.md), so both stages use the wine colours and `../lib/icon.png` is the new
+512 px icon (`public/icon-512.png`). Owner: "add this line: अब अपॉइंटमेंट लेना हुआ और आसान, एके हेल्थकेयर में": voice
+line 16 in `narrate_hi.py` (the old end line is now 17), shown in gold (`#ot0`, `#FFD27A`) on the end screen above
+"आज ही इस ऐप का इस्तेमाल करें"; `build_hi.py` adds `T2` (when the second end line starts) and the video is 71.4 s.
+The medicines step shows the alarm screen with the patient's name. `capture_hi.js` hides the in-app "Medicine time"
+pop-up (`#dose-bn`), which appears when screens are captured in the evening. The opening screen says "14 स्टेप".

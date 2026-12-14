@@ -84,6 +84,17 @@ for at, kind in d['ev']:
     if kind == 'whooshbig': i = int((at - 0.35) * SR)
     i = max(0, i); y = y[:N - i]; pan = pan[:len(y)]
     L[i:i + len(y)] += y * np.sqrt((1 - pan) / 2) * 1.414; R[i:i + len(y)] += y * np.sqrt((1 + pan) / 2) * 1.414
+
+# 2026-12-14: the medicine step plays the app's own siren quietly (police wail, then ambulance hi-lo) until the tap on "दवा ले ली"
+nj = json.load(open('/tmp/claude-0/video/hi/narr_hi.json')); KEYS = ['signup', 'home', 'doctor', 'slot', 'callbook', 'pay', 'video', 'notes', 'meds']
+st = nj['INTRO'] + sum(nj['durs'][:8]); tapt = st + min(nj['durs'][8] - 0.95, 3.0); a0 = st + 0.35
+n = int((tapt - a0) * SR); t = np.arange(n) / SR
+f = np.where(t % 3.0 < 1.5, 650 + 650 * np.sin(np.pi * (t % 1.5) / 1.5) ** 2, np.where((t * 2.5).astype(int) % 2 == 0, 960.0, 770.0))
+y = np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) * 0.35 + np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.65
+y = svf_band(y, np.full(n, 1100.0), 0.5) + 0.4 * y
+e = np.minimum(1, t / 0.3) * np.minimum(1, (len(t) - np.arange(n)) / (0.06 * SR)); y = norm(y * e, -27)
+i = int(a0 * SR); L[i:i + n] += y * 0.9; R[i:i + n] += y * 0.9
+print('siren', round(a0, 2), '->', round(tapt, 2))
 L = L[:int(d['total'] * SR)]; R = R[:int(d['total'] * SR)]
 m = max(np.abs(L).max(), np.abs(R).max()); print('peak', round(20 * np.log10(m), 1), 'dBFS', 'events', len(d['ev']))
 if m > 0.95: L, R = L / m * 0.95, R / m * 0.95
