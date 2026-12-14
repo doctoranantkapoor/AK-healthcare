@@ -224,12 +224,13 @@ and joins). The MP4, English .srt, caption and thumbnail were sent to the owner;
   video")**: whenever a patient-visible screen changes (booking, paying, calls, medicines …), recapture that step and remake
   BOTH Hindi videos (phone 1080×1920 + TV/laptop 1920×1080) and send them to the owner; the improvement runs do this too.
   It is a **patient guide, not an ad** (owner, same day). End screen: **"आज ही इस ऐप का इस्तेमाल करें"** (owner: remove
-  "मुफ़्त"; no "free" anywhere at the end). Wine colours and the white-leaf logo, like the app. **Since 2026-12-14 night it
-  opens with a 14 s hook** (owner: "our video should attract people ... 'what kind of app is this, let's try it once'"):
-  clock + long queue "डॉक्टर को दिखाने के लिए, घंटों लाइन में?", then the logo with the owner's gold line **"अब अपॉइंटमेंट
-  लेना हुआ और आसान, एके हेल्थकेयर में"** (voice + gold text; owner, same night: "the yellow line at the end should come at
-  the starting", so it is no longer on the end screen), then three real screens (video call with the doctor, medicine
-  alarm with the patient's name, ask by voice) and "ये सब, एक ही ऐप में", then the guide; 81 s in all
+  "मुफ़्त"; no "free" anywhere at the end). Wine colours and the white-leaf logo, like the app. **Since 2026-12-14 late night it
+  opens on the owner's gold line** **"अब अपॉइंटमेंट लेना हुआ और आसान, एके हेल्थकेयर में"** (logo + gold text in the
+  first frame; not on the end screen), then the owner's own lines with real screens: book in the app (time picker),
+  medicine reminder (alarm with the patient's name), "app, or call this number, saves your time" (94152 32231), and
+  "many facilities, like X-ray, ultrasound" (clinic tiles); then the guide in **11 steps**. The owner removed the queue
+  line, "घर बैठे वीडियो कॉल", "बोलकर सवाल पूछें", the video-call step, the prescription step and the whole chat/question
+  step: don't add them back. Dr. Anil = "एमडी (मेडिसिन)" in the doctors scene and the voice. 85 s in all
   (`store/video/hi/hook_hi.js`; only real features).
   2026-12-14: 14 steps, 66 s (new step 4 "दिन और समय चुनें" = tap-a-time booking, voice "आज, कल या परसों का दिन
   चुनें। फिर ग्यारह से एक, या तीन से पाँच बजे का, खाली समय दबाएँ।", tomorrow's 10 times with 2 booked;
@@ -621,7 +622,9 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
 - **Doctor profiles** — `ak_doctors.py`, table `doctor_profiles` (migration `20261202100000_doctor_profiles`): `/doctors`
   (both), `/doctors/<anil|sid>` (public, no sign-in), `/doctors/<key>/edit` (owner accounts only; DB policy uses `is_owner()`).
   Fields: qualifications, registration, years of experience, languages, main areas of care (commas → chips), about.
-  **Nothing is pre-filled and empty fields are hidden: never invent a doctor's qualifications or experience.** The public
+  **Nothing is pre-filled and empty fields are hidden: never invent a doctor's qualifications or experience.** Dr. Anil's
+  qualifications are **"MD (Medicine)"** (owner 2026-12-14: "डॉक्टर अनिल कपूर MD मेडिसिन है", saved in `doctor_profiles`; Hindi
+  "एमडी (मेडिसिन)" in `ak_hisimple`; the harness shows it only with `DEMO_NAME`, for the videos and store pictures). The public
   table must never hold phone numbers, emails or who edited it. Shown on the /doctor hub card, the video-call card and
   booking headers (`avatar()`, `facts_line()`); cached 60 s per server. **Photos: received from the owner 2026-12-13, live
   2026-12-14**: `public/photos/anil.jpg` / `sid.jpg` (480×480, face and white coat), `ak_doctors.PHOTOS = {"anil", "sid"}`,

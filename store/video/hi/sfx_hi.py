@@ -86,8 +86,8 @@ for at, kind in d['ev']:
     L[i:i + len(y)] += y * np.sqrt((1 - pan) / 2) * 1.414; R[i:i + len(y)] += y * np.sqrt((1 + pan) / 2) * 1.414
 
 # 2026-12-14: the medicine step plays the app's own siren quietly (police wail, then ambulance hi-lo) until the tap on "दवा ले ली"
-nj = json.load(open('/tmp/claude-0/video/hi/narr_hi.json')); KEYS = ['signup', 'home', 'doctor', 'slot', 'callbook', 'pay', 'video', 'notes', 'meds']
-HK = nj.get('HK', 0); st = HK + nj['INTRO'] + sum(nj['durs'][:8]); tapt = st + min(nj['durs'][8] - 0.95, 3.0); a0 = st + 0.35
+nj = json.load(open('/tmp/claude-0/video/hi/narr_hi.json')); KEYS = ['signup', 'home', 'doctor', 'slot', 'callbook', 'pay', 'meds']; MI = KEYS.index('meds')
+HK = nj.get('HK', 0); st = HK + nj['INTRO'] + sum(nj['durs'][:MI]); tapt = st + min(nj['durs'][MI] - 0.95, 3.0); a0 = st + 0.35
 n = int((tapt - a0) * SR); t = np.arange(n) / SR
 f = np.where(t % 3.0 < 1.5, 650 + 650 * np.sin(np.pi * (t % 1.5) / 1.5) ** 2, np.where((t * 2.5).astype(int) % 2 == 0, 960.0, 770.0))
 y = np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) * 0.35 + np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.65
@@ -96,7 +96,7 @@ e = np.minimum(1, t / 0.3) * np.minimum(1, (len(t) - np.arange(n)) / (0.06 * SR)
 i = int(a0 * SR); L[i:i + n] += y * 0.9; R[i:i + n] += y * 0.9
 print('siren', round(a0, 2), '->', round(tapt, 2))
 if HK:  # the opening hook: the same siren, quieter, while the alarm phone is in the middle
-    a0 = nj['P'][1] + 0.25; n = int((nj['P'][2] - 0.15 - a0) * SR); t = np.arange(n) / SR
+    a0 = nj['P'][1] + 0.25; n = int(min(nj['P'][2] - 0.15 - a0, 3.2) * SR); t = np.arange(n) / SR  # owner's line 20 is long: a short siren only
     f = np.where(t % 3.0 < 1.5, 650 + 650 * np.sin(np.pi * (t % 1.5) / 1.5) ** 2, np.where((t * 2.5).astype(int) % 2 == 0, 960.0, 770.0))
     y = np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) * 0.35 + np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.65
     y = svf_band(y, np.full(n, 1100.0), 0.5) + 0.4 * y

@@ -747,7 +747,7 @@ def fake_http(method, path, token=None, **kw):
             return R({"message": CLASH}, 400)
         b.update({k: v for k, v in patch.items() if k in ("starts_at", "status", "patient_tz", "utr")}); return R([])
     if path.startswith("/rest/v1/doctor_profiles"):
-        P = S.setdefault("profiles", {k: {"doctor": k, "qualifications": "", "registration": "", "experience_years": None, "languages": "", "focus": "", "about": "", "updated_at": NOW().isoformat()} for k in ("anil", "sid")})
+        P = S.setdefault("profiles", {k: {"doctor": k, "qualifications": "MD (Medicine)" if k == "anil" and os.environ.get("DEMO_NAME") else "", "registration": "", "experience_years": None, "languages": "", "focus": "", "about": "", "updated_at": NOW().isoformat()} for k in ("anil", "sid")})
         if method == "GET": return R(list(P.values()))
         if method == "PATCH":
             if not OWN(u): return R([])

@@ -1,34 +1,21 @@
-// Opening hook before the logo (owner 2026-12-14: "our video should attract people ... they think 'what kind of app is this, let's try it once'").
-// Scene A: the problem everyone knows (a long queue, hours lost). Scene B: "अब घर बैठे" + three real app screens pop in:
-// a video call with the doctor, the medicine alarm with the patient's name, asking the doctor by voice. Then a flash into the logo.
-// Loaded after the main stage script: it shifts the main film by HK seconds and draws the hook on top. Works for both stages
-// (phone 1080x1920 and TV 1920x1080). Timings come from hook_narr.js (made by build_hi.py from the voice clips).
+// Opening before the logo (owner 2026-12-14: "our video should attract people ..."; 14 Dec night: no queue line, his own lines instead).
+// The film opens on the owner's gold line with the logo (a full first frame for WhatsApp previews), then his own lines:
+// book in the app (the time picker, a tap), medicine reminder (the alarm with the patient's name), app or call this number
+// (the call screen with 94152 32231, a tap, "saves your time"), then the clinic's facilities (X-ray, ultrasound, teeth, doctor).
+// Then a flash into the logo of the guide. Loaded after the main stage script: it shifts the main film by HK seconds and
+// draws the opening on top. Works for both stages (phone 1080x1920 and TV 1920x1080). Times come from hook_narr.js (build_hi.py).
 (function () {
   const TV = innerWidth > innerHeight, W = innerWidth, H = innerHeight;
-  const N = window.HKN, HK = N.HK, A_END = N.A_END, G = N.G, P = N.P;   // G = the owner's gold line   // P = [t1, t2, t3]: when each phone appears
+  const N = window.HKN, HK = N.HK, G = N.G, P = N.P, F = N.F;   // G = the gold line, P = when each phone comes, F = the facilities
   const $ = id => document.getElementById(id);
   const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
   const io = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
   const eo = x => 1 - Math.pow(1 - x, 3);
   const back = x => { const c1 = 1.6, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
   const pr = (t, a, d) => clamp((t - a) / d);
+  const pulse = (t, a, d) => Math.sin(Math.PI * pr(t, a, d));
   const css = `
 #hk{position:absolute;inset:0;z-index:50;overflow:hidden;font-family:Dev,Txt,sans-serif}
-#hkA{position:absolute;inset:0;background:#FFFBF6}
-#hkA:before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(142,28,66,.12) 2px,transparent 2.4px);background-size:40px 40px}
-#hkClock{position:absolute;will-change:transform}
-#hkClock svg{width:100%;height:100%;display:block;overflow:visible}
-.hkl{position:absolute;left:0;right:0;text-align:center;color:#2B1B21;font-family:Dev;font-weight:700;white-space:nowrap}
-.hkl .w{display:inline-block;will-change:transform}
-.hkl em{font-style:normal;color:#8E1C42;position:relative}
-.hkl em i{position:absolute;left:-4%;top:52%;height:.11em;border-radius:.06em;background:#5C1029;width:0}
-#hkQ{position:absolute;display:flex;align-items:flex-end}
-#hkQ svg{display:block;will-change:transform}
-#hkPills{position:absolute;display:flex;gap:22px}
-#hkPills span{display:inline-block;background:#fff;border:3px solid #EEDFE0;color:#6E1534;border-radius:999px;font-family:Dev;font-weight:700;will-change:transform;box-shadow:0 12px 26px rgba(92,16,41,.12)}
-#hkTease{position:absolute;left:0;right:0;text-align:center;font-family:Dev;font-weight:700;white-space:nowrap;will-change:transform}
-#hkTease em{font-style:normal;color:#FFD27A}
-#hkGround{position:absolute;height:6px;border-radius:3px;background:#EEDFE0}
 #hkB{position:absolute;inset:0;background:radial-gradient(1300px 1000px at 50% 42%,#A42652 0%,#8E1C42 38%,#74173A 75%,#5C1029 100%);color:#fff}
 #hkB .ring{position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.13)}
 #hkT{position:absolute;left:0;right:0;text-align:center;font-family:Dev;font-weight:700;white-space:nowrap;line-height:1.25;color:#FFD27A;will-change:transform;text-shadow:0 6px 24px rgba(40,0,15,.35)}
@@ -40,141 +27,131 @@
 .hcap b{display:inline-flex;align-items:center;justify-content:center;width:1.5em;height:1.5em;border-radius:50%;background:#fff;flex:none}
 .hcap b svg{width:.95em;height:.95em}
 .hcap em{font-style:normal;color:#FFD27A}
-#hkMic{position:absolute;border-radius:50%;border:solid #FFD27A;pointer-events:none}
-/* the video-call screen, drawn like the app's own call page (doctor full screen, name on top, mute and camera below) */
-.cl{position:absolute;inset:0}
-.cl .dv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
-.cl .tp{position:absolute;left:0;right:0;top:0;background:linear-gradient(rgba(0,0,0,.72),transparent);display:flex;justify-content:space-between;align-items:flex-start}
-.cl .nm{font-family:Dev;font-weight:700;line-height:1.2}.cl .sb{font-weight:600;opacity:.9}
-.cl .tr{display:flex;flex-direction:column;align-items:flex-end}
-.cl .tm{background:rgba(255,255,255,.22);border-radius:99px;font-family:Txt;font-weight:700}
-.cl .rc{display:inline-flex;align-items:center;background:rgba(229,57,53,.92);border-radius:99px;font-weight:700}
-.cl .rc:before{content:"";border-radius:50%;background:#fff}
-.cl .me{position:absolute;border:2px solid rgba(255,255,255,.85);background:linear-gradient(160deg,#5b4a52,#2b2226);overflow:hidden}
-.cl .me svg{position:absolute;left:12%;bottom:0;width:76%}
-.cl .bar{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.82));display:flex;justify-content:center}
-.cl .rb{display:flex;flex-direction:column;align-items:center;font-weight:600}
-.cl .rb span{border-radius:50%;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center}
-.cl .rb svg{width:46%;height:46%}
+.htap{position:absolute;border-radius:50%;border:solid #FFD27A;pointer-events:none;opacity:0}
+.hsel{position:absolute;display:flex;align-items:center;justify-content:center;background:#8E1C42;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;font-weight:600;opacity:0}
+#hkTease{position:absolute;left:0;right:0;text-align:center;font-family:Dev;font-weight:700;white-space:nowrap;will-change:transform}
+#hkTease em{font-style:normal;color:#FFD27A}
+#hkFac{position:absolute;inset:0;pointer-events:none}
+.fh{position:absolute;left:0;right:0;text-align:center;font-family:Dev;font-weight:700;white-space:nowrap;will-change:transform}
+.fh em{font-style:normal;color:#FFD27A}
+.ft{position:absolute;background:#fff;border-radius:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 30px 60px rgba(40,2,16,.35);will-change:transform}
+.ft .fi{border-radius:50%;background:#FBEEF2;display:flex;align-items:center;justify-content:center}
+.ft .fi svg{width:58%;height:58%}
+.ft .fl{font-family:Dev;font-weight:700;color:#2B1B21;margin-top:.5em;white-space:nowrap}
+.ft .fs{font-family:Dev;font-weight:600;color:#6C5960;white-space:nowrap}
+#hkPin{position:absolute;left:0;right:0;display:flex;justify-content:center}
+#hkPin span{display:inline-flex;align-items:center;gap:.4em;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.35);border-radius:999px;font-family:Dev;font-weight:700}
 #hkF{position:absolute;inset:0;z-index:60;background:#fff;opacity:0;pointer-events:none}`;
   document.head.insertAdjacentHTML('beforeend', `<style>${css}</style>`);
 
   // ---- sizes for the two shapes
   const L = TV ? {
-    clock: [380, 330, 380], l1: [190, 64], l2: [280, 140], lx: 700, q: { x: 160, y: 760, n: 10, w: 118, h: 200 }, pills: 'left:700px;top:500px',
-    title: [38, 50], hero: [600, 1.55, 170], phone: { w: 310, top: 185 }, xs: [440, 960, 1480], cap: [897, 38], capw: 520, tease: [975, 50]
+    title: [38, 50], hero: [680, 1.55, 170], phone: { w: 310, top: 185 }, xs: [440, 960, 1480], cap: [897, 36], capw: 520, tease: [975, 50],
+    fh1: [212, 44], fh2: [262, 70], tile: { w: 380, h: 400, gap: 40, y: 395, cols: 4, icon: 150, lab: 50, sub: 30 }, pin: [850, 40]
   } : {
-    clock: [540, 570, 400], l1: [830, 74], l2: [930, 150], lx: 0, q: { x: 60, y: 1250, n: 7, w: 140, h: 250 }, pills: 'left:0;right:0;top:1580px;justify-content:center',
-    title: [100, 56], hero: [1060, 1.22, 240], phone: { w: 540, top: 290 }, xs: [190, 540, 890], cap: [1560, 66], capw: 1000, tease: [1720, 60]
+    title: [100, 56], hero: [1000, 1.22, 240], phone: { w: 540, top: 290 }, xs: [190, 540, 890], cap: [1560, 66], capw: 1000, tease: [1720, 60],
+    fh1: [385, 60], fh2: [460, 104], tile: { w: 450, h: 430, gap: 44, y: 680, cols: 2, icon: 180, lab: 62, sub: 38 }, pin: [1660, 48]
   };
   const PW = L.phone.w, PH = Math.round(PW * 2.2), BZ = Math.round(PW * 0.028), SW = PW - 2 * BZ, SH = PH - 2 * BZ;
-
-  // ---- person shape for the queue (head + body), colour per person
-  const person = (c, k) => `<svg viewBox="0 0 100 170" width="${L.q.w}" height="${L.q.h}" id="hq${k}"><circle cx="50" cy="34" r="24" fill="${c}"/><path d="M12 170 V108 a38 38 0 0 1 76 0 V170z" fill="${c}"/></svg>`;
-  const QC = ['#C98A9F', '#B5386A', '#D9A3B5', '#A42652', '#C98A9F', '#8E1C42', '#D9A3B5', '#B5386A', '#C98A9F', '#A42652'];
-  const ticks = [...Array(12).keys()].map(i => { const a = i * Math.PI / 6, r1 = i % 3 ? 82 : 74; return `<line x1="${100 + r1 * Math.sin(a)}" y1="${100 - r1 * Math.cos(a)}" x2="${100 + 90 * Math.sin(a)}" y2="${100 - 90 * Math.cos(a)}" stroke="#8E1C42" stroke-width="${i % 3 ? 4 : 7}" stroke-linecap="round"/>`; }).join('');
-  const clock = `<svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="98" fill="#fff" stroke="#8E1C42" stroke-width="8"/>${ticks}
-   <line id="hkHr" x1="100" y1="100" x2="100" y2="52" stroke="#2B1B21" stroke-width="10" stroke-linecap="round"/>
-   <line id="hkMn" x1="100" y1="100" x2="100" y2="26" stroke="#8E1C42" stroke-width="6" stroke-linecap="round"/><circle cx="100" cy="100" r="9" fill="#2B1B21"/></svg>`;
-  const words = (s) => s.split(' ').map(w => `<span class="w">${w}</span>`).join(' ');
+  const ks = Math.max(SW / 1170, SH / 2532), ox = (1170 * ks - SW) / 2;   // a 1170x2532 screen fills the phone (cover, top)
+  const at = (x, y) => [x * ks - ox, y * ks];                              // screen pixel -> phone screen pixel
 
   const ic = {
-    cam: '<svg viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h8A2.5 2.5 0 0 1 16 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-8A2.5 2.5 0 0 1 3 16.5z" fill="#8E1C42"/><path d="M17 10l4-2.5v9L17 14z" fill="#8E1C42"/></svg>',
+    cal: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="none" stroke="#8E1C42" stroke-width="2.2"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="#8E1C42" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="15" r="2" fill="#8E1C42"/></svg>',
     bell: '<svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6z" fill="#8E1C42"/><circle cx="12" cy="19.5" r="2.2" fill="#8E1C42"/></svg>',
-    mic: '<svg viewBox="0 0 24 24"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="#8E1C42"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="#8E1C42" stroke-width="2.2" stroke-linecap="round"/></svg>',
-    wmic: '<svg viewBox="0 0 24 24"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="#fff"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>',
-    wcam: '<svg viewBox="0 0 24 24"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h8A2.5 2.5 0 0 1 16 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-8A2.5 2.5 0 0 1 3 16.5z" fill="#fff"/><path d="M17 10l4-2.5v9L17 14z" fill="#fff"/></svg>'
+    call: '<svg viewBox="0 0 24 24"><path d="M6.6 3.5l2.6-.4 1.6 4.3-2 1.5a11 11 0 0 0 5.3 5.3l1.5-2 4.3 1.6-.4 2.6a2.5 2.5 0 0 1-2.6 2.1A15.5 15.5 0 0 1 4.5 6.1a2.5 2.5 0 0 1 2.1-2.6z" fill="#8E1C42"/></svg>',
+    pin: '<svg width="1em" height="1em" viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" fill="none" stroke="#fff" stroke-width="2.2"/><circle cx="12" cy="10" r="2.6" fill="#fff"/></svg>',
+    xray: '<svg viewBox="0 0 48 48"><rect x="7" y="5" width="34" height="38" rx="5" fill="none" stroke="#8E1C42" stroke-width="3.5"/><path d="M24 11v26" stroke="#8E1C42" stroke-width="3.5" stroke-linecap="round"/><path d="M23 16c-4 0-8 1-10 4M25 16c4 0 8 1 10 4M23 23c-4 0-8 1-10 4M25 23c4 0 8 1 10 4M23 30c-3 0-6 1-8 3M25 30c3 0 6 1 8 3" fill="none" stroke="#8E1C42" stroke-width="3" stroke-linecap="round"/></svg>',
+    us: '<svg viewBox="0 0 48 48"><path d="M19 4h10v11l4 7H15l4-7z" fill="#8E1C42"/><path d="M15 28q9 6 18 0M11 34q13 9 26 0M7 40q17 11 34 0" fill="none" stroke="#8E1C42" stroke-width="3.2" stroke-linecap="round"/></svg>',
+    tooth: '<svg viewBox="0 0 48 48"><path d="M16 6c-6 0-9 5-9 11 0 7 3 10 4 16 1 6 3 10 6 10s3-6 4-10c1-3 2-4 3-4s2 1 3 4c1 4 1 10 4 10s5-4 6-10c1-6 4-9 4-16 0-6-3-11-9-11-3 0-5 2-8 2s-5-2-8-2z" fill="#8E1C42"/></svg>',
+    steth: '<svg viewBox="0 0 48 48"><path d="M11 5v13a10 10 0 0 0 20 0V5" fill="none" stroke="#8E1C42" stroke-width="3.5" stroke-linecap="round"/><path d="M21 28v5a9 9 0 0 0 18 0v-5" fill="none" stroke="#8E1C42" stroke-width="3.5" stroke-linecap="round"/><circle cx="39" cy="24" r="5" fill="none" stroke="#8E1C42" stroke-width="3.5"/><path d="M8 5h6M28 5h6" stroke="#8E1C42" stroke-width="3.5" stroke-linecap="round"/></svg>'
   };
-  const f = SW / 390;  // the call screen is drawn at the size of a 390-wide phone page
-  const callScreen = `<div class="cl"><img class="dv" src="ph/anil_big.jpg">
-   <div class="tp" style="padding:${14 * f}px ${16 * f}px ${34 * f}px"><div><div class="nm" style="font-size:${21 * f}px">डॉ. अनिल कपूर</div><div class="sb" style="font-size:${13 * f}px;margin-top:${3 * f}px">वीडियो कॉल · 10 मिनट</div></div>
-   <div class="tr" style="gap:${6 * f}px"><span class="tm" id="hkTm" style="font-size:${14 * f}px;padding:${3 * f}px ${10 * f}px">2:14</span><span class="rc" style="font-size:${12 * f}px;padding:${3 * f}px ${9 * f}px;gap:${6 * f}px"><i style="display:none"></i>रिकॉर्डिंग</span></div></div>
-   <div class="me" style="right:${12 * f}px;top:${96 * f}px;width:${100 * f}px;height:${133 * f}px;border-radius:${14 * f}px"><svg viewBox="0 0 100 110"><circle cx="50" cy="40" r="22" fill="#cdb6be"/><path d="M8 110 V96 a42 34 0 0 1 84 0 V110z" fill="#cdb6be"/></svg></div>
-   <div class="bar" style="padding:${22 * f}px ${10 * f}px ${20 * f}px;gap:${26 * f}px">
-    <div class="rb" style="font-size:${11 * f}px;gap:${5 * f}px"><span style="width:${56 * f}px;height:${56 * f}px">${ic.wmic}</span>म्यूट</div>
-    <div class="rb" style="font-size:${11 * f}px;gap:${5 * f}px"><span style="width:${56 * f}px;height:${56 * f}px">${ic.wcam}</span>कैमरा</div></div></div>`;
+
+  // the tapped time on the doctor's page: "दोपहर 12:00" at 761,1887 (304x126) of the 1170x2532 screen, then it turns wine like in the app
+  const [sx, sy] = at(761, 1887), sw = 304 * ks, sh = 126 * ks, TR = SW * 0.11;
+  const sel = `<div class="hsel" id="hkSel" style="left:${sx}px;top:${sy}px;width:${sw}px;height:${sh}px;border-radius:${30 * ks}px;font-size:${42 * ks}px">दोपहर 12:00</div>`;
+  const tap = (k, x, y) => { const [a, b] = at(x, y); return `<div class="htap" id="hkTap${k}" style="left:${a - TR}px;top:${b - TR}px;width:${2 * TR}px;height:${2 * TR}px;border-width:${Math.max(4, TR * 0.12)}px"></div>`; };
   const phone = (k, inner) => `<div class="hph" id="hp${k}" style="width:${PW}px;height:${PH}px"><div class="hscr" style="left:${BZ}px;top:${BZ}px;width:${SW}px;height:${SH}px;border-radius:${Math.round(SW * 0.1)}px">${inner}</div></div>`;
-  const CAPS = [[ic.cam, 'डॉक्टर से <em>वीडियो कॉल</em>'], [ic.bell, 'आपके नाम से <em>दवा का अलार्म</em>'], [ic.mic, 'बोलकर <em>सवाल पूछें</em>']];
+  const CAPS = [[ic.cal, 'ऐप से <em>अपॉइंटमेंट लें</em>'], [ic.bell, 'दवा का समय <em>याद दिलाएगा</em>'], [ic.call, 'या कॉल करें: <em>94152 32231</em>']];
   const caps = CAPS.map(([i, s], k) => `<div class="hcap" id="hc${k}" style="font-size:${L.cap[1]}px;top:${L.cap[0]}px;${TV ? `left:${L.xs[k] - L.capw / 2}px;width:${L.capw}px` : 'left:0;right:0'}"><b>${i}</b><span>${s}</span></div>`).join('');
   const ringBox = TV ? [[760, 760, 580, 160], [1200, 1200, 360, -60]] : [[900, 900, 90, 420], [1300, 1300, -110, 220]];
+  // the clinic's facilities (Kapoor Clinic's registration board: general and dental OPD, X-ray, ultrasound)
+  const FAC = [[ic.xray, 'एक्स-रे', 'क्लिनिक में'], [ic.us, 'अल्ट्रासाउंड', 'क्लिनिक में'], [ic.tooth, 'दाँतों का इलाज', 'डॉ. सिद्धार्थ कपूर'], [ic.steth, 'डॉक्टर से जाँच', 'डॉ. अनिल कपूर']];
+  const T_ = L.tile, x0 = (W - (T_.cols * T_.w + (T_.cols - 1) * T_.gap)) / 2;
+  const tiles = FAC.map(([i, a, b], k) => { const c = k % T_.cols, r = Math.floor(k / T_.cols);
+    return `<div class="ft" id="ft${k}" style="left:${x0 + c * (T_.w + T_.gap)}px;top:${T_.y + r * (T_.h + T_.gap)}px;width:${T_.w}px;height:${T_.h}px">
+      <div class="fi" style="width:${T_.icon}px;height:${T_.icon}px">${i}</div><div class="fl" style="font-size:${T_.lab}px">${a}</div><div class="fs" style="font-size:${T_.sub}px">${b}</div></div>`; }).join('');
 
   $('stage').insertAdjacentHTML('beforeend', `<div id="hk">
-   <div id="hkA">
-    <div id="hkClock" style="width:${L.clock[2]}px;height:${L.clock[2]}px;left:${L.clock[0] - L.clock[2] / 2}px;top:${L.clock[1] - L.clock[2] / 2}px">${clock}</div>
-    <div class="hkl" id="hkL1" style="top:${L.l1[0]}px;font-size:${L.l1[1]}px;${TV ? `left:${L.lx}px;text-align:left` : ''};color:#6C5960">${words('डॉक्टर को दिखाने के लिए')}</div>
-    <div class="hkl" id="hkL2" style="top:${L.l2[0]}px;font-size:${L.l2[1]}px;${TV ? `left:${L.lx}px;text-align:left` : ''}"><span class="w">घंटों</span> <span class="w"><em>लाइन<i id="hkStrike"></i></em></span> <span class="w">में?</span></div>
-    <div id="hkGround" style="left:${L.q.x - 20}px;top:${L.q.y + L.q.h}px;width:${W - 2 * L.q.x + 40}px"></div>
-    <div id="hkQ" style="left:${L.q.x}px;top:${L.q.y}px;width:${W - 2 * L.q.x}px;justify-content:space-between">${[...Array(L.q.n).keys()].map(k => person(QC[k], k)).join('')}</div>
-    <div id="hkPills" style="${L.pills}">${['लंबा सफ़र', 'किराया-भाड़ा', 'काम की छुट्टी'].map(x => `<span style="font-size:${TV ? 40 : 46}px;padding:${TV ? '10px 26px' : '12px 30px'}">${x}</span>`).join('')}</div>
-   </div>
    <div id="hkB">
     ${ringBox.map(([w, h, l, t]) => `<div class="ring" style="width:${w}px;height:${h}px;left:${l}px;top:${t}px"></div>`).join('')}
     <div class="rays" id="hkRays" style="left:${W / 2 - 750}px"></div>
     <img id="hkIcon" src="../lib/icon.png" style="width:${L.hero[2]}px;height:${L.hero[2]}px;left:${W / 2 - L.hero[2] / 2}px">
     <div id="hkT" style="top:${L.title[0]}px;font-size:${L.title[1]}px">अब अपॉइंटमेंट लेना हुआ और आसान,<br>एके हेल्थकेयर में</div>
-    ${phone(0, callScreen)}${phone(1, '<img src="shots/meds-view.png">')}${phone(2, '<img src="shots/chat-view.png"><div id="hkMic"></div>')}
+    ${phone(0, '<img src="shots/slot-view.png">' + sel + tap(0, 913, 1950))}${phone(1, '<img src="shots/meds-view.png">')}${phone(2, '<img src="shots/callbook-view.png">' + tap(2, 585, 2061))}
     ${caps}
-    <div id="hkTease" style="top:${L.tease[0]}px;font-size:${L.tease[1]}px">ये सब, <em>एक ही ऐप</em> में</div>
+    <div id="hkTease" style="top:${L.tease[0]}px;font-size:${L.tease[1]}px">आपके <em>समय की बचत</em></div>
+    <div id="hkFac">
+     <div class="fh" id="fh1" style="top:${L.fh1[0]}px;font-size:${L.fh1[1]}px;opacity:.9">एके हेल्थकेयर में</div>
+     <div class="fh" id="fh2" style="top:${L.fh2[0]}px;font-size:${L.fh2[1]}px">बहुत सारी <em>सुविधाएँ</em></div>
+     ${tiles}
+     <div id="hkPin" style="top:${L.pin[0]}px"><span style="font-size:${L.pin[1]}px;padding:${TV ? '12px 32px' : '16px 38px'}">${ic.pin} कपूर क्लिनिक · पलिया कलाँ</span></div>
+    </div>
    </div>
   </div><div id="hkF"></div>`);
+  if (TV) { $('fh1').style.display = 'none'; $('fh2').innerHTML = 'एके हेल्थकेयर में <em>बहुत सारी सुविधाएँ</em>'; }
 
-  const PH_ = [0, 1, 2].map(k => $('hp' + k)), CP = [0, 1, 2].map(k => $('hc' + k)), QS = [...$('hkQ').children];
-  const L1W = [...$('hkL1').querySelectorAll('.w')], L2W = [...$('hkL2').querySelectorAll('.w')];
-  const mic = $('hkMic'); const MW = SW * (137 / 1170) * 1.35;
-  mic.style.width = mic.style.height = MW + 'px'; mic.style.borderWidth = Math.max(4, MW * 0.07) + 'px';
-  const ks = Math.max(SW / 1170, SH / 2532);  // the chat screen fills the phone (cover, top), the mic button is at 1019,2190 of 1170x2532
-  mic.style.left = (1019 * ks - (1170 * ks - SW) / 2 - MW / 2) + 'px'; mic.style.top = (2190 * ks - MW / 2) + 'px';
+  const PH_ = [0, 1, 2].map(k => $('hp' + k)), CP = [0, 1, 2].map(k => $('hc' + k)), FT = [0, 1, 2, 3].map(k => $('ft' + k));
+  const CIN = [P[0] + 0.1, P[1] + 0.1, P[2] + 3.05];   // the call caption comes with "या फिर इस नंबर पर"
+  const TAPS = [[$('hkTap0'), P[0] + 2.0], [$('hkTap2'), P[2] + 4.35]];
+  const TILE_IN = [F + 1.5, F + 1.68, F + 1.86, F + 2.04], HI = [F + 4.1, F + 4.95];   // X-ray and ultrasound light up when spoken
 
   function hook(t) {
     const hk = $('hk'), fl = $('hkF');
-    // white flash into the logo
     const fIn = pr(t, HK - 0.18, 0.18), fOut = pr(t, HK, 0.42);
     fl.style.opacity = (t < HK ? fIn * fIn : 1 - eo(fOut)) * 0.95;
     if (t >= HK) { hk.style.display = 'none'; return; }
     hk.style.display = 'block';
-    // ---- scene A: the queue
-    const cl = $('hkClock');
-    cl.style.transform = `scale(${1 + 0.03 * Math.sin(t * 2 * Math.PI)}) rotate(${4 * Math.sin(t * 2 * Math.PI)}deg)`;
-    $('hkMn').setAttribute('transform', `rotate(${(t * 450) % 360} 100 100)`);
-    $('hkHr').setAttribute('transform', `rotate(${(t * 38 + 40) % 360} 100 100)`);
-    L1W.forEach((w, k) => { const p = Math.sin(Math.PI * pr(t, 0.25 + k * 0.1, 0.3)); w.style.opacity = 1; w.style.transform = `translateY(${-8 * p}px)`; });
-    L2W.forEach((w, k) => { const p = Math.sin(Math.PI * pr(t, 1.05 + k * 0.22, 0.38)); w.style.opacity = 1; w.style.transform = `scale(${1 + 0.13 * p})`; });
-    $('hkStrike').style.width = (108 * io(pr(t, A_END - 0.55, 0.35))) + '%';
-    QS.forEach((q, k) => { const hop = Math.sin(Math.PI * pr(t, 0.45 + k * 0.12, 0.3)); const shuffle = 5 * Math.sin(t * 3.1 + k * 1.7);
-      q.style.transform = `translateY(${-Math.abs(shuffle) - 34 * hop}px) rotate(${shuffle * 0.4}deg)`; q.style.opacity = 1; });
-    [...$('hkPills').children].forEach((x, k) => { const p = back(pr(t, 1.75 + k * 0.28, 0.4)); x.style.opacity = clamp(p * 1.5); x.style.transform = `scale(${0.6 + 0.4 * p})`; });
-    // ---- wipe into scene B: a wine circle grows from the middle
-    const B = $('hkB'), wp = io(pr(t, A_END, 0.5));
-    B.style.clipPath = `circle(${wp * Math.hypot(W, H) * 0.6}px at 50% ${TV ? 50 : 46}%)`;
-    B.style.display = wp > 0 ? 'block' : 'none';
-    $('hkA').style.display = wp >= 1 ? 'none' : 'block';
-    if (wp <= 0) return;
-    // the owner's gold line: big in the middle with the logo while it is spoken, then up to the top when the phones come
-    const th = 2 * L.title[1] * 1.25, hs = L.hero[1], mv = io(pr(t, P[0] - 0.5, 0.55));
-    const tp = back(pr(t, G - 0.1, 0.55)), dy = (L.hero[0] - (L.title[0] + th / 2)) * (1 - mv), sc = (hs + (1 - hs) * mv) * (0.8 + 0.2 * tp);
-    $('hkT').style.transform = `translateY(${dy}px) scale(${sc})`; $('hkT').style.opacity = clamp(tp * 1.5);
-    const ip = back(pr(t, G - 0.3, 0.55)), icy = L.hero[0] - th * hs / 2 - 50 - L.hero[2] / 2;
-    const ic = $('hkIcon'); ic.style.top = (icy - L.hero[2] / 2) + 'px'; ic.style.opacity = clamp(ip * 1.5) * (1 - mv);
-    const ry = $('hkRays'); ry.style.top = (icy + 60 - 750) + 'px'; ry.style.opacity = clamp(pr(t, G - 0.3, 0.7)) * (1 - mv);
-    ry.style.transform = `rotate(${t * 9}deg) scale(${0.9 + 0.1 * clamp(pr(t, G - 0.3, 1.0))})`;
-    ic.style.transform = `translateY(${-140 * mv}px) scale(${(0.5 + 0.5 * ip) * (1 - 0.4 * mv)}) rotate(${10 * (1 - eo(pr(t, G - 0.3, 0.6)))}deg)`;
-    $('hkTm').textContent = '2:' + String(14 + Math.floor(Math.max(0, t - P[0]))).padStart(2, '0');
+    // the owner's gold line with the logo: already there in the first frame, then up to the top when the phones come
+    const th = 2 * L.title[1] * 1.25, hs = L.hero[1], mv = io(pr(t, P[0] - 0.5, 0.55)), z0 = 0.96 + 0.04 * eo(pr(t, 0, 1.2));
+    const dy = (L.hero[0] - (L.title[0] + th / 2)) * (1 - mv), sc = (hs + (1 - hs) * mv) * (mv > 0 ? 1 : z0);
+    const say = pulse(t, G + 0.2, 3.6) * (1 - mv);   // a soft glow while it is spoken
+    $('hkT').style.transform = `translateY(${dy}px) scale(${sc})`;
+    $('hkT').style.textShadow = `0 6px 24px rgba(40,0,15,.35),0 0 ${40 * say}px rgba(255,210,122,${0.55 * say})`;
+    const icy = L.hero[0] - th * hs / 2 - 50 - L.hero[2] / 2, ic = $('hkIcon');
+    ic.style.top = (icy - L.hero[2] / 2) + 'px'; ic.style.opacity = 1 - mv;
+    ic.style.transform = `translateY(${-140 * mv}px) scale(${z0 * (1 - 0.4 * mv)})`;
+    const ry = $('hkRays'); ry.style.top = (icy + 60 - 750) + 'px'; ry.style.opacity = 1 - mv; ry.style.transform = `rotate(${t * 9}deg)`;
+    // the phones, then out when the facilities come
+    const fo = io(pr(t, F - 0.3, 0.45));
     PH_.forEach((ph, k) => {
       const a = P[k], p = back(pr(t, a - 0.05, 0.5));
       let x = L.xs[TV ? k : 1], y = L.phone.top, s = 0.55 + 0.45 * p, r = 0, z = 10 + k;
       if (!TV) {   // phone: the newest phone stands in the middle, older ones move to the sides like a hand of cards
         const side = k === 0 ? 0 : k === 1 ? 2 : -1;
-        const mv = k < 2 ? io(pr(t, P[k + 1] - 0.1, 0.5)) : 0;
-        if (side >= 0) { x = 540 + (L.xs[side] - 540) * mv; s = s * (1 - 0.3 * mv); r = (side === 0 ? -9 : 9) * mv; y = L.phone.top + 70 * mv; z = 10 - k; }
+        const m = k < 2 ? io(pr(t, P[k + 1] - 0.1, 0.5)) : 0;
+        if (side >= 0) { x = 540 + (L.xs[side] - 540) * m; s = s * (1 - 0.3 * m); r = (side === 0 ? -9 : 9) * m; y = L.phone.top + 70 * m; z = 10 - k; }
       }
       ph.style.left = (x - PW / 2) + 'px'; ph.style.top = y + 'px'; ph.style.zIndex = z;
-      ph.style.transform = `translateY(${(1 - p) * 120}px) scale(${s}) rotate(${r}deg)`; ph.style.opacity = clamp(p * 2);
-      ph.style.display = t >= a - 0.05 ? 'block' : 'none';
-      const c = CP[k], cin = eo(pr(t, a + 0.1, 0.4)), cout = TV || k === 2 ? 0 : io(pr(t, P[k + 1] - 0.15, 0.3));
-      c.style.opacity = cin * (1 - cout); c.style.transform = `translateY(${(1 - cin) * 40 - cout * 30}px)`;
+      ph.style.transform = `translateY(${(1 - p) * 120 + 60 * fo}px) scale(${s * (1 - 0.12 * fo)}) rotate(${r}deg)`;
+      ph.style.opacity = clamp(p * 2) * (1 - fo);
+      ph.style.display = t >= a - 0.05 && fo < 1 ? 'block' : 'none';
+      const c = CP[k], cin = eo(pr(t, CIN[k], 0.4)), cout = TV || k === 2 ? 0 : io(pr(t, P[k + 1] - 0.15, 0.3));
+      c.style.opacity = cin * (1 - cout) * (1 - fo); c.style.transform = `translateY(${(1 - cin) * 40 - cout * 30}px)`;
     });
-    const te = back(pr(t, P[2] + 0.75, 0.45)), tz = $('hkTease'); tz.style.opacity = clamp(te * 1.5); tz.style.transform = `translateY(${(1 - te) * 50}px) scale(${0.85 + 0.15 * te})`;
-    const mp = pr(t, P[2] + 0.35, 1.2); mic.style.opacity = mp > 0 ? (1 - (mp * 1.6) % 1) : 0; mic.style.transform = `scale(${0.8 + 0.7 * ((mp * 1.6) % 1)})`;
+    TAPS.forEach(([el, a]) => { const q = pr(t, a, 0.7); el.style.opacity = q > 0 && q < 1 ? 1 - q : 0; el.style.transform = `scale(${0.4 + 1.0 * eo(q)})`; });
+    const sl = $('hkSel'); sl.style.opacity = clamp(pr(t, P[0] + 2.12, 0.12)); sl.style.transform = `scale(${1 + 0.08 * pulse(t, P[0] + 2.12, 0.3)})`;
+    const te = back(pr(t, P[2] + 5.3, 0.45)), tz = $('hkTease'); tz.style.opacity = clamp(te * 1.5) * (1 - fo); tz.style.transform = `translateY(${(1 - te) * 50}px) scale(${0.85 + 0.15 * te})`;
+    // the facilities
+    const fa = $('hkFac'); fa.style.display = t >= F - 0.1 ? 'block' : 'none';
+    if (t < F - 0.1) return;
+    const h1 = back(pr(t, F + 0.05, 0.5)), h2 = TV ? h1 : back(pr(t, F + 1.25, 0.5));
+    $('fh1').style.opacity = clamp(h1 * 1.5) * 0.9; $('fh1').style.transform = `translateY(${(1 - h1) * 40}px)`;
+    $('fh2').style.opacity = clamp(h2 * 1.5); $('fh2').style.transform = `translateY(${(1 - h2) * 50}px) scale(${0.85 + 0.15 * h2})`;
+    FT.forEach((el, k) => { const p = back(pr(t, TILE_IN[k], 0.5)), h = k < 2 ? pulse(t, HI[k], 0.7) : 0;
+      el.style.opacity = clamp(p * 2); el.style.transform = `translateY(${(1 - p) * 80}px) scale(${(0.7 + 0.3 * p) * (1 + 0.07 * h)})`;
+      el.style.boxShadow = `0 30px 60px rgba(40,2,16,.35),0 0 0 ${12 * h}px rgba(255,210,122,${0.95 * h})`; });
+    const pn = back(pr(t, F + 2.6, 0.5)), pi = $('hkPin'); pi.style.opacity = clamp(pn * 1.5); pi.style.transform = `translateY(${(1 - pn) * 40}px)`;
   }
 
   const main = window.seek;
@@ -182,11 +159,11 @@
   window.TOTAL = window.TOTAL + HK;
   const imgs = [...$('hk').querySelectorAll('img')];
   window.ready = window.ready.then(async x => { await Promise.all(imgs.map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; }))); window.seek(0); return Math.round((x + HK) * 100) / 100; });
-  const ev = [[0.02, 'shimmer'], [A_END - 0.05, 'whoosh'], [G - 0.2, 'shimmer'], [P[0] - 0.55, 'whoosh']];
-  QS.forEach((q, k) => ev.push([0.45 + k * 0.12, 'pop']));
-  [0, 1, 2].forEach(k => ev.push([1.8 + k * 0.28, 'pop']));
-  ev.push([P[2] + 0.8, 'stamp']);
+  const ev = [[0.02, 'shimmer'], [P[0] - 0.55, 'whoosh']];
   P.forEach((a, k) => { if (k) ev.push([a - 0.12, 'whoosh']); ev.push([a + 0.2, 'pop']); });
+  TAPS.forEach(([el, a]) => ev.push([a, 'tap']));
+  ev.push([P[2] + 3.1, 'pop'], [P[2] + 5.35, 'stamp'], [F - 0.3, 'whoosh'], [F + 1.3, 'shimmer']);
+  TILE_IN.forEach(a => ev.push([a + 0.15, 'pop'])); ev.push([HI[0], 'pop'], [HI[1], 'pop'], [F + 2.65, 'pop']);
   ev.push([HK - 0.1, 'whooshbig']);
   window.EVENTS = ev.concat(window.EVENTS.map(([a, k]) => [a + HK, k]));
 })();
