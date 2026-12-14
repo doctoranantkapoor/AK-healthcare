@@ -6,6 +6,7 @@ import sys, wave
 import numpy as np
 
 HOOK, INTRO, OUT_AT, TOTAL = map(float, sys.argv[1:5])
+LIFT = float(sys.argv[5]) if len(sys.argv) > 5 else None  # 2026-12-14: optional lift inside a long hook (the answer after the problem)
 SR, BPM = 44100, 112
 beat = 60 / BPM; bar = 4 * beat
 n = int(SR * TOTAL); mix = np.zeros((n, 2))
@@ -109,6 +110,11 @@ add(0, (np.sin(2 * np.pi * 55 * d) * 0.5 + np.sin(2 * np.pi * 82.4 * d) * 0.3) *
 add(0.2, riser(HOOK - 0.5), gain=0.22)
 for k, m in enumerate([72, 76, 79, 76, 72, 76, 79, 84]):
     add(0.15 + k * (HOOK - 0.6) / 8, pluck(m, 0.4, 0.6), pan=(-0.4 if k % 2 else 0.4), gain=0.10)
+if LIFT:  # a soft hit and a warm chord when the hook turns from the problem to the answer
+    add(LIFT - 0.1, boom(1.6), gain=0.22)
+    add(LIFT - 0.05, pad([60, 64, 67], HOOK - LIFT), gain=0.32)
+    for k in range(int((HOOK - 0.3 - LIFT) / (beat / 2))):
+        add(LIFT + k * beat / 2, pluck([72, 76, 79, 84][k % 4]), pan=(-0.35 if k % 2 else 0.35), gain=0.08)
 # ---- impact on the red burst, airy intro with plucks, riser into the drop
 add(HOOK - 0.25, boom(3.0), gain=0.55)
 for b in range(int((INTRO - HOOK) / bar) + 1):
