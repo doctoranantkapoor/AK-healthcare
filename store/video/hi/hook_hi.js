@@ -109,6 +109,7 @@
    </div>
    <div id="hkB">
     ${ringBox.map(([w, h, l, t]) => `<div class="ring" style="width:${w}px;height:${h}px;left:${l}px;top:${t}px"></div>`).join('')}
+    <div class="rays" id="hkRays" style="left:${W / 2 - 750}px"></div>
     <img id="hkIcon" src="../lib/icon.png" style="width:${L.hero[2]}px;height:${L.hero[2]}px;left:${W / 2 - L.hero[2] / 2}px">
     <div id="hkT" style="top:${L.title[0]}px;font-size:${L.title[1]}px">अब अपॉइंटमेंट लेना हुआ और आसान,<br>एके हेल्थकेयर में</div>
     ${phone(0, callScreen)}${phone(1, '<img src="shots/meds-view.png">')}${phone(2, '<img src="shots/chat-view.png"><div id="hkMic"></div>')}
@@ -132,15 +133,15 @@
     if (t >= HK) { hk.style.display = 'none'; return; }
     hk.style.display = 'block';
     // ---- scene A: the queue
-    const cl = $('hkClock'), cs = back(pr(t, 0.0, 0.45));
-    cl.style.transform = `scale(${cs}) rotate(${4 * Math.sin(t * 2 * Math.PI)}deg)`;
+    const cl = $('hkClock');
+    cl.style.transform = `scale(${1 + 0.03 * Math.sin(t * 2 * Math.PI)}) rotate(${4 * Math.sin(t * 2 * Math.PI)}deg)`;
     $('hkMn').setAttribute('transform', `rotate(${(t * 450) % 360} 100 100)`);
     $('hkHr').setAttribute('transform', `rotate(${(t * 38 + 40) % 360} 100 100)`);
-    L1W.forEach((w, k) => { const p = eo(pr(t, 0.25 + k * 0.1, 0.4)); w.style.opacity = p; w.style.transform = `translateY(${(1 - p) * 40}px)`; });
-    L2W.forEach((w, k) => { const p = back(pr(t, 1.05 + k * 0.22, 0.45)); w.style.opacity = clamp(p * 1.4); w.style.transform = `translateY(${(1 - p) * 70}px) scale(${0.7 + 0.3 * p})`; });
+    L1W.forEach((w, k) => { const p = Math.sin(Math.PI * pr(t, 0.25 + k * 0.1, 0.3)); w.style.opacity = 1; w.style.transform = `translateY(${-8 * p}px)`; });
+    L2W.forEach((w, k) => { const p = Math.sin(Math.PI * pr(t, 1.05 + k * 0.22, 0.38)); w.style.opacity = 1; w.style.transform = `scale(${1 + 0.13 * p})`; });
     $('hkStrike').style.width = (108 * io(pr(t, A_END - 0.55, 0.35))) + '%';
-    QS.forEach((q, k) => { const p = eo(pr(t, 0.35 + k * 0.12, 0.55)); const shuffle = 5 * Math.sin(t * 3.1 + k * 1.7);
-      q.style.transform = `translateX(${(1 - p) * (W * 0.9)}px) translateY(${Math.abs(shuffle) * -1}px) rotate(${shuffle * 0.4}deg)`; q.style.opacity = p; });
+    QS.forEach((q, k) => { const hop = Math.sin(Math.PI * pr(t, 0.45 + k * 0.12, 0.3)); const shuffle = 5 * Math.sin(t * 3.1 + k * 1.7);
+      q.style.transform = `translateY(${-Math.abs(shuffle) - 34 * hop}px) rotate(${shuffle * 0.4}deg)`; q.style.opacity = 1; });
     [...$('hkPills').children].forEach((x, k) => { const p = back(pr(t, 1.75 + k * 0.28, 0.4)); x.style.opacity = clamp(p * 1.5); x.style.transform = `scale(${0.6 + 0.4 * p})`; });
     // ---- wipe into scene B: a wine circle grows from the middle
     const B = $('hkB'), wp = io(pr(t, A_END, 0.5));
@@ -154,6 +155,8 @@
     $('hkT').style.transform = `translateY(${dy}px) scale(${sc})`; $('hkT').style.opacity = clamp(tp * 1.5);
     const ip = back(pr(t, G - 0.3, 0.55)), icy = L.hero[0] - th * hs / 2 - 50 - L.hero[2] / 2;
     const ic = $('hkIcon'); ic.style.top = (icy - L.hero[2] / 2) + 'px'; ic.style.opacity = clamp(ip * 1.5) * (1 - mv);
+    const ry = $('hkRays'); ry.style.top = (icy + 60 - 750) + 'px'; ry.style.opacity = clamp(pr(t, G - 0.3, 0.7)) * (1 - mv);
+    ry.style.transform = `rotate(${t * 9}deg) scale(${0.9 + 0.1 * clamp(pr(t, G - 0.3, 1.0))})`;
     ic.style.transform = `translateY(${-140 * mv}px) scale(${(0.5 + 0.5 * ip) * (1 - 0.4 * mv)}) rotate(${10 * (1 - eo(pr(t, G - 0.3, 0.6)))}deg)`;
     $('hkTm').textContent = '2:' + String(14 + Math.floor(Math.max(0, t - P[0]))).padStart(2, '0');
     PH_.forEach((ph, k) => {
