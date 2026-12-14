@@ -255,6 +255,18 @@ def rpc(fn, a, u):
     if fn in ("due_refills", "due_missed", "due_visit_reminders", "due_followups", "due_rate_asks"):
         return S.get("fake_" + fn, [])
     uid = u["id"] if u else None
+    if fn == "alarm_new":  # like the SQL: signed-in patient only; a 64-hex key, only its hash kept; the newest 5 phones
+        if not u: return {"_err": "Please sign in first."}
+        import secrets as _s, hashlib as _h
+        tok = _s.token_hex(32); D = S.setdefault("tbl", {}).setdefault("alarm_devices", [])
+        D.append({"id": max([r["id"] for r in D] or [0]) + 1, "user_id": uid, "token_hash": _h.sha256(tok.encode()).hexdigest(),
+                  "label": (a.get("p_label") or "").strip()[:60] or None, "made_at": NOW().isoformat(), "seen_at": None})
+        for r in sorted([r for r in D if r["user_id"] == uid], key=lambda r: (r["made_at"], r["id"]), reverse=True)[5:]: D.remove(r)
+        S.setdefault("alarm_tokens", []).append(tok)
+        return tok
+    if fn == "alarm_live":  # like the SQL: the server secret only; patients whose phone checked in lately
+        if a.get("p_secret") != A_SECRET(): return {"_err": "not allowed"}
+        return sorted({r["user_id"] for r in S.setdefault("tbl", {}).get("alarm_devices", []) if r.get("seen_at")})
     if fn == "delete_my_account":  # like the SQL: owners refused; the sign-in stops working
         if not u or u["email"] in A.OWNER_EMAILS: return {"_err": "owner accounts cannot be deleted here"}
         S.setdefault("deleted", []).append(uid)
@@ -452,6 +464,15 @@ def fake_table(T, method, params, body, u):
                     if m["id"] == r["medicine_id"] and m["user_id"] == uid and m.get("stock") is not None: m["stock"] = min(m["stock"] + 1, 10000)
             return R([])
     deny = R({"message": "new row violates row-level security policy"}, 403)
+    if T == "alarm_devices":  # mirrors the SQL: own rows only; the hash and owner columns are not granted; no insert/update
+        sel = (params.get("select") or "*").split(",")
+        if method == "GET":
+            if "*" in sel or set(sel) - {"id", "label", "made_at", "seen_at"}: return R({"message": "permission denied for table alarm_devices"}, 403)
+            return R([{k: r.get(k) for k in sel} for r in _match([r for r in rows if r["user_id"] == uid], params)])
+        if method == "DELETE":
+            for r in _match([r for r in rows if r["user_id"] == uid], params): rows.remove(r)
+            return R([])
+        return R({"message": "permission denied for table alarm_devices"}, 403)
     if T == "med_buddies":
         me = u["email"].lower()
         mine = [r for r in rows if r["user_id"] == uid or r["buddy_email"] == me]
@@ -763,7 +784,8 @@ def fake_http(method, path, token=None, **kw):
             return R([])
     T = path.split("/rest/v1/")[1].split("?")[0] if path.startswith("/rest/v1/") else ""
     if T in ("visit_notes", "visit_intake", "visit_ratings", "family_members", "medicine_logs", "profiles", "med_buddies", "visit_arrivals",
-             "water_logs", "cycle_logs", "vaccinations", "feedback", "insurance_policies", "mind_checks", "food_logs", "sleep_logs", "activity_logs") or (T == "medicines" and method == "PATCH"):
+             "water_logs", "cycle_logs", "vaccinations", "feedback", "insurance_policies", "mind_checks", "food_logs", "sleep_logs", "activity_logs",
+             "alarm_devices") or (T == "medicines" and method == "PATCH"):
         res = fake_table(T, method, kw.get("params") or {}, json.loads(body) if body else None, u)
         return res
     if path.startswith("/rest/v1/medicines") and method == "POST":
@@ -971,6 +993,17 @@ def fake_obj(p):
 @A.app.get("/fake/storage/v1/object/sign/chat-audio/<path:p>")
 def fake_audio(p):
     return Response(S["audio"][p], mimetype="audio/webm")
+
+
+@A.app.post("/fake/alarm_seen")
+def fake_alarm_seen():  # tests: the patient's alarm phones check in (as the Android app does every hour)
+    for r in S.setdefault("tbl", {}).get("alarm_devices", []): r["seen_at"] = NOW().isoformat()
+    return {"ok": True}
+
+
+@A.app.get("/fake/alarm_tokens")
+def fake_alarm_tokens():
+    return json.dumps(S.get("alarm_tokens", []))
 
 
 @A.app.post("/fake/sign")

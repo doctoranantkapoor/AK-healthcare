@@ -1363,9 +1363,10 @@ def picked_times(f):
    return None, "That time is not valid."
   out.add(f"{h % 12 + (12 if ap == 'PM' else 0):02d}:{m:02d}")
  return sorted(out), None
+ALARM_APP_CARD = lambda: ""  # ak_alarmapp: the Android app's loud alarm (shown in the app, or when the patient has alarm phones)
 def reminder_card(title, text):
  """Turn on push alerts for this phone (reminders arrive even when the app is closed), and send a test."""
- return (f'<div class="card" id="rem-card"><h3>{title}</h3><div class="muted sm">{text}</div>'
+ return (f'<div class="card" id="rem-card"><h3>{title}</h3><div class="muted sm">{text}</div>' + ALARM_APP_CARD() +
  '<div class="row"><button class="btn" id="push-btn" type="button">Turn on reminders on this phone</button></div>'
  '<div class="sm" id="push-msg"></div>'
  '<form method="post" action="/push/test" class="inline"><button class="btn ghost sm">Send me a test notification</button></form>'
@@ -2136,6 +2137,7 @@ def privacy():
  ("Video calls run inside this app.", "Your phone connects directly to the doctor's phone. No phone numbers or call links are shared. To connect the call, your phone briefly contacts a Google connection server."),
  ("Video consultations are recorded.", "Every video consultation is recorded for your medical record. Only the clinic owners can watch a recording, and it is kept until they delete it."),
  ("Your doctor may ask another doctor to join.", "During a video consultation your doctor can invite another doctor to help with your care. Every video consultation lasts 10 minutes, and only the doctor can end it."),
+ ("The Android app can ring a loud alarm by itself.", "If you turn on the loud alarm in the AK Healthcare Android app, the app keeps the names and times of your medicines on your phone so it can ring on time, even without internet. Only a private key for that phone is saved with us, and you can remove the phone on the Medicines page."),
  ("Feedback is read by the app owner.", "A message you send on the Feedback page is saved with your name so we can fix problems and reply."),
  ("Reports are private and you choose who sees them.", "X-rays, ultrasounds and test reports you add are stored under your account in a private folder. Only you can open them. If you leave the box ticked, the doctors at AK Healthcare can also read the report and write a note on it. Untick it to keep a report only to yourself. A report is sent to Google Gemini only when you pick it in the AI helper."),
  ("Bookings are kept private.", "When you book, your name, the time and the payment ID are saved so we can confirm your payment. Card and UPI details are handled by Cashfree and never reach this app. Other patients cannot see your bookings."),
@@ -3680,6 +3682,9 @@ def send_dose_reminders():
             else (f"💊 {first}, medicine time · दवा का समय" if first else "💊 Medicine time · दवा का समय"),
    "body": body + (" · Tap ✓ Taken once you have." if again else " · Tap to stop the alarm."),
   }, ttl=1800)
+ if due:  # a patient whose Android app rings its own loud alarm gets no second ring at the dose time (ak_alarmapp)
+  live = ak_alarmapp.live_users()
+  due = [d for d in due if d.get("kind") == "again" or d.get("user") not in live]
  if not due:
   return 0
  with ThreadPoolExecutor(min(8, len(due))) as ex:
@@ -4300,3 +4305,4 @@ import ak_world  # noqa: E402  patients outside India: local emergency number, t
 import ak_lang  # noqa: E402  the app in each country's and Indian state's main language (AI-translated once, shared by everyone)
 import ak_slots  # noqa: E402  tap-a-time booking: day row, free times, taken times greyed, no double booking, next free
 import ak_shops  # noqa: E402  find a medicine shop anywhere: Google map, the way there, open or closed, minutes by car/bike/walk/run
+import ak_alarmapp  # noqa: E402  the Android app's loud medicine alarm: rings and opens by itself, even over other apps
