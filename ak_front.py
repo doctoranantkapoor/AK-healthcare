@@ -2,7 +2,8 @@
 
 Design compared on 2026-12-06 with clinic templates (Curely, MediPro, VitalCare), Cleveland Clinic, MedlinePlus, Practo
 and 1mg: lead with the doctors and one clear Book button, a 3-step "how it works", small section labels, plain words,
-red and white. No star ratings or reviews: the patients' ratings are private, and nothing may be invented.
+red and white. Doctor stars are the real average of patients' ratings (ak_doctors.stars_html, from the first rating;
+owner 2026-12-14); no written reviews or testimonials, and nothing may be invented.
 """
 from flask import request
 
@@ -58,7 +59,7 @@ def _doc_card(key):
     facts = D.facts_line(key)
     fees = "".join(f'<div class="fr-fee"><span>{lab}</span><b>{A.rupees(fee)}</b></div>' for lab, fee, _h in D.book_opts(key))
     return (f'<div class="fr-doc"><div class="top">{D.avatar(key)}<div><b>{name}</b><small><span>{role}</span>'
-            + (f" · {facts}" if facts else "") + "</small></div></div>"
+            + (f" · {facts}" if facts else "") + "</small>" + D.stars_html(key) + "</div></div>"
             f'<div class="fr-fees">{fees}</div>'
             f'<div class="row"><a class="btn" href="/login?mode=up">Book</a><a class="btn ghost" href="/doctors/{key}">See profile</a></div></div>')
 

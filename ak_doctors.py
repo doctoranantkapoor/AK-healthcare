@@ -62,6 +62,50 @@ def prof(key):
     return profiles().get(key) or {}
 
 
+# Stars (owner 2026-12-14: "Yes, there should be stars. 5 out of 5", shown from the first rating on). The database
+# function doctor_stars() gives only each doctor's average and the number of ratings: never who rated or what they wrote.
+# Patients can only rate a consultation they paid for, once its time has come, once (visit_ratings), so nothing is made up.
+_STARS = {"t": 0.0, "rows": {}}
+
+
+def stars():
+    """{doctor key: (average, number of ratings)}, kept for a minute. Never fails: {} when unreachable."""
+    if time.time() - _STARS["t"] < CACHE_SECS:
+        return _STARS["rows"]
+    try:
+        r = A.http("POST", "/rest/v1/rpc/doctor_stars", None, data="{}")
+        rows = None
+        if r.ok:
+            rows = {}
+            for x in r.json():
+                k = key_of(x.get("doctor"))
+                if k and int(x.get("ratings") or 0) > 0:
+                    rows[k] = (float(x["average"]), int(x["ratings"]))
+    except Exception:
+        rows = None
+    if rows is None:
+        return _STARS["rows"]  # keep the last good copy
+    _STARS.update(t=time.time(), rows=rows)
+    return rows
+
+
+def stars_fresh():
+    """After a patient rates: the next page shows the new average at once."""
+    _STARS["t"] = 0.0
+
+
+def stars_html(key):
+    """'★★★★★ 4.8/5 (23 ratings)' for a doctor card, or "" while nobody has rated this doctor yet."""
+    s = stars().get(key)
+    if not s:
+        return ""
+    avg, n = s
+    full = max(0, min(5, int(avg + 0.5)))
+    return (f'<span class="dstars"><span class="ds-st" aria-hidden="true">{"★" * full}{"☆" * (5 - full)}</span>'
+            f'<b>{avg:.1f}</b><span class="ds-of">/5</span> '
+            f'<span class="ds-n">(<span>{n}</span> <span>{"rating" if n == 1 else "ratings"}</span>)</span></span>')
+
+
 PHOTOS = {"anil", "sid"}  # public/photos/anil.jpg and sid.jpg (owner 2026-12-13)
 PHOTO_V = "1"  # bump when a photo file changes, so phones fetch the new one
 
@@ -123,7 +167,7 @@ def doctors_list():
     items = ""
     for key, (name, role, _, _) in DOCS.items():
         items += (f'<div class="card docpro"><a class="dochead" href="/doctors/{key}">{avatar(key)}<div class="bk-who"><b>{name}</b>'
-                  f'<span class="muted sm">{short_line(key)}</span>{A.ak_slots.next_free_html(key)}</div><span class="chev" aria-hidden="true">›</span></a>'
+                  f'<span class="muted sm">{short_line(key)}</span>{stars_html(key)}{A.ak_slots.next_free_html(key)}</div><span class="chev" aria-hidden="true">›</span></a>'
                   f'<div class="docbtns">{book_btns(key)}</div></div>')
     body = "<h2>Our doctors</h2>" + items
     return A.page(body, "/doctor", A._signed_in())
@@ -223,7 +267,7 @@ def doctor_profile(key):
     head = (f'<div class="card dprof">{avatar(key, "dav big")}<div><h1>{name}</h1><div class="muted">{role}</div>'
             + (f'<div class="muted sm">{facts_line(key)}</div>' if facts_line(key) else "")
             + '<div class="dfees">' + "".join(f'<span><span>{lab}</span> <b>{A.rupees(fee)}</b></span>' for lab, fee, _ in opts) + '</div>'
-            + S.next_free_html(key) + '</div></div>')
+            + stars_html(key) + S.next_free_html(key) + '</div></div>')
     body = (head + book_card + facts_card + areas_card + about_card + clinic_card + faq_card + edit
             + '<p class="muted sm"><a class="link" href="/doctors">All our doctors</a></p>')
     return A.page(body, "/doctor", A._signed_in(), SHARE_JS)
@@ -231,6 +275,9 @@ def doctor_profile(key):
 
 A.CSS_PARTS.append("""
 .dprof .nextfree{margin:8px auto 0}
+.dstars{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--ink);margin-top:3px;flex-wrap:wrap}
+.dstars .ds-st{color:#D32F2F;letter-spacing:1px;font-size:14px}.dstars b{font-size:13.5px}.dstars .ds-of,.dstars .ds-n{color:var(--muted)}
+.dprof .dstars{justify-content:center;font-size:14.5px;margin-top:6px}.dprof .dstars .ds-st{font-size:17px}.dprof .dstars b{font-size:15px}
 .dfees{display:flex;gap:6px 14px;justify-content:center;flex-wrap:wrap;margin-top:8px;font-size:14px}.dfees b{color:#8E1B1B}
 .dbook .between{align-items:center;gap:8px;flex-wrap:wrap}
 .dperks{list-style:none;margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--line);display:grid;gap:10px}

@@ -9,7 +9,8 @@ Tables (supabase/migrations/20261202160000_visit_notes_family_ratings.sql):
 - visit_intake: the patient's pre-visit form for a booking (why they come, since when, allergies, current medicines).
   Allergies and medicines are filled from the patient's own data and sent only if the patient sends the form.
   Only the clinic doctors read it (not reception).
-- visit_ratings: one private 1 to 5 star rating per finished consultation; only the owners read them.
+- visit_ratings: one 1 to 5 star rating per finished consultation. Only the owners read each rating and its comment;
+  patients see only each doctor's average and count (doctor_stars(), owner 2026-12-14).
 - due_followups(): the cron (/api/cron/reminders) sends a push on the follow-up date the doctor wrote.
 """
 import json
@@ -234,14 +235,15 @@ def intake_card(b, it, prof, meds, nrep=0):
 
 def rating_card(b, r):
     if r:
-        return (f'<div class="card"><h3>Your rating</h3><p>{stars_txt(r["stars"])}</p>'
-                '<p class="muted sm">Thank you. Only the clinic sees your rating.</p></div>')
+        return (f'<div class="card" id="rate"><h3>Your rating</h3><p>{stars_txt(r["stars"])}</p>'
+                '<p class="muted sm">Thank you. Your stars are added to the doctor\'s rating. Only the clinic sees what you wrote.</p></div>')
     radios = "".join(f'<input type="radio" name="stars" value="{i}" id="st{i}" aria-label="{i} of 5"{" required" if i == 5 else ""}>'
                      f'<label for="st{i}" title="{i} of 5">★</label>' for i in range(5, 0, -1))
-    return (f'<form method="post" action="/booking/{b["id"]}/rate" class="card form"><h3>How was your consultation?</h3>'
+    return (f'<form method="post" action="/booking/{b["id"]}/rate" class="card form" id="rate"><h3>How was your consultation?</h3>'
             f'<div class="stars" role="radiogroup" aria-label="Rating">{radios}</div>'
             '<label>Anything to tell the clinic? (optional)<textarea name="comment" maxlength="1000" rows="2"></textarea></label>'
-            '<div class="muted sm">Only the clinic sees your rating. It helps the doctors improve.</div>'
+            '<div class="muted sm">Your stars are added to the doctor\'s rating that other patients see. '
+            'Your name and what you write stay private: only the clinic sees them.</div>'
             '<button class="btn">Send rating</button></form>')
 
 
@@ -299,7 +301,7 @@ def ratings_summary(bits):
     avg = sum(r["stars"] for r in rs) / len(rs)
     return (f'<div class="card"><div class="between"><div><div class="lbl">Patient ratings</div><b style="font-size:22px">{avg:.1f}</b> '
             f'{stars_txt(round(avg))}</div><div class="muted sm">{len(rs)} <span>{"rating" if len(rs) == 1 else "ratings"}</span></div></div>'
-            '<div class="muted sm">Private: only the owners see ratings.</div></div>')
+            '<div class="muted sm">Patients see each doctor\'s average stars, never who rated or what they wrote.</div></div>')
 
 
 # ------------------------------------------------------------------ pre-visit form and rating (patient)
@@ -347,6 +349,7 @@ def rate_save(bid):
         return A.go(f"/booking/{bid}", "You have already rated this consultation.")
     if not r.ok:
         raise A.Fail(A.err_msg(r), r.status_code)
+    ak_doctors.stars_fresh()
     return A.go(f"/booking/{bid}", "Thank you for your rating")
 
 

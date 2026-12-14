@@ -232,6 +232,12 @@ def rpc(fn, a, u):
         return [{"doctor": b["doctor"], "starts_at": b["starts_at"]} for b in sorted(S["bookings"].values(), key=lambda b: b["starts_at"])
                 if _holds(b, n_) and b["id"] != a.get("p_except")
                 and n_ - timedelta(minutes=15) < datetime.fromisoformat(b["starts_at"]) < n_ + timedelta(days=92)]
+    if fn == "doctor_stars":  # like the SQL: only each doctor's average and number of ratings, never who or what
+        agg = {}
+        for r in S.setdefault("tbl", {}).get("visit_ratings", []):
+            bk = S["bookings"].get(r["booking_id"])
+            if bk and bk["doctor"] in ("Dr. Anil Kapoor", "Dr. Siddharth Kapoor"): agg.setdefault(bk["doctor"], []).append(int(r["stars"]))
+        return [{"doctor": d, "ratings": len(v), "average": round(sum(v) / len(v) + 1e-9, 1)} for d, v in agg.items()]
     if fn == "i18n_get": return dict(S.setdefault("i18n", {}).get(a.get("p_lang"), {}))
     if fn == "i18n_put":
         if a.get("p_secret") != A_SECRET(): return {"_err": "not allowed"}

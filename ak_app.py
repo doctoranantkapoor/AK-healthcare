@@ -1040,7 +1040,7 @@ def doctors_card():
  items = ""
  for key, (name, role, _, _) in D.DOCS.items():
   items += (f'<div class="docrow"><a class="docwho" href="/doctors/{key}">{D.avatar(key)}<div class="bk-who"><b>{name}</b>'
-            f'<span class="muted sm"><span>{role}</span></span>' + (f'<span class="muted sm">{D.facts_line(key)}</span>' if D.facts_line(key) else "") + ak_slots.next_free_html(key) + '</div></a>'
+            f'<span class="muted sm"><span>{role}</span></span>' + (f'<span class="muted sm">{D.facts_line(key)}</span>' if D.facts_line(key) else "") + D.stars_html(key) + ak_slots.next_free_html(key) + '</div></a>'
             f'<div class="docbtns">{D.book_btns(key)}</div></div>')
  return f'<div class="card docs"><div class="between"><h3>Book a doctor</h3><a class="link" href="/doctors">About our doctors</a></div>{items}</div>'
 BT_JS = r"""<script>
@@ -1517,7 +1517,7 @@ def telehealth_page():
  + pick
  + f'<div class="dochead"><a class="docwho" href="/doctors/{dk}">{ak_doctors.avatar(dk)}<div class="bk-who"><b>{esc(name)}</b>'
  + (f'<span class="muted sm">{ak_doctors.facts_line(dk)}</span>' if ak_doctors.facts_line(dk) else "")
- + '<span class="muted sm">10-minute video consultation</span>' + ak_slots.next_free_html(dk) + '</div></a>'
+ + '<span class="muted sm">10-minute video consultation</span>' + ak_doctors.stars_html(dk) + ak_slots.next_free_html(dk) + '</div></a>'
  f'<div class="fee"><div class="big">{ak_place.price(video_fee(doc=dk))}</div>'
  + ('<span class="muted sm">International</span>' if intl else "") + '</div></div>'
  f'{ak_member.price_note()}{ak_tools.who_field("/telehealth")}{phone_label()}'

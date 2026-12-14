@@ -22,6 +22,18 @@ def _hash(s):  # the same FNV-1a hash as ak_home._hash and LG_JS (own copy, so t
             return o
 
 PAIRS = (
+    # doctor stars (owner 2026-12-14)
+    ("rating", "रेटिंग"),
+    ("ratings", "रेटिंग"),
+    ("How was your consultation?", "डॉक्टर से मिलना कैसा रहा?"),
+    ("Your rating", "आपकी रेटिंग"),
+    ("Your stars are added to the doctor's rating that other patients see. Your name and what you write stay private: only the clinic sees them.",
+     "आपके स्टार डॉक्टर की रेटिंग में जुड़ते हैं, जिसे दूसरे मरीज़ देखते हैं। आपका नाम और आपने जो लिखा, वह सिर्फ़ क्लिनिक देखता है।"),
+    ("Thank you. Your stars are added to the doctor's rating. Only the clinic sees what you wrote.",
+     "धन्यवाद। आपके स्टार डॉक्टर की रेटिंग में जुड़ गए। आपने जो लिखा, वह सिर्फ़ क्लिनिक देखता है।"),
+    ("Patients see each doctor's average stars, never who rated or what they wrote.",
+     "मरीज़ हर डॉक्टर के औसत स्टार देखते हैं, यह कभी नहीं कि किसने रेटिंग दी या क्या लिखा।"),
+    ("⭐ Rate your doctor", "⭐ डॉक्टर को रेटिंग दें"),
     ("AK Healthcare",
      "एके हेल्थकेयर"),
     ("Private. Simple. Yours.",

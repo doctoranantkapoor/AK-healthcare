@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`) and `crawl.js` (every page in Chromium) → "ALL PASSED".
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars` and `crawl.js` (every page in Chromium) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
@@ -105,7 +105,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - DB (`visit_notes`): the trigger stamps doctor (`staff_doctor()`) and patient from the booking; only that doctor edits;
   patient reads own; owners read all. `visit_intake`: the patient's pre-visit form (reason, since when, details, allergies,
   current medicines) on the booking page; shared only when they send it. `visit_ratings`: 1–5 stars after a paid, finished
-  booking, once (no update). Owners see intake, notes status and stars on /manage (`staff_bits`, `ratings_summary`).
+  booking, once (no update); patients see each doctor's average (see "Doctor stars"). Owners see intake, notes status and stars on /manage (`staff_bits`, `ratings_summary`).
 - Booking page extras (`booking_extras`): Add to calendar (Google link + `.ics` with a 15-min alarm), Receipt
   (`/booking/<id>/receipt`, number `AK-000005`, `LEGAL_NAME`, printable), Test camera and microphone, Book again.
   `/payments` lists paid bookings with receipts.
@@ -358,8 +358,7 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   does": `ak_front.FEATURES`, 7 groups with ✓ lines: See a doctor, Medicines, Track your health, Your health records,
   Ask AI, Patients outside India, Safe and simple; Hindi in `FRONT_HI`; only real features, nothing promised that the
   app doesn't do), latest 3 articles, CTA, Call 112, AI note. Small red "eyebrow" labels (`.fr-eye`).
-  **No star ratings, reviews or testimonials**: patients' ratings are private and nothing may be invented (a public
-  average would need the owner's OK and a SECURITY DEFINER aggregate).
+  **Doctor stars only** (see "Doctor stars" below); no written reviews or testimonials, and nothing may be invented.
 - **/doctor hub "What do you need help with?"** (`ak_front.problem_card()`, `/doctor?for=<key>#need`): symptom-first chips
   (fever/cough, BP/sugar/thyroid, child, stomach/skin/pain, stress/sleep/mood → Dr. Anil; teeth → Dr. Siddharth; chest
   pain/breathing/fainting → Call 112) show that doctor's book buttons.
@@ -638,7 +637,7 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   20261206170000_sleep_activity, 20261207060000_more_owners_shared_chats, 20261207080000_owners_only_existing_accounts,
   20261207120000_delete_my_account, 20261207140000_feedback_to_chandni, 20261208060000_visit_notes_care,
   20261208100000_patient_time_zone, 20261208120000_patient_place_languages, 20261213150000_new_fees,
-  20261214090000_booking_slots_no_clash.
+  20261214090000_booking_slots_no_clash, 20261214140000_doctor_stars.
 - **Feedback goes to Chandni Kapoor (owner 2026-12-07: "all the feedbacks and all the problems")**: every message on
   /feedback (problems, ideas, praise, contact and payment questions) pushes "📝 <kind>" + sender + first 110 characters
   to `A.FEEDBACK_TO` = chandnikapoor.mbd@gmail.com (`fb_alert()`; arrives only on phones where she turned on
@@ -690,8 +689,9 @@ Timezone Asia/Kolkata.
   to 5 PM", line `TIMES_LINE` on the video form and the doctor page). Taken times crossed out, "Tap a time first." when
   nothing is picked. The old typed box is hidden for patients (only phones without scripts see it); the server
   (`ak_slots.when`, `on_grid`) and the DB (`bookings_no_clash`, same list) refuse any other time from a patient.
-  /manage (staff) keeps the free box and may use any time. **To change the times, change `TIMES` + `GROUPS` + the SQL
-  list together** (and the tests).
+  /manage (staff) keeps the free box and may use any time (owner confirmed 2026-12-14: reception may book any day and
+  any time). **To change the times, change `TIMES` + `GROUPS` + the SQL list together** (and the tests). Days off: none
+  yet (owner 2026-12-14: "I will tell you when I want that"). Both doctors share the same 10 times.
 - **Book only today, tomorrow or the day after** (owner 2026-12-14: "2 दिन आगे की ही बुकिंग हो सकती है"; e.g. on a
   Tuesday: Tuesday, Wednesday or Thursday, never Friday or later). `ak_slots.AHEAD = 2` (India dates); the form says "You can
   book only today, tomorrow or the day after."; `ak_slots.when(staff)` refuses a later slot or typed time (`PICK_MSG`), also
@@ -710,9 +710,24 @@ Timezone Asia/Kolkata.
   the Video call / Clinic visit buttons carry `?slot=` to the booking form, where it is pre-picked), what you get (video in the
   app, clinic visit, free chat for 7 days, prescription in the app), registration, "Book this doctor for" chips, about,
   clinic address + Google Maps link + Share, 6 FAQs. Doctors' qualifications/experience/languages are still empty until a
-  doctor fills `/doctors/<key>/edit` (never invent them). **No star ratings** (owner decision needed).
+  doctor fills `/doctors/<key>/edit` (never invent them; owner 2026-12-14: the doctors fill them in themselves).
+  Stars: see "Doctor stars" below.
 - Tests: `tests/test_slots.py` (104 incl. `slots_pw.js` in Chromium). The harness fakes `busy_times` and the clash rule.
 - The Hindi video shows it as step 4 "दिन और समय चुनें" (see `store/video/hi/README.md`).
+
+## Doctor stars (owner 2026-12-14: "Yes, there should be stars. 5 out of 5", "as soon as the first patient rates, you show") — migration `20261214140000_doctor_stars`
+- Patients rate on the booking page after a paid visit or video call whose time has passed ("How was your consultation?",
+  5 stars + optional note, `#rate`, once per booking; `visit_ratings` rules). After a video call the patient's end screen
+  has "⭐ Rate your doctor" (`ak_calls` `finish()`), which opens `/booking/<id>#rate`.
+- `doctor_stars()` (SECURITY DEFINER, anon) returns only doctor, count and average (1 decimal): never who rated, the
+  booking, the date or the comment. `ak_doctors.stars()` (cached 60 s; `stars_fresh()` after a rating) and
+  `stars_html(key)` = "★★★★☆ 4.0/5 (1 rating)", shown **from the first rating** on the /doctor hub card, /doctors,
+  the doctor page, the video-call form and the front page. Nothing is shown for a doctor nobody has rated (there were
+  no ratings at all on 2026-12-14). 5-star scale (the owner said "5 out of 5 or 10 out of 10"; ratings were already 1–5).
+- The rating box now says the stars are added to the doctor's rating that other patients see, and only the clinic sees
+  the patient's name and note. Owners still see every rating and note on /manage. Never seed or invent ratings (also
+  not in the Hindi video: with no real ratings the video's doctor cards show no stars). Test: `tests/test_stars.py` (38).
+- Owner's other answers 2026-12-14: no one-video-per-job Hindi videos; no days off for now.
 
 ## New fees and video calls with Dr. Siddharth (owner 2026-12-13, live 2026-12-14) — migration `20261213150000_new_fees`
 - `FEES`/`SERVICES` in `ak_app.py`: Dr. Anil (Dr. A.K. Kapoor) video ₹1,500 (`video`), clinic ₹1,000 (`anil`);

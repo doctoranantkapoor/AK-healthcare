@@ -430,7 +430,7 @@ rec.ondataavailable=function(e){if(e.data&&e.data.size){var n=seq++,blob=e.data;
 rec.start(10000);recStart=Date.now();recEl.hidden=false;}catch(e){recEl.hidden=false;recEl.textContent='Cannot record in this browser';}}
 function stopRec(){return new Promise(function(res){if(!rec||rec.state==='inactive')return res();rec.onstop=function(){setTimeout(function(){uploads.then(res,res);},100);};try{rec.stop();}catch(e){res();}}).then(function(){if(drawT)clearInterval(drawT);});}
 function finish(t,again){if(phase==='over')return;phase='over';ringback(false);if(tick){clearInterval(tick);tick=null;}tm.hidden=true;say('');
-var btns=C.role==='patient'?row(again?'<button class="btn go" id="again" type="button">📞 Call again</button>':'<a class="btn" href="/booking/'+C.bid+'">Done</a>')
+var btns=C.role==='patient'?row(again?'<button class="btn go" id="again" type="button">📞 Call again</button>':'<a class="btn" href="/booking/'+C.bid+'#rate">⭐ Rate your doctor</a><a class="btn ghost" href="/booking/'+C.bid+'">Done</a>')
 :C.role==='doctor'?row('<a class="btn" href="/recordings">Recordings</a><a class="btn ghost" href="/manage">Bookings</a>'):row(C.token?'':'<a class="btn" href="/manage">Back</a>');
 var recd=C.role==='doctor'&&rec;if(recd){saving=true;big(t+' Saving the recording…');}
 (recd?stopRec():Promise.resolve()).then(function(){saving=false;stopAll();recEl.hidden=true;big(t+(recd?' The recording is saved.':''),btns);var a=$('again');if(a)a.onclick=function(){phase='idle';cid=null;start();};});}
