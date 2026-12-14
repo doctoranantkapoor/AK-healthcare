@@ -62,6 +62,7 @@ VCSS = """<style>
 .stars input:focus-visible+label{outline:3px solid #B71C1C;border-radius:6px}
 .starline{color:var(--brand);letter-spacing:2px;font-size:18px}
 .rvw{border-top:1px solid var(--line);padding:10px 0}.rvw p{margin:4px 0 8px}
+.pubname{display:flex;flex-direction:column;gap:6px;margin:-4px 0 4px 32px}.pubname label{flex-direction:row;align-items:center;gap:8px;font-weight:600}.pubname input{width:auto}
 @media print{header.bar,nav.tabs,.foot,.noprint,.toast,#akb,#akp{display:none!important}body{background:#fff!important}main{padding:0!important}
 .rx{border:0;box-shadow:none;padding:0}.card{box-shadow:none}}
 </style>"""
@@ -234,12 +235,22 @@ def intake_card(b, it, prof, meds, nrep=0):
             'It takes a minute and saves time in your consultation.</p>' + form + reports_line(nrep) + '</div>')
 
 
+def my_names(b):
+    """(full name, first letters) of the person rating: the account's own name (a parent rating a child's visit
+    shows the parent's name), else the booking's patient name without "(7 years, child)"."""
+    full = " ".join(((g.user.get("name") if getattr(g, "user", None) else "") or (b.get("patient_name") or "").split("(")[0]).split())[:60]
+    w = full.split()
+    short = "" if not w else (w[0][0].upper() + "." if len(w) == 1 else w[0][0].upper() + ". " + w[-1][0].upper() + ".")
+    return full, short
+
+
 def rating_card(b, r):
+    full, short = my_names(b)
     if r:
         if r.get("shown"):
-            note = "Thank you. Your stars are added to the doctor's rating, and your words are on the doctor's page with your initials only."
+            note = "Thank you. Your stars are added to the doctor's rating, and your words are on the doctor's page with your name."
         elif r.get("public_ok") and r.get("comment"):
-            note = "Thank you. Your stars are added to the doctor's rating. The clinic reads your words first, then shows them on the doctor's page with your initials only."
+            note = "Thank you. Your stars are added to the doctor's rating. The clinic reads your words first, then shows them on the doctor's page with your name."
         else:
             note = "Thank you. Your stars are added to the doctor's rating. Only the clinic sees what you wrote."
         return (f'<div class="card" id="rate"><h3>Your rating</h3><p>{stars_txt(r["stars"])}</p>'
@@ -252,9 +263,13 @@ def rating_card(b, r):
             '<label>How did the doctor help you? (optional)<textarea name="comment" maxlength="1000" rows="3" '
             'placeholder="For example: the doctor listened well and explained everything."></textarea></label>'
             '<label style="flex-direction:row;align-items:flex-start;gap:10px;font-weight:500"><input type="checkbox" name="public_ok" value="1" '
-            'style="width:auto;margin-top:3px"><span>Other patients may read what I wrote. Only my initials are shown, like R. K.</span></label>'
-            '<div class="muted sm">Your stars are added to the doctor\'s rating that other patients see. Your name is never shown. '
-            'Without the tick, only the clinic reads what you wrote.</div>'
+            'style="width:auto;margin-top:3px"><span>Other patients may read what I wrote, with my name.</span></label>'
+            + (f'<div class="pubname"><span class="muted sm">Show my name as:</span>'
+               f'<label><input type="radio" name="name_as" value="full" checked> {esc(full)}</label>'
+               f'<label><input type="radio" name="name_as" value="short"> {esc(short)} <span class="muted sm">(<span>only the first letters</span>)</span></label></div>'
+               if full and short != full else "")
+            + '<div class="muted sm">Your stars are added to the doctor\'s rating that other patients see. '
+            'Without the tick, your name and what you wrote stay with the clinic.</div>'
             '<button class="btn">Send rating</button></form>')
 
 
@@ -325,12 +340,13 @@ def reviews_manage():
                '<input type="hidden" name="show" value="1"><button class="btn sm">Show on the doctor\'s page</button>')
         return (f'<div class="rvw"><div class="sm">{stars_txt(r["stars"])} <b>{esc(b.get("patient_name") or "A patient")}</b> · '
                 f'{esc(b.get("doctor") or "")}</div><p>“{esc(r.get("comment") or "")}”</p>'
-                f'<form method="post" action="/manage/review/{r["booking_id"]}">{btn}</form></div>')
+                + (f'<div class="muted sm"><span>Name shown:</span> {esc(r["public_name"])}</div>' if r.get("public_name") else "")
+                + f'<form method="post" action="/manage/review/{r["booking_id"]}">{btn}</form></div>')
     waiting = [r for r in rs if not r.get("shown")]
     shown = [r for r in rs if r.get("shown")]
     return (f'<div class="card" id="m-reviews"><h3><span>Comments for the doctor\'s page</span> ({len(waiting)} <span>waiting</span>)</h3>'
-            '<p class="muted sm">These patients want other patients to read what they wrote. Patients see only their initials, '
-            'like R. K. Please show fair comments even when they are not good: patients trust honest pages. '
+            '<p class="muted sm">These patients want other patients to read what they wrote, with their name as they picked it. '
+            'Please show fair comments even when they are not good: patients trust honest pages. '
             'Leave out a comment only if it has a phone number, a medicine name or rude words.</p>'
             + ("".join(row(r) for r in waiting) or '<p class="muted sm">None waiting.</p>')
             + (f'<details><summary class="link sm"><span>On the doctor\'s page now</span> ({len(shown)})</summary>'
@@ -388,8 +404,11 @@ def rate_save(bid):
         return A.go(f"/booking/{bid}", "You can rate after your consultation.", True)
     comment = _t(request.form.get("comment"), 1000) or None
     share = bool(comment) and request.form.get("public_ok") == "1"
+    full, short = my_names(b)
+    name = (short if request.form.get("name_as") == "short" else full) if share else None
     r = A.http("POST", "/rest/v1/visit_ratings", g.user["token"], data=json.dumps(
-        {"booking_id": bid, "stars": stars, "comment": comment, "public_ok": share}), headers={"Prefer": "return=minimal"})
+        {"booking_id": bid, "stars": stars, "comment": comment, "public_ok": share, "public_name": name or None}),
+        headers={"Prefer": "return=minimal"})
     if r.status_code == 409:
         return A.go(f"/booking/{bid}", "You have already rated this consultation.")
     if not r.ok:

@@ -108,7 +108,8 @@ def stars_html(key):
 
 # What patients say (owner 2026-12-14: "ask the patients to also give comments after they meet the doctor").
 # Only comments a patient chose to share (visit_ratings.public_ok) AND an owner then showed (shown). doctor_reviews()
-# gives the stars, the words, the patient's initials ("R. K.") and the month: never the name, the date or the booking.
+# gives the stars, the words, the name the patient picked ("Riya Sharma" or "R. S.") and the month: never the date or
+# the booking. Owner 2026-12-14: "there should be the patient's name also"; the patient's tick is the consent.
 _REVIEWS = {"t": 0.0, "rows": {}}
 
 
@@ -144,14 +145,14 @@ def reviews_card(key, limit=6):
         return ""
     li = lambda x: (f'<li><div class="rv-top"><span class="ds-st" aria-label="{int(x["stars"])} of 5">'
                     f'{"★" * int(x["stars"])}{"☆" * (5 - int(x["stars"]))}</span><span class="muted sm">'
-                    + (f'{A.esc(x["initials"])} · ' if x.get("initials") else "")
+                    + (f'<b class="rv-name">{A.esc(x["name"])}</b> · ' if x.get("name") else "")
                     + f'<span>Verified visit</span> · {A.esc(x.get("month") or "")}</span></div><p>{A.esc(x["comment"])}</p></li>')
     items = "".join(li(x) for x in rs[:limit])
     more = (f'<details><summary class="link sm"><span>Show all comments</span> ({len(rs)})</summary><ul class="revs">'
             + "".join(li(x) for x in rs[limit:]) + "</ul></details>") if len(rs) > limit else ""
     return ('<div class="card" id="reviews"><h3>What patients say</h3><ul class="revs">' + items + "</ul>" + more
             + '<p class="muted sm">Written by patients after a paid visit or video call with this doctor. '
-            'Patients chose to share these words; only their initials are shown.</p></div>')
+            'Each patient chose to share these words and how their name is shown.</p></div>')
 
 
 PHOTOS = {"anil", "sid"}  # public/photos/anil.jpg and sid.jpg (owner 2026-12-13)
@@ -333,7 +334,7 @@ A.CSS_PARTS.append("""
 .dperks b{display:block;font-size:14px}.dperks small{display:block;color:var(--muted);font-size:13px}
 .dhelp{display:flex;flex-wrap:wrap;gap:8px}.dhelp .chip{text-decoration:none;color:#8E1B1B;background:#FFF5F5;border:1px solid #F3DCDC;padding:6px 12px}
 .revs{list-style:none;margin:0;padding:0}.revs li{border-top:1px solid var(--line);padding:10px 0}.revs li:first-child{border-top:0;padding-top:2px}
-.revs .rv-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.revs .ds-st{color:#D32F2F;letter-spacing:1px}.revs p{margin:4px 0 0}
+.revs .rv-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.revs .rv-name{color:var(--ink)}.revs .ds-st{color:#D32F2F;letter-spacing:1px}.revs p{margin:4px 0 0}
 .dfaq{border-top:1px solid var(--line);padding:10px 0}.dfaq:first-of-type{border-top:0}
 .dfaq summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:8px}
 .dfaq summary::after{content:"›";transform:rotate(90deg);color:var(--muted);font-size:20px;line-height:1}

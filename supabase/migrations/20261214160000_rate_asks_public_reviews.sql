@@ -2,9 +2,11 @@
 -- Only real patients' words: nothing is seeded or invented.
 --   1. due_rate_asks: one push per finished consultation asking for stars (70 minutes after the booked time of a video
 --      call that the doctor answered, when no new call can start; 2 hours after a clinic visit; 9 AM to 9 PM on the patient's clock; only within 2 days; once).
---   2. visit_ratings.public_ok: the patient ticks "other patients may read what I wrote".
+--   2. visit_ratings.public_ok: the patient ticks "other patients may read what I wrote, with my name".
+--      visit_ratings.public_name: the name the patient picked to show ("Riya Sharma", or only "R. S.").
 --      visit_ratings.shown: an owner then shows it on the doctor's page (or hides it again).
---   3. doctor_reviews(): the shown comments with the stars, the patient's initials ("R. K.") and the month only.
+--   3. doctor_reviews(): the shown comments with the stars, that name and the month only (owner: "there should be the
+--      patient's name also"; only with the patient's own tick, DPDP Act consent).
 
 -- ------------------------------------------------------------------ 1. ask for stars after the consultation
 alter table public.call_reminders drop constraint call_reminders_kind_check;
@@ -43,23 +45,24 @@ grant execute on function public.due_rate_asks(text) to anon, authenticated;
 -- ------------------------------------------------------------------ 2. comments other patients may read
 alter table public.visit_ratings
   add column public_ok boolean not null default false,
+  add column public_name text check (public_name is null or char_length(btrim(public_name)) between 1 and 60),
   add column shown boolean not null default false,
   add constraint visit_ratings_shown_needs_ok check (not shown or (public_ok and comment is not null));
-grant insert (public_ok) on public.visit_ratings to authenticated;
+grant insert (public_ok, public_name) on public.visit_ratings to authenticated;
 grant update (shown) on public.visit_ratings to authenticated;
 create policy "owners show or hide a comment" on public.visit_ratings
   for update to authenticated using ((select public.is_owner())) with check ((select public.is_owner()));
 
 -- ------------------------------------------------------------------ 3. what other patients see
 create or replace function public.doctor_reviews()
- returns table (doctor text, stars smallint, comment text, initials text, month text)
+ returns table (doctor text, stars smallint, comment text, name text, month text)
  language sql stable security definer set search_path to ''
 as $function$
   select b.doctor, r.stars, r.comment,
-         (select case when w[1] = '' then null
+         coalesce(nullif(btrim(r.public_name), ''), (select case when w[1] = '' then null
                       when array_length(w, 1) = 1 then upper(left(w[1], 1)) || '.'
                       else upper(left(w[1], 1)) || '. ' || upper(left(w[array_length(w, 1)], 1)) || '.' end
-            from (select regexp_split_to_array(btrim(regexp_replace(coalesce(b.patient_name, ''), '\(.*$', '')), '\s+') as w) x),
+            from (select regexp_split_to_array(btrim(regexp_replace(coalesce(b.patient_name, ''), '\(.*$', '')), '\s+') as w) x)),
          to_char(r.created_at at time zone 'Asia/Kolkata', 'Mon YYYY')
     from public.visit_ratings r
     join public.bookings b on b.id = r.booking_id

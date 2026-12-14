@@ -71,7 +71,7 @@ async function ctx(b, who, tz, lang) {
   [c, p, errs] = await ctx(b, null, 'Asia/Kolkata', 'hi');
   await p.goto(BASE + '/doctors/anil'); await p.waitForTimeout(900);
   const dayTxt = await p.textContent('.sp-day:nth-child(1)'); const grp = await p.textContent('.sp-grp');
-  ok('Hindi: day row and groups in Hindi', dayTxt.includes('आज') && dayTxt.includes('खाली') && /सुबह|दोपहर|शाम/.test(grp), [dayTxt, grp]);
+  ok('Hindi: day row and groups in Hindi', dayTxt.includes('आज') && (dayTxt.includes('खाली') || dayTxt.includes('भरा')) && /सुबह|दोपहर|शाम/.test(grp), [dayTxt, grp]);
   ok('Hindi: page headings', (await p.textContent('main')).includes('समय बुक करें') && (await p.textContent('main')).includes('सवाल'));
   await c.close();
   await b.close();

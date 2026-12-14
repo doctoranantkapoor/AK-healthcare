@@ -249,7 +249,7 @@ def rpc(fn, a, u):
             if not (bk and r.get("shown") and r.get("public_ok") and r.get("comment")): continue
             w = (bk.get("patient_name") or "").split("(")[0].split()
             ini = None if not w else (w[0][0].upper() + "." if len(w) == 1 else w[0][0].upper() + ". " + w[-1][0].upper() + ".")
-            out.append({"doctor": bk["doctor"], "stars": r["stars"], "comment": r["comment"], "initials": ini,
+            out.append({"doctor": bk["doctor"], "stars": r["stars"], "comment": r["comment"], "name": (r.get("public_name") or "").strip() or ini,
                         "month": datetime.fromisoformat(r["created_at"]).strftime("%b %Y")})
         return out
     if fn in ("due_refills", "due_missed", "due_visit_reminders", "due_followups", "due_rate_asks"):
@@ -557,7 +557,8 @@ def fake_table(T, method, params, body, u):
             ok = b and b["user_id"] == uid and b["status"] != "cancelled" and (b.get("paid_at") or b["status"] == "confirmed") and b["starts_at"] <= now
             if not ok: return deny
             if any(r["booking_id"] == b["id"] for r in rows): return R({"message": "duplicate key"}, 409)
-            if set(body) - {"booking_id", "stars", "comment", "public_ok"}: return deny  # column grants: never "shown"
+            if set(body) - {"booking_id", "stars", "comment", "public_ok", "public_name"}: return deny  # column grants: never "shown"
+            if body.get("public_name") is not None and not (1 <= len(body["public_name"].strip()) <= 60): return R({"message": "check"}, 400)
             rows.append(dict(body, user_id=uid, created_at=now, public_ok=bool(body.get("public_ok")), shown=False)); return R([], 201)
         if method == "PATCH":  # owners only, only "shown", and only a comment the patient agreed to share
             if not own or set(body) - {"shown"}: return R([]) if not own else deny

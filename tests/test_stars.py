@@ -89,10 +89,11 @@ check("the end-of-call screen has 'Rate your doctor'", "#rate\">⭐ Rate your do
 # ---------------------------------------------------------------- comments other patients may read (owner 2026-12-14)
 sql2 = open(os.path.join(ROOT, "supabase/migrations/20261214160000_rate_asks_public_reviews.sql")).read()
 fn = sql2.split("function public.doctor_reviews()")[1]
-check("doctor_reviews gives only doctor, stars, words, initials and month",
-      "returns table (doctor text, stars smallint, comment text, initials text, month text)" in fn)
+check("doctor_reviews gives only doctor, stars, words, the name the patient picked and month",
+      "returns table (doctor text, stars smallint, comment text, name text, month text)" in fn
+      and "coalesce(nullif(btrim(r.public_name), ''), " in fn)
 check("only words the patient shared AND an owner showed", "where r.shown and r.public_ok and r.comment is not null" in fn)
-check("patients cannot set 'shown'; only owners change it", "grant insert (public_ok) on public.visit_ratings" in sql2
+check("patients cannot set 'shown'; only owners change it", "grant insert (public_ok, public_name) on public.visit_ratings" in sql2
       and "grant update (shown) on public.visit_ratings" in sql2 and "for update to authenticated using ((select public.is_owner()))" in sql2)
 check("the database refuses 'shown' without the patient's tick", "check (not shown or (public_ok and comment is not null))" in sql2)
 ra = sql2.split("function public.due_rate_asks(p_secret text)")[1].split("$function$")[1]
@@ -113,11 +114,15 @@ requests.post(B + "/fake/call", json={"booking": 1})
 r = G(p1, "/booking/1")
 check("a doctor answered (nobody pressed End) and the call time is over: the rating box shows",
       'action="/booking/1/rate"' in r.text and 'name="public_ok"' in r.text
-      and "Other patients may read what I wrote. Only my initials are shown, like R. K." in r.text, r.status_code)
+      and "Other patients may read what I wrote, with my name." in r.text, r.status_code)
+check("the patient picks how the name shows: full name (ticked first) or first letters",
+      '<input type="radio" name="name_as" value="full" checked> Test Patient</label>' in r.text
+      and '<input type="radio" name="name_as" value="short"> T. P. ' in r.text, r.text[r.text.find("pubname"):][:400])
 r = p1.post(B + "/booking/1/rate", data={"stars": "5", "comment": "Listened well and explained everything", "public_ok": "1"}, allow_redirects=False)
 check("rating with 'other patients may read it' saved", "Thank you for your rating" in flash(r), flash(r))
 w = [x for x in requests.get(B + "/fake/writes").json() if x["table"] == "visit_ratings"]
-check("the app sends public_ok, never 'shown'", w and w[-1]["body"].get("public_ok") is True and "shown" not in w[-1]["body"], w[-1:])
+check("the app sends public_ok and the full name, never 'shown'", w and w[-1]["body"].get("public_ok") is True
+      and w[-1]["body"].get("public_name") == "Test Patient" and "shown" not in w[-1]["body"], w[-1:])
 pu = [x for x in requests.get(B + "/fake/pushes").json()["pushes"] if x.get("tag") == "review-1"]
 check("owners get a push to read it first", pu and pu[0]["who"] == "owners" and pu[0]["url"] == "/manage#m-reviews", pu)
 r = G(p1, "/booking/1")
@@ -138,12 +143,11 @@ check("an owner cannot show words the patient kept private", "Kind doctor" not i
 r = o1.post(B + "/manage/review/1", data={"show": "1"}, allow_redirects=False)
 check("owner shows it", "Shown on the doctor's page" in flash(r), flash(r))
 r = G(anon, "/doctors/anil")
-m = re.search(r'<div class="card" id="reviews">.*?initials are shown\.</p></div>', r.text, re.S)
+m = re.search(r'<div class="card" id="reviews">.*?how their name is shown\.</p></div>', r.text, re.S)
 card = m.group(0) if m else ""
-check("doctor's page: 'What patients say' with the words, 5 stars, initials 'T. P.' and 'Verified visit'",
+check("doctor's page: 'What patients say' with the words, 5 stars, the patient's name and 'Verified visit'",
       "What patients say" in card and "Listened well and explained everything" in card and "★★★★★" in card
-      and "T. P. · " in card and "<span>Verified visit</span>" in card, card[:400])
-check("the patient's full name is never on the doctor's page", "Test Patient" not in r.text)
+      and '<b class="rv-name">Test Patient</b> · ' in card and "<span>Verified visit</span>" in card, card[:400])
 m = STARS.search(r.text)
 check("Dr. Anil now also has stars (5.0, 1 rating)", bool(m) and "<b>5.0</b>" in m.group(0), m and m.group(0))
 check("Dr. Siddharth's page has no comments (his only rating is private)", "What patients say" not in G(anon, "/doctors/sid").text)
@@ -163,13 +167,13 @@ check("the cron calls the rate reminder", "ak_visit.send_rate_asks()" in open(os
 x = requests.Session(); x.cookies.set("akl", "hi")
 d = x.get(B + "/i18n/hi.json?v=1").json()
 for en, hi in (("rating", "रेटिंग"), ("ratings", "रेटिंग"), ("⭐ Rate your doctor", "⭐ डॉक्टर को रेटिंग दें"),
-               ("Your stars are added to the doctor's rating that other patients see. Your name is never shown. Without the tick, only the clinic reads what you wrote.", None),
-               ("Other patients may read what I wrote. Only my initials are shown, like R. K.", None),
+               ("Your stars are added to the doctor's rating that other patients see. Without the tick, your name and what you wrote stay with the clinic.", None),
+               ("Other patients may read what I wrote, with my name.", None), ("Show my name as:", None), ("only the first letters", None),
                ("What patients say", "मरीज़ क्या कहते हैं"), ("Verified visit", None), ("How did the doctor help you? (optional)", None),
                ("For example: the doctor listened well and explained everything.", None),
-               ("Written by patients after a paid visit or video call with this doctor. Patients chose to share these words; only their initials are shown.", None),
-               ("Thank you. Your stars are added to the doctor's rating. The clinic reads your words first, then shows them on the doctor's page with your initials only.", None),
-               ("Thank you. Your stars are added to the doctor's rating, and your words are on the doctor's page with your initials only.", None),
+               ("Written by patients after a paid visit or video call with this doctor. Each patient chose to share these words and how their name is shown.", None),
+               ("Thank you. Your stars are added to the doctor's rating. The clinic reads your words first, then shows them on the doctor's page with your name.", None),
+               ("Thank you. Your stars are added to the doctor's rating, and your words are on the doctor's page with your name.", None),
                ("Show on the doctor's page", None), ("Comments for the doctor's page", None),
                ("Thank you. Your stars are added to the doctor's rating. Only the clinic sees what you wrote.", None),
                ("Patients see each doctor's average stars, never who rated or what they wrote.", None),
