@@ -517,5 +517,5 @@ def booking_chat_button(b):
     if not d or not paid(b):
         return ""
     if not counts(b):
-        return f'<p class="muted sm">💬 Chat with {esc(DOCS[d][0])} opens after your appointment.</p>'
+        return f'<p class="muted sm">💬 <span>{esc(DOCS[d][0])}</span>: <span>chat opens after your appointment.</span></p>'
     return f'<div class="row"><a class="btn ghost" href="/chat/d/{d}">💬 Chat with {esc(DOCS[d][0])}</a></div>'

@@ -191,6 +191,7 @@ def doctor_hub():
         + sec("Your care")
         + rows((
             ("/visits", I_CAL, "My bookings", "Your appointments, past and upcoming"),
+            __import__("ak_clinic").HUB_ROW,  # what Kapoor Clinic has (X-ray, ultrasound ...) and the way there
             ("/notes", I_DOC, "Doctor's notes", "Notes and prescriptions from your consultations"),
             ("/aftercare", I_HEART, "Care at home after treatment", "Steps after a tooth is out, a filling, stitches and more"),
             ("/report", I_CLIP, "Report for my doctor", "Your readings and medicines on one page"),

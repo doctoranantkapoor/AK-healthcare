@@ -252,7 +252,7 @@ PAIRS = (
     ("report is shared with the clinic's doctors.",
      "रिपोर्ट क्लिनिक के डॉक्टर देख सकते हैं।"),
     ("Have reports, X-rays or old prescriptions? Add them in My reports and keep “Let my doctors at AK Healthcare see this report” ticked, so the doctor can read them before your visit.",
-     "रिपोर्ट, एक्स-रे या पुराने पर्चे हैं? उन्हें मेरी रिपोर्ट में डालें और “Let my doctors at AK Healthcare see this report” पर टिक रहने दें, ताकि डॉक्टर मिलने से पहले उन्हें पढ़ लें।"),
+     "रिपोर्ट, एक्स-रे या पुराने पर्चे हैं? उन्हें मेरी रिपोर्ट में डालें और “AK Healthcare के मेरे डॉक्टरों को यह रिपोर्ट देखने दें” पर टिक रहने दें, ताकि डॉक्टर मिलने से पहले उन्हें पढ़ लें।"),
     ("Add a report",
      "रिपोर्ट डालें"),
     ("You can move or cancel this booking. If you have already paid, your payment moves with the booking to the new time.",

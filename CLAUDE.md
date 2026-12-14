@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours` and `crawl.js` (every page in Chromium) → "ALL PASSED".
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`) and `crawl.js` (every page in Chromium; ~2,670 pages, about 10 minutes, limit 900 s since 15 Dec) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
@@ -76,7 +76,27 @@ technical jargon in progress messages (the owner could not follow "the booking r
   2–3 of the best-designed health apps; small tidy-ups may be built, a new logo/colours/big redesign only suggested.
   Apps compared after the first 41 (rotate to others next): eSanjeevani, Clove Dental, Doctolib, Amazon One Medical
   (8 Dec, 2:43 run, interrupted; finished in the 10:43 run), Narayana Health NH Care, Max MyHealth, Livi/Kry, Doctor
-  Anywhere (8 Dec, 10:43 run). Design compared so far: Doctolib, One Medical, Clove Dental.
+  Anywhere (8 Dec, 10:43 run); 13–14 Dec (detailed booking comparison): Practo, Apollo 24|7, MediBuddy, Eka, Tata 1mg,
+  Zocdoc, MyChart, Medisafe, plus 48 apps for colours; 15 Dec 2:43 run: Halodoc (Indonesia: WhatsApp access, Family
+  Care), Vezeeta (Egypt/Gulf: e-pharmacy, home visits, family plans), myAster (UAE/India: family profiles, lab/scan
+  reports), Medanta (India: scan booking with results in the app, one-tap ambulance), Carbon Health (USA: plain-words
+  visit summary, self check-in). Design compared so far: Doctolib, One Medical, Clove Dental, Practo, Apollo, Halodoc,
+  Oscar Health (built for people who open a health app rarely: the same main actions in several places), Carbon Health.
+
+## Kapoor Clinic page (improvement run 2026-12-15) — `ak_clinic.py`
+- The owner's Hindi video says the clinic has X-ray and ultrasound, but the app said nothing about them. `/clinic`
+  (public; Doctor tab): what the clinic has (`services()`: Doctor's check-up with Dr. Anil, Teeth with Dr. Siddharth,
+  X-ray, Ultrasound; facts only from the registration board), "Ask about X-ray and ultrasound at the clinic. Your doctor
+  may also ask for one at your visit.", Book a clinic visit, address + Google Maps + Share, booking times, Add a report,
+  registration/HFR, Call 112. **No prices and no booking of scans** (owner's decision; suggested in the report).
+- Linked from: the front page ("At Kapoor Clinic" section after the doctors, `front_section()`), the /doctor hub row
+  "Our clinic" (`HUB_ROW`, right after My bookings), /about and /contact (`ABOUT_CLINIC`), the doctor page's clinic
+  card, and **Directions to the clinic** (`DIRECTIONS_BTN`) on a confirmed, upcoming clinic-visit booking (not on an
+  unpaid one, so the video's pay screen is unchanged).
+- Same run: /about and /contact said Dr. Siddharth sees patients only in person (out of date since his video calls on
+  13 Dec): fixed. /contact got Hindi; two half-English booking-page lines were split for Hindi ("Please arrive a little
+  early.", "💬 <doctor>: chat opens after your appointment."; the `💬 Chat with …` rule in `HI_RULES_JS` used to garble it).
+- Test: `tests/test_clinic.py` (58, incl. a Hindi scan of 7 pages with `clinic_hi.js`).
 
 ## Medicine reminders that arrive with the app closed (2026-12-02, owner's complaint "reminders are not coming")
 - Before this, dose reminders only showed while the app was open, and "Turn on reminders" asked for permission but never

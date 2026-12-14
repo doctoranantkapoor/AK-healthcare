@@ -171,6 +171,7 @@ def landing3():
         "</div></section>"
         '<section class="fr-sec"><span class="fr-eye">Our doctors</span><h2>Meet your doctors</h2>'
         f'<div class="fr-two">{_doc_card("anil")}{_doc_card("sid")}</div></section>'
+        + __import__("ak_clinic").front_section() +
         '<section class="fr-sec"><span class="fr-eye">How it works</span><h2>See a doctor in 4 steps</h2><ol class="fr-steps fr-steps4">'
         "<li><div><b>Create your free account</b><small>It takes one minute, with your email.</small></div></li>"
         "<li><div><b>Choose a doctor and a time</b><small>A video call from home, or a visit to the clinic.</small></div></li>"
