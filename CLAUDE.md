@@ -105,7 +105,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
   app closed), so `reminder_card` has "🚨 Alarm sound for medicine reminders": Try the alarm (`/meds/alarm?test=1`),
   Download the alarm sound (`public/sounds/ak-medicine-alarm.mp3`, made by `scripts/make_alarm_sound.py`, 6 s) and 4
   Android steps to set it as the site's notification sound; iPhone can't. `/push/test` sends a test in the same style.
-  Test: `tests/test_alarm.py` (65 incl. `alarm_pw.js`).
+  Test: `tests/test_alarm.py` (68 incl. `alarm_pw.js`). The Hindi guide videos show this alarm screen in the medicines step.
 - **Times always ask AM or PM**: `time_rows()`/`picked_times()` (hour + minutes + AM/PM selects, plus Morning/Afternoon/
   Evening/Night quick picks); times are shown as `t12()` ("8:00 PM"); each medicine has *Change name, dose or times*
   (`/meds/<id>/edit`). Every `datetime-local` box gets a "You picked: Wed 2 Dec, 5:30 PM" line (`WHEN_JS`).
