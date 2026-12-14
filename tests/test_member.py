@@ -122,7 +122,7 @@ check("p2 member after webhook", "You are a member" in text(get(p2, "/membership
 
 # ---- member booking: the database takes 15% off
 from datetime import datetime, timedelta
-when = (datetime.now() + timedelta(days=2)).strftime("%Y-%m-%dT10:30")
+when = (datetime.now() + timedelta(days=2)).strftime("%Y-%m-%dT11:00")
 r = post(p1, "/book", {"service": "anil", "when": when, "phone": "9876543210"})
 check("member books Dr. Anil", r.status_code == 303 and "/booking/" in r.headers["Location"], r.headers.get("Location"))
 bid = int(r.headers["Location"].rsplit("/", 1)[1])
@@ -136,7 +136,7 @@ r = get(p1, f"/booking/{bid}/cf-return?order_id=" + bo["order_id"])
 check("booking confirmed at member price", "booking is confirmed" in r.headers.get("Set-Cookie", ""), r.headers.get("Set-Cookie"))
 
 # international video for a member: label stays International
-r = post(p1, "/book", {"service": "video", "when": when.replace("T10:30", "T11:30"), "phone": "+14155552671"})  # another time: one doctor, one patient at a time
+r = post(p1, "/book", {"service": "video", "when": when.replace("T11:00", "T12:00"), "phone": "+14155552671"})  # another time: one doctor, one patient at a time
 bid2 = int(r.headers["Location"].rsplit("/", 1)[1])
 t = text(get(p1, f"/booking/{bid2}"))
 check("member international video ₹2,125", "₹2,125" in t, t[:600])

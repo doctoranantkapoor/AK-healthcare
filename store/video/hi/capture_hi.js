@@ -10,7 +10,7 @@ const PAGES = [
 const TG = { signup: 'form button.btn >> nth=-1', home: 'a.bigb[href="/doctor"]', doctor: 'text=बीपी, शुगर या थायरॉइड', pay: 'button:has-text("पैसे दें")',
   video: 'a.btn[href="/call/1"] >> nth=-1', notes: 'button:has-text("रिमाइंडर में डालें")', meds: 'form[action="/meds/dose"] button >> nth=2',
   vitals: 'text=डालने के लिए दबाएँ >> nth=0', helper: 'form[action*="check"] button >> nth=0', chat: '#rec, button[aria-label*="बोलकर"], .compose button >> nth=-1',
-  card: 'text=112 पर कॉल करें >> nth=0', callbook: '#cbcall', slot: '.sp-t:not(:disabled) >> nth=4', shops: 'text=गूगल मैप्स में खोलें >> nth=-1', family: 'form button.btn >> nth=0' };
+  card: 'text=112 पर कॉल करें >> nth=0', callbook: '#cbcall', slot: '.sp-t:not(:disabled) >> nth=2', shops: 'text=गूगल मैप्स में खोलें >> nth=-1', family: 'form button.btn >> nth=0' };
 const BOX = {};
 const ONLY = process.argv[2] ? process.argv[2].split(',') : null;
 require('fs').mkdirSync(OUT, { recursive: true });
@@ -26,6 +26,7 @@ require('fs').mkdirSync(OUT, { recursive: true });
     await c.route('**/api/shops**', r => r.fulfill({ status: 503, body: '{}' }));
     const p = await c.newPage();
     await p.goto(BASE + path, { waitUntil: 'networkidle' }).catch(() => {});
+    if (name === 'slot') { await p.click('.sp-day:nth-child(2)').catch(e => console.log('day', e.message)); await p.waitForTimeout(400); }  // tomorrow: all 10 times, 2 booked
     if (name === 'callbook') {  // owner 2026-12-13: "book in the app, or call 9415232231" (the app itself never shows this number)
       await p.waitForTimeout(1500);
       await p.addStyleTag({ content: `.cbw{display:flex;flex-direction:column;gap:14px}.cbd{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}

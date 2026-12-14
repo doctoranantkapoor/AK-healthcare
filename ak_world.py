@@ -281,8 +281,8 @@ def abroad_page():
                 + ak_place.money_note())
         + _card("🕒", "Book in your own time",
                 "<p>When your phone is not on India time, you choose the time on your own clock. The app shows India time "
-                "(IST, GMT+5:30) next to it, and the clinic sees both. Video calls are from 9 AM to 8 PM India time; the "
-                "booking form shows these hours on your clock.</p>"
+                "(IST, GMT+5:30) next to it, and the clinic sees both. You can book a doctor from 11:00 AM to 1:00 PM and "
+                "from 3:00 to 5:00 PM India time; the booking form shows these times on your clock.</p>"
                 f'<p class="sm" style="margin-top:6px"><span>Time in India now:</span> <b>{A.t12(now_in.strftime("%H:%M"))}</b></p>'
                 f'<div data-at="{now_in.isoformat()}"></div>')
         + _card("💳", "Paying",

@@ -218,9 +218,12 @@ def _clash(doctor, at, me_id=None):
                and abs(datetime.fromisoformat(b["starts_at"]) - t) < timedelta(minutes=15) for b in S["bookings"].values())
 CLASH = "That time is already booked. Please pick another time."
 FAR = "You can book only today, tomorrow or the day after."
-def _far(at):  # mirrors bookings_no_clash: later than the day after tomorrow (India dates)
-    ist = timezone(timedelta(hours=5, minutes=30))
-    return datetime.fromisoformat(at).astimezone(ist).date() > NOW().astimezone(ist).date() + timedelta(days=2)
+OFFSLOT = "Please tap one of the times shown: today, tomorrow or the day after, 11 AM to 1 PM or 3 to 5 PM."
+SLOT_TIMES = {"11:00", "11:30", "12:00", "12:30", "13:00", "15:00", "15:30", "16:00", "16:30", "17:00"}
+def _far(at):  # mirrors bookings_no_clash: later than the day after tomorrow (India dates), or not one of the 10 times
+    ist = timezone(timedelta(hours=5, minutes=30)); t = datetime.fromisoformat(at).astimezone(ist)
+    if t.date() > NOW().astimezone(ist).date() + timedelta(days=2): return FAR
+    if t.strftime("%H:%M") not in SLOT_TIMES: return OFFSLOT
 def rpc(fn, a, u):
     tidy()
     if fn == "busy_times":  # only the doctor and the time, like the SQL
@@ -680,7 +683,7 @@ def fake_http(method, path, token=None, **kw):
             hh = datetime.fromisoformat(row["starts_at"]).astimezone(timezone(timedelta(hours=5, minutes=30))).hour
             if hh < 9 or hh >= 20: return R({"message": "Video calls are from 9 AM to 8 PM India time"}, 400)
         if not (OWN(u) or u["email"] == "reception@example.com") and _far(row["starts_at"]):
-            return R({"message": FAR}, 400)  # mirrors bookings_no_clash
+            return R({"message": _far(row["starts_at"])}, 400)  # mirrors bookings_no_clash
         if not (OWN(u) or u["email"] == "reception@example.com") and _clash(row["doctor"], row["starts_at"]):
             return R({"message": CLASH}, 400)  # mirrors bookings_no_clash
         S.setdefault("booked_rows", []).append(dict(row))
@@ -693,7 +696,7 @@ def fake_http(method, path, token=None, **kw):
         if not b or not (staff or b["user_id"] == u["id"]): return R([])
         if "starts_at" in patch and patch["starts_at"] != b["starts_at"] and b["status"] != "cancelled" and not staff \
                 and _far(patch["starts_at"]):
-            return R({"message": FAR}, 400)
+            return R({"message": _far(patch["starts_at"])}, 400)
         if "starts_at" in patch and patch["starts_at"] != b["starts_at"] and b["status"] != "cancelled" and not staff \
                 and _clash(b["doctor"], patch["starts_at"], b["id"]):
             return R({"message": CLASH}, 400)

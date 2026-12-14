@@ -3,7 +3,7 @@ import json, numpy as np, soundfile as sf
 from PIL import Image
 KEYS = ['signup', 'home', 'doctor', 'slot', 'callbook', 'pay', 'video', 'notes', 'meds', 'vitals', 'chat', 'card', 'shops', 'family']
 DOC_AT, LEAD = 2.9, 0.2
-STEP_X = 4.25  # 2026-12-14: new step 'slot' (tap a free day, then a free time) at the same pace  # owner 2026-12-14: the two doctors' photos in the video -> their own scene after the logo
+STEP_X = 7.4  # 2026-12-14: new step 'slot' (tap a free day, then a free time) at the same pace  # owner 2026-12-14: the two doctors' photos in the video -> their own scene after the logo
 d = json.load(open('vo/durs.json'))
 INTRO = round(DOC_AT + 0.3 + d[1] + 0.75, 2)  # the doctors' line, then the app tour
 OUT_AT = round(INTRO + 44.7 + STEP_X, 2); TOTAL = round(OUT_AT + 5.2, 2)  # owner 2026-12-14: end line 'आज ही इस ऐप का इस्तेमाल करें' (no 'free'), a little longer

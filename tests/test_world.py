@@ -67,10 +67,10 @@ t = G(p1, "/telehealth").text
 check("video call list rows carry their time", "data-at=" in t)
 import datetime as _dt
 d2 = (_dt.datetime.now(_dt.timezone(_dt.timedelta(hours=5, minutes=30))) + _dt.timedelta(days=2)).date()  # booking: today + 2 days at most (owner 2026-12-14)
-r = p1.post(B + "/book", data={"service": "video", "phone": "+7 912 345 6789", "when": f"{d2}T10:00"}, allow_redirects=False)
+r = p1.post(B + "/book", data={"service": "video", "phone": "+7 912 345 6789", "when": f"{d2}T12:00"}, allow_redirects=False)
 bid = r.headers.get("Location", "").rsplit("/", 1)[-1]
 bk = G(p1, f"/booking/{bid}").text
-check("booking page carries the booked moment (India time)", f'data-at="{d2}T10:00:00+05:30"' in bk, bid)
+check("booking page carries the booked moment (India time)", f'data-at="{d2}T12:00:00+05:30"' in bk, bid)
 
 # ---------------------------------------------------------------- the phone's time zone
 r = p1.post(B + "/api/tz", json={"tz": "Europe/Moscow"})

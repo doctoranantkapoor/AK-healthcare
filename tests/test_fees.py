@@ -80,7 +80,7 @@ day = (datetime.now(IST) + timedelta(days=2)).date()
 
 def book(sess, service, phone="9876543210"):
     n0 = len(writes())
-    r = P(sess, "/book", {"service": service, "phone": phone, "when": f"{day}T11:00"})
+    r = P(sess, "/book", {"service": service, "phone": phone, "when": f"{day}T11:00"})  # one of the 10 times (owner 2026-12-14)
     rows = [x["body"] for x in writes()[n0:] if x["table"] == "bookings" and x["method"] == "POST"]
     return r, (rows[-1] if rows else {})
 
@@ -107,7 +107,7 @@ check("abroad: Dr. Siddharth international ₹2,500", b.get("amount") == 2500, b
 r, b = book(s("tok-p1", cc="US", place="US-CA"), "video_sid")
 check("abroad: asking for ₹500 still gives ₹2,500", b.get("amount") == 2500, b)
 r = P(p1, "/book", {"service": "video_sid", "phone": "9876543210", "when": f"{day}T22:00"})
-check("no night video calls with Dr. Siddharth either", "9 AM to 8 PM" in flash(r), flash(r))
+check("no night video calls with Dr. Siddharth either (only the 10 times)", "tap a free time" in flash(r), flash(r))
 
 # ---------------------------------------------------------------- photos
 check("both photos are switched on", ak_doctors.PHOTOS == {"anil", "sid"})

@@ -211,7 +211,7 @@ def doctor_profile(key):
         f'<div class="card"><h3>Clinic</h3><p><b>{A.CLINIC_NAME}</b><br><span>{A.CLINIC_ADDR}</span></p>'
         f'<div class="row"><a class="btn ghost sm" href="{MAP_URL}" target="_blank" rel="noopener">Open in Google Maps</a>'
         '<button type="button" class="btn ghost sm" id="dshare" hidden>Share this doctor</button></div>'
-        '<p class="muted sm">Video calls can be booked from 9 AM to 8 PM India time.</p></div>'
+        f'<p class="muted sm">{A.ak_slots.TIMES_LINE}</p></div>'
     )
     faq_card = ('<div class="card"><h3>Questions</h3>' + "".join(
         f'<details class="dfaq"><summary>{q}</summary><p>{a}</p></details>' for q, a in faqs(key)) + "</div>")

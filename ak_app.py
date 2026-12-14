@@ -1523,7 +1523,7 @@ def telehealth_page():
  f'{ak_member.price_note()}{ak_tools.who_field("/telehealth")}{phone_label()}'
  + ak_slots.picker({VIDEO_KEY[dk]: name})
  + ak_slots.other_box(f'<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" data-day="{CALL_FROM}-{CALL_TO}" required></label>') +
- '<p class="muted sm daynote">Video calls are from 9 AM to 8 PM India time.</p>'
+ f'<p class="muted sm daynote">{ak_slots.TIMES_LINE}</p>'
  '<button class="btn">Continue to payment</button>' + ak_place.money_note()
  + ('<p class="muted sm">You are booking from outside India, so the international fee applies.</p>' if intl else
     f'<p class="muted sm">Calling from outside India? The international video call fee is {rupees(INTL_FEE)}.</p>')

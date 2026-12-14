@@ -90,25 +90,25 @@ check("a visitor in Nepal sees rupees",
 day = (datetime.now(IST) + timedelta(days=1)).date()  # tomorrow: 10 PM Moscow is after midnight in India, still within the 3 days
 base = {"service": "video", "phone": "+79161234567"}
 r = P(n1, "/book", dict(base, when=f"{day}T23:00"))
-check("a video call at 11 PM India time is refused", "Video calls are from 9 AM to 8 PM India time." in flash(r), flash(r))
+check("a video call at 11 PM India time is refused (only the 10 times)", "tap a free time" in flash(r), flash(r))
 r = P(n1, "/book", dict(base, when=f"{day}T22:00", tz="Europe/Moscow"))
-check("... and the message gives the hours in the patient's own time", "your time" in flash(r) and "6:30 AM" in flash(r), flash(r))
+check("... also when typed on the patient's own clock", "tap a free time" in flash(r), flash(r))
 n_before = len(writes())
-r = P(n1, "/book", dict(base, when=f"{day}T11:00", tz="Europe/Moscow"))
+r = P(n1, "/book", dict(base, when=f"{day}T13:00", tz="Europe/Moscow"))
 rows = [x["body"] for x in writes()[n_before:] if x["table"] == "bookings" and x["method"] == "POST"]
 b = rows[-1] if rows else {}
 st = datetime.fromisoformat(b.get("starts_at", "2000-01-01T00:00:00+00:00")).astimezone(IST)
-check("11 AM in Moscow is booked as 1:30 PM India time", st.hour == 13 and st.minute == 30, b.get("starts_at"))
+check("1:00 PM in Moscow is booked as 3:30 PM India time", st.hour == 15 and st.minute == 30, b.get("starts_at"))
 check("the booking is international without asking", b.get("amount") == 2500, b.get("amount"))
 check("the booking keeps where the patient lives and their time zone", b.get("patient_country") == "RU"
       and b.get("patient_tz") == "Europe/Moscow" and "Moscow" in (b.get("patient_place") or ""), b)
 check("a patient in India books in India time", True)
 m = G(s("tok-o1"), "/manage").text
 check("the clinic sees where the patient is from", "From:" in m and "Moscow, Moscow Oblast, Russia" in m)
-check("the clinic sees the patient's own time next to India time", "Patient's time" in m and "11:00 AM" in m)
+check("the clinic sees the patient's own time next to India time", "Patient's time" in m and "1:00 PM" in m)
 p1 = s("tok-p1", place="IN-UP")
 r = P(p1, "/book", {"service": "video", "phone": "9876543210", "when": f"{day}T21:30"})
-check("no video calls at night for patients in India either", "Video calls are from 9 AM to 8 PM India time." in flash(r))
+check("no video calls at night for patients in India either", "tap a free time" in flash(r), flash(r))
 r = P(p1, "/book", {"service": "anil", "phone": "9876543210", "when": f"{day}T21:30"})
 check("clinic visits keep their own hours (not blocked by the video rule)", "Video calls are from" not in flash(r))
 check("the booking form tells the page the video hours", 'data-day="9-20"' in G(p1, "/telehealth").text)

@@ -27,3 +27,11 @@ r = p1.post(B + "/api/chat/d/anil/text", json={"text": "नमस्ते ड�
 r = o1.post(B + "/api/chat/p/11111111-1111-4111-8111-111111111111_anil/text", json={"text": "बहुत अच्छा। दवा ऐसे ही लेती रहिए और हर सुबह बीपी लिखिए। अगले हफ़्ते फिर देखेंगे।"}); print("chat d", r.status_code)
 for kind, v1, v2 in [("bp", "138", "88"), ("sugar", "118", "")]:
     pass
+
+# two times already booked tomorrow with Dr. Anil (by another sample patient), so the booking step shows crossed-out times
+import datetime as _dt
+p2 = s("tok-p2")
+tom = (_dt.datetime.now(_dt.timezone(_dt.timedelta(hours=5, minutes=30))) + _dt.timedelta(days=1)).date()
+for hm in ("11:30", "15:30"):
+    r = p2.post(B + "/book", data={"service": "anil", "phone": "9876543211", "slot": f"{tom}T{hm}"}, allow_redirects=False)
+    print("busy", hm, r.status_code, r.headers.get("location"))

@@ -207,7 +207,8 @@ and joins). The MP4, English .srt, caption and thumbnail were sent to the owner;
   video")**: whenever a patient-visible screen changes (booking, paying, calls, medicines …), recapture that step and remake
   BOTH Hindi videos (phone 1080×1920 + TV/laptop 1920×1080) and send them to the owner; the improvement runs do this too.
   It is a **patient guide, not an ad** (owner, same day). End screen: **"आज ही इस ऐप का इस्तेमाल करें"** (owner: remove
-  "मुफ़्त"; no "free" anywhere at the end). 2026-12-14: 14 steps (new step 4 "दिन और समय चुनें" = tap-a-time booking;
+  "मुफ़्त"; no "free" anywhere at the end). 2026-12-14: 14 steps, 66 s (new step 4 "दिन और समय चुनें" = tap-a-time booking, voice "आज, कल या परसों का दिन
+  चुनें। फिर ग्यारह से एक, या तीन से पाँच बजे का, खाली समय दबाएँ।", tomorrow's 10 times with 2 booked;
   the video-call step adds "फ़ोन पूछे तो ‘Allow’ दबाएँ", a tip every other app's guide video gives).
 - Hindi app video (2026-12-13, 45 s, 60 fps), a patient's guide in **12 steps** (owner, same day: no "ask the AI" step;
   instead "any question: record it and send it to the doctor; the doctor will make time and answer", shown on the
@@ -682,8 +683,14 @@ Timezone Asia/Kolkata.
 - Compared with Practo, Apollo 24|7, MediBuddy, Eka, Tata 1mg, Zocdoc, Doctolib, MyChart, Medisafe (store screenshots + web pages).
   Their booking is "tap a day, tap a time"; ours was a typed date box. Now every patient booking form (/telehealth, /visits,
   Change date or time on the booking page, the doctor's own page) has `ak_slots.picker()`: 3 days ("Today 14 Dec · 27 free"
-  or "Full"), times every 15 minutes 9:00 AM–7:45 PM India time grouped Morning/Afternoon/Evening, taken times crossed out,
-  "Tap a time first." when nothing is picked. The old box stays folded under "Another time". /manage (staff) keeps the box.
+  or "Full"), then **only 10 times a day per doctor** (owner 2026-12-14: "5 slots afternoon and 5 slots evening, that's
+  it", then "11 to 5 PM" (typed by voice as "11 PM to 5 PM"; read as 11 AM): `ak_slots.TIMES` = 11:00, 11:30 AM, 12:00,
+  12:30, 1:00 PM and 3:00, 3:30, 4:00, 4:30, 5:00 PM India time, shown in two groups `GROUPS` "11 AM to 1 PM" / "3 PM
+  to 5 PM", line `TIMES_LINE` on the video form and the doctor page). Taken times crossed out, "Tap a time first." when
+  nothing is picked. The old typed box is hidden for patients (only phones without scripts see it); the server
+  (`ak_slots.when`, `on_grid`) and the DB (`bookings_no_clash`, same list) refuse any other time from a patient.
+  /manage (staff) keeps the free box and may use any time. **To change the times, change `TIMES` + `GROUPS` + the SQL
+  list together** (and the tests).
 - **Book only today, tomorrow or the day after** (owner 2026-12-14: "2 दिन आगे की ही बुकिंग हो सकती है"; e.g. on a
   Tuesday: Tuesday, Wednesday or Thursday, never Friday or later). `ak_slots.AHEAD = 2` (India dates); the form says "You can
   book only today, tomorrow or the day after."; `ak_slots.when(staff)` refuses a later slot or typed time (`PICK_MSG`), also
@@ -703,7 +710,7 @@ Timezone Asia/Kolkata.
   app, clinic visit, free chat for 7 days, prescription in the app), registration, "Book this doctor for" chips, about,
   clinic address + Google Maps link + Share, 6 FAQs. Doctors' qualifications/experience/languages are still empty until a
   doctor fills `/doctors/<key>/edit` (never invent them). **No star ratings** (owner decision needed).
-- Tests: `tests/test_slots.py` (95 + `slots_pw.js` in Chromium). The harness fakes `busy_times` and the clash rule.
+- Tests: `tests/test_slots.py` (104 incl. `slots_pw.js` in Chromium). The harness fakes `busy_times` and the clash rule.
 - The Hindi video shows it as step 4 "दिन और समय चुनें" (see `store/video/hi/README.md`).
 
 ## New fees and video calls with Dr. Siddharth (owner 2026-12-13, live 2026-12-14) — migration `20261213150000_new_fees`

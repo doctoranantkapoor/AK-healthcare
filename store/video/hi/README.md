@@ -1,4 +1,4 @@
-# Hindi patient guide video (58 s, 13 steps; first made 2026-12-13, updated 2026-12-14)
+# Hindi patient guide video (66 s, 14 steps; first made 2026-12-13, updated 2026-12-14)
 
 Owner's request: the whole video in very simple Hindi (voice, words on screen and the app screens), 45 seconds, a
 guide that shows patients how to use every main part of the app. Same day, later: say "अकाउंट" (not "खाता"), leave
@@ -18,7 +18,7 @@ So there are two files with the same sound:
 - `AK-Healthcare-Hindi-guide-TV-laptop.mp4`: 1920×1080 (TV, laptop, computer), from `stage_tv.html`
   (step title on the left, phone in the middle, the tips on the right)
 
-13 steps: account, home, doctor, book by app or phone, pay, video call, doctor's notes, medicines, BP and sugar, ask the doctor (voice
+14 steps: account, home, doctor, pick a day and time (today, tomorrow or the day after; 11 AM to 1 PM or 3 to 5 PM), book by app or phone, pay, video call, doctor's notes, medicines, BP and sugar, ask the doctor (voice
 message), emergency card, medicine shops, family. Everything ran from `/tmp/claude-0/video/hi/` (the English video's
 folder is `/tmp/claude-0/video/`, see `../README.md`; `lib/` and the Kokoro model come from there).
 
@@ -27,11 +27,17 @@ folder is `/tmp/claude-0/video/`, see `../README.md`; `lib/` and the Kokoro mode
 2. `node capture_hi.js` — the screens in Hindi (cookie `akl=hi`), plus `boxes.json` with each tapped button's place.
    The chat is captured as the phone shows it (between the header and the tabs) so the 🎤 button is in the picture.
 3. `python3 narrate_hi.py hf_alpha 1.0` — one voice line per step (`vo/<n>.wav`), then `python3 build_hi.py` makes
-   `narr_hi.js` and `voice_hi.wav` (logo 0–2.9 s, doctors 2.9–9.15 s, each step = its line + an equal gap, outro from 53.85 s, 58.35 s).
+   `narr_hi.js` and `voice_hi.wav` (logo 0–2.9 s, doctors 2.9–9.15 s, each step = its line + an equal gap, outro from 61.25 s, 66.45 s).
    Before step 4 copy the photos: `mkdir -p ph && cp <repo>/public/photos/{anil,sid}.jpg ph/`, plus larger square
    crops of the owner's originals as `ph/anil_big.jpg` and `ph/sid_big.jpg` (about 1000 px) for the doctors scene.
 4. `node preview_hi.js <seconds…>` / `node preview_tv.js <seconds…>` for check frames (`preview_hi.js` also writes
-   `events.json` for the sound effects), `python3 ../music2.py 0.6 9.15 53.85 58.35 && cp ../music2.wav music_hi.wav` (music), `python3 sfx_hi.py`.
+   `events.json` for the sound effects), `python3 ../music2.py 0.6 9.15 61.25 66.45 && cp ../music2.wav music_hi.wav` (music), `python3 sfx_hi.py`.
 5. `node render_hi.js && ./make_hi.sh` (phone), then `node render_tv.js && ./make_tv.sh` (TV/laptop; reuses `mix.wav`).
 
 No real patient data: "रिया शर्मा" is a made-up sample patient in the test backend.
+
+2026-12-14 (owner: "If you are making any changes in the app, then add these changes in the video"): step 4 "दिन और समय
+चुनें" shows Dr. Anil's page with tomorrow picked (`capture_hi.js` taps the second day; `seed.py` books 11:30 AM and
+3:30 PM tomorrow for another sample patient so two times are crossed out), then the same page after a tap
+(`slot-after.png`). The end screen says "आज ही इस ऐप का इस्तेमाल करें" (no "मुफ़्त"); the video-call step tells
+patients to tap "Allow" when the phone asks.

@@ -1,8 +1,8 @@
 """Tap-a-time booking (2026-12-14). Practo, Apollo 24|7, Zocdoc and Doctolib show a row of days and the doctor's free
 times; we used to show a date-and-time box. Now every booking form (video call, clinic visit, "Change date or time")
 shows:
-- a row of 3 days: today, tomorrow and the day after (owner 2026-12-14; "Today 15 Dec · 12 free"), then the free times of that day as buttons, grouped Morning /
-  Afternoon / Evening, every 15 minutes from 9:00 AM to 7:45 PM India time (`A.CALL_FROM`..`A.CALL_TO`);
+- a row of 3 days: today, tomorrow and the day after (owner 2026-12-14; "Today 15 Dec · 8 free"), then the free times of that day as buttons:
+  only 10 times a day in two groups of 5 (owner 2026-12-14, `TIMES`: 11:00 AM-1:00 PM and 3:00-5:00 PM India time, every 30 minutes);
 - times another patient already booked are greyed out (`busy()` reads the database function `busy_times()`, which gives
   only the doctor and the start time, never who booked);
 - patients outside India see "You are not in India. Show the times in: India time | Your time New York";
@@ -23,6 +23,12 @@ import ak_app as A
 from ak_app import esc
 
 STEP = 15                       # minutes between the times shown
+# owner 2026-12-14: "बुकिंग में 5 स्लॉट आफ्टरनून के होंगे और 5 स्लॉट इवनिंग के होंगे बस", then "11 to 5 PM" -> these 10 times
+# a day, per doctor (India time), in two groups of 5. The database has the same list (bookings_no_clash); change both
+# together. Staff on /manage may use any time.
+TIMES = ((11, 0), (11, 30), (12, 0), (12, 30), (13, 0), (15, 0), (15, 30), (16, 0), (16, 30), (17, 0))
+GROUPS = (("11 AM to 1 PM", 0, 14), ("3 PM to 5 PM", 14, 24))   # (heading, from hour, to hour) for the buttons
+TIMES_LINE = "Times: 11:00 AM to 1:00 PM and 3:00 to 5:00 PM (India time)."
 AHEAD = 2                       # owner 2026-12-14: patients book only today, tomorrow or the day after
 DAYS = AHEAD + 1                # days shown in the row
 GAP = timedelta(minutes=15)     # same as bookings_no_clash in the database
@@ -56,9 +62,13 @@ def busy(except_id=None, fresh=True):
 
 
 def grid(day):
-    """The start times of one India day: 9:00 AM to 7:45 PM, every 15 minutes."""
-    base = datetime(day.year, day.month, day.day, A.CALL_FROM, tzinfo=A.TZ)
-    return [base + timedelta(minutes=STEP * i) for i in range((A.CALL_TO - A.CALL_FROM) * 60 // STEP)]
+    """The times of one India day that patients can book (`TIMES`)."""
+    return [datetime(day.year, day.month, day.day, h, m, tzinfo=A.TZ) for h, m in TIMES]
+
+
+def on_grid(d):
+    t = d.astimezone(A.TZ)
+    return (t.hour, t.minute) in TIMES
 
 
 def taken(t, times):
@@ -134,7 +144,7 @@ def when(staff=False):
     """The time picked on a booking form: the tapped time (`slot`, India time) or the old box (`when`). None if wrong
     or, for patients, later than the day after tomorrow (staff moving a booking on /manage may go further)."""
     d = _when()
-    if d and not staff and too_far(d):
+    if d and not staff and (too_far(d) or not on_grid(d)):
         return None
     return d
 
@@ -148,7 +158,7 @@ def _when():
     except ValueError:
         return None
     n = A.now()
-    if d.minute % STEP or not (A.CALL_FROM <= d.hour < A.CALL_TO):
+    if not on_grid(d):
         return None
     if d < n + timedelta(minutes=10) or d > n + timedelta(days=90):
         return None
@@ -169,6 +179,7 @@ def picker(doctors, current=None, except_id=None, docsel=None, go=None):
         "days": [{"d": d.isoformat(), "w": d.strftime("%a"), "n": d.day, "m": d.strftime("%b"),
                   "r": ("Today" if i == 0 else "Tomorrow" if i == 1 else "")} for i, d in enumerate(ds)],
         "grid": [t.strftime("%H:%M") for t in grid(ds[0])],
+        "groups": GROUPS,
         "min": key(lo),
         "taken": {},
         "docs": doctors,
@@ -241,7 +252,7 @@ document.querySelectorAll('.slotpick').forEach(function(box){
    var f=el('i');if(n){f.appendChild(el('b',null,String(n)));f.appendChild(document.createTextNode(' '));f.appendChild(el('span',null,'free'))}else f.appendChild(el('span',null,'Full'));
    b.appendChild(f);b.onclick=function(){cur=i;days();times()};row.appendChild(b)})}
  function times(){body.textContent='';var day=D.days[cur].d,t=tk(),any=false;
-  [['Morning',0,12],['Afternoon',12,17],['Evening',17,24]].forEach(function(g){var wrap=el('div','sp-times'),n=0;
+  (D.groups||[['Morning',0,12],['Afternoon',12,17],['Evening',17,24]]).forEach(function(g){var wrap=el('div','sp-times'),n=0;
    D.grid.forEach(function(hm){var h=+hm.slice(0,2);if(h<g[1]||h>=g[2])return;var k=day+'T'+hm;if(k<D.min)return;
     var b=el('button','sp-t',mine?locLabel(k,day):ampm(hm));b.type='button';b.setAttribute('data-k',k);n++;
     if(k===D.cur){b.disabled=true;b.classList.add('now');b.title='Booked now'}
@@ -258,7 +269,7 @@ document.querySelectorAll('.slotpick').forEach(function(box){
  var f=first();cur=f<0?0:f;
  if(D.pre&&ok(D.pre)){D.days.forEach(function(x,i){if(x.d===D.pre.slice(0,10))cur=i});inp.value=D.pre}
  days();times();if(inp.value)choose(inp.value);box.hidden=false;
- if(other){other.open=f<0;if(oin){oin.required=false;oin.value='';oin.dispatchEvent(new Event('input'));oin.addEventListener('input',function(){inp.value='';show('');
+ if(other){other.open=false;other.hidden=true;if(oin){oin.required=false;oin.value='';oin.dispatchEvent(new Event('input'));oin.addEventListener('input',function(){inp.value='';show('');
   body.querySelectorAll('.sp-t').forEach(function(x){x.setAttribute('aria-pressed','false')})})}}
  if(sel&&form&&form.elements[sel])form.elements[sel].addEventListener('change',function(){inp.value='';show('');if(!free(D.days[cur].d)){var x=first();if(x>=0)cur=x}days();times()});
  if(form)form.addEventListener('submit',function(e){if(!inp.value&&!(oin&&oin.value)){e.preventDefault();err.hidden=false;box.scrollIntoView({block:'center'})}});
@@ -331,7 +342,9 @@ WORDS = (
     ("Prescription in the app", "पर्चा ऐप में"),
     ("The doctor's notes and medicines, with reminders for each dose.", "डॉक्टर की बातें और दवाएँ, हर खुराक की याद के साथ।"),
     ("Share this doctor", "यह डॉक्टर शेयर करें"), ("Link copied", "लिंक कॉपी हो गया"),
-    ("Video calls can be booked from 9 AM to 8 PM India time.", "वीडियो कॉल भारत के समय सुबह 9 से रात 8 बजे तक बुक कर सकते हैं।"),
+    (TIMES_LINE, "समय: सुबह 11 से दोपहर 1 बजे, और दोपहर 3 से शाम 5 बजे (भारत का समय)।"),
+    ("11 AM to 1 PM", "सुबह 11 से दोपहर 1 बजे"),
+    ("3 PM to 5 PM", "दोपहर 3 से शाम 5 बजे"),
     ("Questions", "सवाल"),
     ("How do I book this doctor?", "इन डॉक्टर की बुकिंग कैसे करें?"),
     ("Tap a free day and time above, then choose a video call or a clinic visit and pay in the app.",

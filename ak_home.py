@@ -1683,10 +1683,10 @@ HI_PAIRS = (
     ("Tap to choose another language", "दूसरी भाषा चुनने के लिए टैप करें"),
     ("Book in your own time", "अपने समय में बुक करें"),
     ("When your phone is not on India time, you choose the time on your own clock. The app shows India time "
-     "(IST, GMT+5:30) next to it, and the clinic sees both. Video calls are from 9 AM to 8 PM India time; the "
-     "booking form shows these hours on your clock.",
+     "(IST, GMT+5:30) next to it, and the clinic sees both. You can book a doctor from 11:00 AM to 1:00 PM and "
+     "from 3:00 to 5:00 PM India time; the booking form shows these times on your clock.",
      "जब आपका फ़ोन भारत के समय पर नहीं होता, तो आप अपनी घड़ी के समय में समय चुनते हैं। ऐप उसके साथ भारत का समय (IST, GMT+5:30) "
-     "दिखाता है, और क्लिनिक दोनों देखता है। वीडियो कॉल भारत के समय से सुबह 9 बजे से रात 8 बजे तक होते हैं; बुकिंग फ़ॉर्म ये घंटे "
-     "आपकी घड़ी में दिखाता है।"),
+     "दिखाता है, और क्लिनिक दोनों देखता है। डॉक्टर की बुकिंग भारत के समय से सुबह 11 से दोपहर 1 बजे और दोपहर 3 से शाम 5 बजे "
+     "तक होती है; बुकिंग फ़ॉर्म ये समय आपकी घड़ी में दिखाता है।"),
 )
 HI = json.dumps({_hash(en): hi for en, hi in HI_PAIRS}, ensure_ascii=False, separators=(",", ":"))

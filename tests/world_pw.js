@@ -45,7 +45,8 @@ const ok = (n, c, x) => console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : ' ::
   // 5. Moscow, signed in: India time box + "Your time (Moscow)", saved time zone
   [c, p] = await ctx('RU', 'Europe/Moscow', 'tok-p1');
   await p.goto(BASE + '/telehealth'); await p.waitForTimeout(600);
-  await p.click('.sp-other summary');  // the old date-and-time box is under "Another time" since the tap-a-time buttons (2026-12-14)
+  // patients only get the 10 time buttons since 2026-12-14; the old date-and-time box is hidden but still has its helper lines
+  await p.$eval('.sp-other', e => { e.hidden = false; e.open = true; });
   await p.fill('input[name=when]', '2027-01-05T10:00'); await p.dispatchEvent('input[name=when]', 'input');
   const yt = (await p.$$eval('.yt', a => a.map(x => x.textContent)));
   // since 2026-12-08 the patient picks the time on their own clock: 10:00 in Moscow is 12:30 PM in India
