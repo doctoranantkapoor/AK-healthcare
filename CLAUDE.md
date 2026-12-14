@@ -61,9 +61,8 @@ technical jargon in progress messages (the owner could not follow "the booking r
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
-- **PAUSED 2026-12-14** (owner: "stop … काम मत करना" after the booking/video update; scheduled task
-  trig_01Kcov533jZFiXrC9AoNgVdM is switched off; turn it back on only when the owner asks).
-  **Improvement run, 3 times a day** (owner's request 2026-12-07: "compare it every day and see what to add", later
+- **Improvement run, 3 times a day** (paused 2026-12-14 at the owner's request, switched back on the same day when the
+  owner asked; scheduled task trig_01Kcov533jZFiXrC9AoNgVdM) (owner's request 2026-12-07: "compare it every day and see what to add", later
   "I want thrice a day"): a scheduled task fires into this Claude session at ~2:43 AM, 10:43 AM and 6:43 PM IST (cron
   `CRON_TZ=Asia/Kolkata 43 2,10,18 * * *`); each run looks at apps the previous runs didn't. **The app must update every
   day** (owner, same day): if nothing reached production since midnight IST, the 6:43 PM run must ship at least one real,
