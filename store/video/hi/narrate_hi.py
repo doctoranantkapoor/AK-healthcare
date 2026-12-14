@@ -5,7 +5,7 @@ V = sys.argv[1] if len(sys.argv) > 1 else "hf_alpha"
 SP = float(sys.argv[2]) if len(sys.argv) > 2 else 1.0
 LINES = [
  "ए के हेल्थ केयर ऐप, ऐसे चलाएँ।",
- "हमारे डॉक्टर: डॉक्टर अनिल कपूर, और दाँतों के डॉक्टर, सिद्धार्थ कपूर।",
+ "हमारे डॉक्टर: डॉक्टर अनिल कपूर, एम डी मेडिसिन, और दाँतों के डॉक्टर, सिद्धार्थ कपूर।",  # owner 2026-12-14: Dr. Anil is MD Medicine
  "पहले, इसमें अपना अकाउंट बनाएँ।",
  "होम पर, सब कुछ एक जगह।",
  "अपनी परेशानी चुनें, डॉक्टर बुक करें।",
@@ -23,12 +23,14 @@ LINES = [
  "अब अपॉइंटमेंट लेना हुआ और आसान, ए के हेल्थ केयर में।",  # owner 2026-12-14: this line at the end
  "आज ही, इस ऐप का इस्तेमाल करें। ए के हेल्थ केयर डॉट साइट।",
  # 18-21: the opening hook before the logo (owner 2026-12-14: "the video should make people want to try the app"), a little faster
- "डॉक्टर को दिखाने के लिए, घंटों लाइन में?",
- "घर बैठे, वीडियो कॉल।",  # after the gold line, which already says "अब"
- "आपके नाम से, दवा का अलार्म।",
- "बोलकर, सवाल पूछें।",
+ "डॉक्टर को दिखाने के लिए, घंटों लाइन में?",  # owner 2026-12-14 night: removed from the video (not used)
+ # 19-22: the owner's own lines (2026-12-14 night, spelling corrected), right after the gold line
+ "अपॉइंटमेंट लेने के लिए, ए के हेल्थ केयर ऐप का इस्तेमाल करें।",
+ "इस ऐप में कई सुविधाएँ मिलेंगी, जैसे कि दवाई समय पर लेने के लिए, याद दिलाएगा।",
+ "आप ऐप की मदद से भी अपॉइंटमेंट ले सकते हैं, या फिर इस नंबर पर कॉल करके, जिससे आपके समय की बचत होगी।",
+ "ए के हेल्थ केयर में, बहुत सारी सुविधाएँ उपलब्ध हैं, जैसे कि एक्स-रे, अल्ट्रासाउंड, आदि।",
 ]
-SPEED = {18: 1.1, 19: 1.1, 20: 1.1, 21: 1.1}
+SPEED = {18: 1.1, 19: 1.08, 20: 1.08, 21: 1.08, 22: 1.08}
 k = Kokoro('/tmp/claude-0/video/tts/kokoro-v1.0.onnx', '/tmp/claude-0/video/tts/voices-v1.0.bin')
 out = []
 ONLY = [int(x) for x in sys.argv[3].split(',')] if len(sys.argv) > 3 else None  # remake only these lines

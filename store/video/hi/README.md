@@ -66,3 +66,17 @@ Same night, owner: "the yellow line at the end should come at the starting": the
 इस्तेमाल करें", site, QR, features, phone number) and now comes right after the queue question: the wine circle opens
 on the logo and the gold line, big, while it is spoken (`G` in `hook_narr.js`), then the line moves to the top and the
 three phones come in. Line 19 became "घर बैठे, वीडियो कॉल।" (the gold line already says "अब"). Opening 14 s, film 81 s.
+
+Later that night the owner sent his own lines (spelling corrected) and asked to remove: the queue line ("घंटों लाइन
+में"), "घर बैठे वीडियो कॉल", "बोलकर सवाल पूछें", the steps "समय पर वीडियो कॉल शुरू करें" and "डॉक्टर का पर्चा ऐप में
+मिलेगा", and the whole chat/question step. Now the film **opens on the gold line** with the logo (already there in the
+first frame), then his lines 19–22 (speed 1.08), each with a real screen: "अपॉइंटमेंट लेने के लिए, ए के हेल्थ केयर ऐप
+का इस्तेमाल करें" (the doctor page's time picker, a tap turns "दोपहर 12:00" wine), "इस ऐप में कई सुविधाएँ मिलेंगी, जैसे कि
+दवाई समय पर लेने के लिए, याद दिलाएगा" (the alarm with the patient's name, a short quiet siren), "आप ऐप की मदद से भी
+अपॉइंटमेंट ले सकते हैं, या फिर इस नंबर पर कॉल करके, जिससे आपके समय की बचत होगी" (the call screen with 94152 32231, a tap,
+"आपके समय की बचत"), "ए के हेल्थ केयर में, बहुत सारी सुविधाएँ उपलब्ध हैं, जैसे कि एक्स-रे, अल्ट्रासाउंड, आदि" (four tiles:
+एक्स-रे, अल्ट्रासाउंड, दाँतों का इलाज, डॉक्टर से जाँच, the first two light up when spoken; "कपूर क्लिनिक · पलिया कलाँ":
+these are the clinic's, from its registration board). The guide has **11 steps** (`KEYS`/`VO` in `build_hi.py`; no
+video-call, prescription or chat step; the end screen no longer lists "डॉक्टर को मैसेज"). Dr. Anil is **एमडी (मेडिसिन)**
+(owner) on the doctors scene, in the voice ("डॉक्टर अनिल कपूर, एम डी मेडिसिन") and in the recaptured screens. The hook
+music now moves through C G Am F (`music2.py`, LIFT). Opening 29 s, film 85 s; music args `29.73 39.44 79.2 84.95 0.1`.

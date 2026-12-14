@@ -112,9 +112,13 @@ for k, m in enumerate([72, 76, 79, 76, 72, 76, 79, 84]):
     add(0.15 + k * (HOOK - 0.6) / 8, pluck(m, 0.4, 0.6), pan=(-0.4 if k % 2 else 0.4), gain=0.10)
 if LIFT:  # a soft hit and a warm chord when the hook turns from the problem to the answer
     add(LIFT - 0.1, boom(1.6), gain=0.22)
-    add(LIFT - 0.05, pad([60, 64, 67], HOOK - LIFT), gain=0.32)
-    for k in range(int((HOOK - 0.3 - LIFT) / (beat / 2))):
-        add(LIFT + k * beat / 2, pluck([72, 76, 79, 84][k % 4]), pan=(-0.35 if k % 2 else 0.35), gain=0.08)
+    for b in range(int((HOOK - LIFT) / bar) + 1):  # 2026-12-14 night: the hook is ~30 s now, so the chords move (C G Am F) instead of one long chord
+        st = LIFT - 0.05 + b * bar; root, ch = CH[b % 4]; ln = min(bar + 0.4, HOOK - st)
+        if ln <= 0.3: break
+        add(st, pad(ch, ln), gain=0.32)
+        for k in range(8):
+            if st + k * beat / 2 > HOOK - 0.4: break
+            add(st + k * beat / 2, pluck(ch[k % 3] + 12 + (12 if k in (3, 7) else 0)), pan=(-0.35 if k % 2 else 0.35), gain=0.08)
 # ---- impact on the red burst, airy intro with plucks, riser into the drop
 add(HOOK - 0.25, boom(3.0), gain=0.55)
 for b in range(int((INTRO - HOOK) / bar) + 1):
