@@ -26,13 +26,13 @@ def twaManifest = [
     launchUrl: '/', // The start path for the TWA. Must be relative to the domain.
     name: 'AK Healthcare', // The application name.
     launcherName: 'AK Health', // The name shown on the Android Launcher.
-    themeColor: '#D32F2F', // The color used for the status bar.
-    themeColorDark: '#B71C1C', // The color used for the dark status bar.
+    themeColor: '#8E1C42', // The color used for the status bar.
+    themeColorDark: '#6E1534', // The color used for the dark status bar.
     navigationColor: '#FFFFFF', // The color used for the navigation bar.
     navigationColorDark: '#000000', // The color used for the dark navbar.
-    navigationDividerColor: '#F3DCDC', // The navbar divider color.
+    navigationDividerColor: '#EEDFE0', // The navbar divider color.
     navigationDividerColorDark: '#000000', // The dark navbar divider color.
-    backgroundColor: '#FFF9F9', // The color used for the splash screen background.
+    backgroundColor: '#FFFBF6', // The color used for the splash screen background.
     enableNotifications: true, // Set to true to enable notification delegation.
     // Every shortcut must include the following fields:
     // - name: String that will show up in the shortcut.

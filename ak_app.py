@@ -588,8 +588,10 @@ CSS_PARTS = []  # other modules add their page styles here at import time, so th
 # Colour design "wine and marigold" (owner 2026-12-14: "you choose which is best for us ... a healthcare app that is
 # different ... we don't copy others ... our app should attract everyone"). Compared with 48 health apps (India and
 # abroad): most are blue/teal/green, several are bright red (Lybrate, 1mg, Walgreens, CVS, MyTherapy, Halodoc), none
-# is wine with marigold. Brand = wine red (header, buttons, tabs, logo), warm ivory page, marigold gold for small
-# highlights (stars, the logo's leaf, "next free"). Bright red is kept ONLY for danger: Emergency 112, very high/low
+# is wine with marigold. Brand = wine red (header, buttons, tabs, logo), warm ivory page, marigold gold only for small
+# highlights: rating stars, the "next free" dot, the front page's small label dots and a soft glow on the top card.
+# The logo has NO gold (owner 2026-12-14: the gold leaf "looks very strange" ... "there should be a leaf but in white
+# color"): white cross, wine heartbeat, white leaf on a wine square. Bright red is kept ONLY for danger: Emergency 112, very high/low
 # readings, the medicine alarm, delete account. Meaning of a reading or a step: green tick = normal / done, amber =
 # needs attention, bright red with a white "!" = danger; the marks also help colour-blind eyes. Typing boxes, tick
 # boxes and choice chips have outlines strong enough for cheap screens in sunlight (3:1 against white).
@@ -710,7 +712,7 @@ details summary{cursor:pointer;padding:6px 0;list-style:none}details summary::-w
 .rowlink{text-decoration:none;color:inherit}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 """
-LOGO = '<svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B5386A"/><stop offset="1" stop-color="#6E1534"/></linearGradient></defs><rect width="40" height="40" rx="12" fill="url(#lg)"/><path d="M16 8h8v8h8v8h-8v8h-8v-8H8v-8h8z" fill="#fff"/><path d="M6 21h8l3-6 4 11 3-5h10" fill="none" stroke="#8E1C42" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M29 7c4.5 0 6 3 6 5.5-3.5 0-6-1.5-6-5.5z" fill="#F2B233"/></svg>'
+LOGO = '<svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B5386A"/><stop offset="1" stop-color="#6E1534"/></linearGradient></defs><rect width="40" height="40" rx="12" fill="url(#lg)"/><path d="M16 8h8v8h8v8h-8v8h-8v-8H8v-8h8z" fill="#fff"/><path d="M6 21h8l3-6 4 11 3-5h10" fill="none" stroke="#8E1C42" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M29 7c4.5 0 6 3 6 5.5-3.5 0-6-1.5-6-5.5z" fill="#fff"/></svg>'
 # Business identity shown on every page. The legal name must match the Cashfree merchant account exactly.
 # Dr. Siddharth's personal phone and email are deliberately NOT shown publicly (owner's decision): patients
 # contact the clinic through the in-app Feedback page instead.
@@ -3327,7 +3329,7 @@ def _make_png(n):
  import zlib
  import struct
  arm, ln, c = int(n * 0.17), int(n * 0.52), n // 2
- band = bytes([0]) + b"\xd3\x2f\x2f" * n
+ band = bytes([0]) + b"\x8e\x1c\x42" * n
  rows = []
  for y in range(n):
   if abs(y - c) <= arm // 2:
@@ -3657,7 +3659,7 @@ ALARM_JS = r"""<style>.akal{position:fixed;inset:0;z-index:2100;background:#B71C
 .akal .akal-med{font-size:28px;font-weight:800;background:#fff;color:#8E1B1B;border-radius:18px;padding:12px 18px;max-width:440px;overflow-wrap:anywhere}
 .akal .akal-sub{font-size:18px;opacity:.95}.akal .akal-btns{display:flex;flex-direction:column;gap:10px;width:100%;max-width:360px;margin-top:6px}
 .akal button,.akal a.akal-more{font:inherit;font-weight:800;font-size:20px;border:0;border-radius:16px;padding:16px;cursor:pointer;text-decoration:none;text-align:center}
-.akal .akal-ok,.akal .akal-play{background:#fff;color:#B71C1C}.akal .akal-stop{background:rgba(255,255,255,.16);color:#fff;border:2px solid rgba(255,255,255,.65)}.akal [hidden]{display:none}
+.akal :focus-visible{outline-color:#fff}.akal .akal-ok,.akal .akal-play{background:#fff;color:#B71C1C}.akal .akal-stop{background:rgba(255,255,255,.16);color:#fff;border:2px solid rgba(255,255,255,.65)}.akal [hidden]{display:none}
 .akal a.akal-more{background:none;color:#fff;font-size:16px;font-weight:700;text-decoration:underline;padding:8px}
 @media (prefers-reduced-motion:reduce){.akal .akal-ic{animation:none}}</style>
 <script>(function(){var NAME=__NAME__,ctx=null,nodes=[],timer=null,ov=null,cur=null,on=false;
