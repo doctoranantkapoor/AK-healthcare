@@ -621,7 +621,9 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
 - **Doctor profiles** — `ak_doctors.py`, table `doctor_profiles` (migration `20261202100000_doctor_profiles`): `/doctors`
   (both), `/doctors/<anil|sid>` (public, no sign-in), `/doctors/<key>/edit` (owner accounts only; DB policy uses `is_owner()`).
   Fields: qualifications, registration, years of experience, languages, main areas of care (commas → chips), about.
-  **Nothing is pre-filled and empty fields are hidden: never invent a doctor's qualifications or experience.** The public
+  **Nothing is pre-filled and empty fields are hidden: never invent a doctor's qualifications or experience.** Dr. Anil's
+  qualifications are **"MD (Medicine)"** (owner 2026-12-14: "डॉक्टर अनिल कपूर MD मेडिसिन है", saved in `doctor_profiles`; Hindi
+  "एमडी (मेडिसिन)" in `ak_hisimple`; the harness shows it only with `DEMO_NAME`, for the videos and store pictures). The public
   table must never hold phone numbers, emails or who edited it. Shown on the /doctor hub card, the video-call card and
   booking headers (`avatar()`, `facts_line()`); cached 60 s per server. **Photos: received from the owner 2026-12-13, live
   2026-12-14**: `public/photos/anil.jpg` / `sid.jpg` (480×480, face and white coat), `ak_doctors.PHOTOS = {"anil", "sid"}`,

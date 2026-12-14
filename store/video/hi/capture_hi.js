@@ -41,7 +41,7 @@ require('fs').mkdirSync(OUT, { recursive: true });
         const doc = (k, n, r, v, c) => `<div class="cbd"><img src="/photos/${k}.jpg?v=1" alt=""><div><b>${n}</b><small>${r}</small><small>वीडियो कॉल <i>₹${v}</i> · क्लिनिक में <i>₹${c}</i></small></div></div>`;
         const box = document.createElement('div'); box.className = 'cbw';
         box.innerHTML = `<div class="card"><h3>📱 ऐप से बुकिंग</h3><p class="muted sm">डॉक्टर चुनें, समय चुनें, ऑनलाइन पैसे दें।</p>`
-          + doc('anil', 'डॉ. अनिल कपूर', 'डॉक्टर', '1,500', '1,000') + doc('sid', 'डॉ. सिद्धार्थ कपूर', 'दाँतों के डॉक्टर', '500', '250') + `</div>`
+          + doc('anil', 'डॉ. अनिल कपूर', 'एमडी (मेडिसिन)', '1,500', '1,000') + doc('sid', 'डॉ. सिद्धार्थ कपूर', 'दाँतों के डॉक्टर', '500', '250') + `</div>`
           + `<div class="cbor">या</div>`
           + `<div class="card cbc"><h3>📞 फ़ोन करके अपॉइंटमेंट</h3><div class="cbn">94152 32231</div><a class="btn" id="cbcall">📞 कॉल करें</a>`
           + `<p class="muted sm" style="margin-top:10px">कॉल करके अपना समय लें।</p></div>`;

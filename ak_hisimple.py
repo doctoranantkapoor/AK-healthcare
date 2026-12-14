@@ -22,6 +22,8 @@ def _hash(s):  # the same FNV-1a hash as ak_home._hash and LG_JS (own copy, so t
             return o
 
 PAIRS = (
+    # Dr. Anil's degree (owner 2026-12-14: "डॉक्टर अनिल कपूर MD मेडिसिन है"), saved in doctor_profiles
+    ("MD (Medicine)", "एमडी (मेडिसिन)"),
     # medicine alarm (owner 2026-12-14)
     ("Medicine time", "दवा का समय"),
     ("time for your medicine", "आपकी दवा का समय हो गया"),
