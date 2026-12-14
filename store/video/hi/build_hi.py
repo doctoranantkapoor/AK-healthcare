@@ -1,8 +1,8 @@
-"""Timing for the 12-step Hindi guide: scene lengths from the voice clips, the voice track, and narr_hi.js for the stages."""
+"""Timing for the 13-step Hindi guide: scene lengths from the voice clips, the voice track, and narr_hi.js for the stages."""
 import json, numpy as np, soundfile as sf
 from PIL import Image
-KEYS = ['signup', 'home', 'doctor', 'pay', 'video', 'notes', 'meds', 'vitals', 'chat', 'card', 'shops', 'family']
-INTRO, OUT_AT, TOTAL, LEAD = 2.9, 40.5, 45.0, 0.2
+KEYS = ['signup', 'home', 'doctor', 'callbook', 'pay', 'video', 'notes', 'meds', 'vitals', 'chat', 'card', 'shops', 'family']
+INTRO, OUT_AT, TOTAL, LEAD = 2.9, 47.6, 52.1, 0.2  # 13 steps (owner 2026-12-13: book by phone too)
 d = json.load(open('vo/durs.json'))
 steps = d[1:-1]; assert len(steps) == len(KEYS)
 gap = (OUT_AT - INTRO - sum(steps)) / len(steps)

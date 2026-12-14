@@ -54,7 +54,7 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple` and `crawl.js` (every page in Chromium) → "ALL PASSED".
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees` and `crawl.js` (every page in Chromium) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
@@ -193,6 +193,11 @@ and joins). The MP4, English .srt, caption and thumbnail were sent to the owner;
   video-call card lines with the doctor's name. `LG_JS` now also translates textarea placeholders.
 - **"अकाउंट", not "खाता"** (owner 2026-12-13): `hi_json()` turns the whole word खाता/खाते/खातों into अकाउंट in every
   Hindi line (`_KHATA`; words that only contain the letters, like दिखाते, stay). Sign-up button: "अकाउंट बनाएँ".
+- **Update 2026-12-14: 52 s, 13 steps.** Owner 2026-12-13: "you can also book from the app, and by calling 9415232231"
+  and "add the photos I sent". New step 4 "फ़ोन से भी बुकिंग" (screen `callbook`: both doctors with photos and the new
+  fees, then "📞 फ़ोन करके अपॉइंटमेंट 94152 32231"), the number also on the end screen, and step 3 shows the two
+  doctors' photos as big cards. **That number (one of the two in `PRIVATE_PHONES`) appears ONLY in the video, at the
+  owner's request; the app and website still never show it.** All screens recaptured with the photos and the new fees.
 - Hindi app video (2026-12-13, 45 s, 60 fps), a patient's guide in **12 steps** (owner, same day: no "ask the AI" step;
   instead "any question: record it and send it to the doctor; the doctor will make time and answer", shown on the
   doctor chat with the 🎤 button, with "it opens after you meet the doctor" on screen because that is how the chat works).
@@ -262,7 +267,7 @@ Migration `20261203140000_abha_insurance_articles_mind_food` (applied). Every ne
 - **Food log** `/food` (`food_logs`): meals per day, last 6 days, a simple healthy-plate card.
 - Health hub rows: Food log (Every day), Mood and stress check (Check yourself), ABHA + My insurance (My records); /doctor hub
   and the owners' Clinic list: Health articles; Clinic list also: Medicine pairs the app checks.
-- Still to do from the owner's list: doctor photos (owner will send).
+- Doctor photos: done 2026-12-13 (owner sent them).
 
 ## Fingerprint / face lock for doctor accounts (2026-12-06) — `ak_lock.py`, migration `20261206150000_owner_fingerprint_lock` (applied). Opt-in
 - A doctor turns it on at `/security` (Me row + Clinic list row "Fingerprint lock", owner accounts only) with the phone's
@@ -302,7 +307,7 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   UpToDate, OpenEvidence, PubMed, Cochrane, Drugs.com interaction checker, MoHFW. Patients get "More trusted reading"
   under /articles: MedlinePlus, Mayo Clinic, Cleveland Clinic, MoHFW only (no medicine sites: no-blame rule). Plain links;
   the app sends these sites nothing.
-- **Doctor photos: none received yet** (checked every picture in the conversation on 6 Dec: Cashfree screens, invoices,
+- **Doctor photos: received 2026-12-13** (see Doctor profiles). Earlier note: none received yet (checked every picture in the conversation on 6 Dec: Cashfree screens, invoices,
   body map, search-result screenshots).
 
 ## Membership (2026-12-06) — `ak_member.py`, migration `20261206120000_membership` (applied). **OFF until the owner switches it on**
@@ -569,9 +574,10 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   Fields: qualifications, registration, years of experience, languages, main areas of care (commas → chips), about.
   **Nothing is pre-filled and empty fields are hidden: never invent a doctor's qualifications or experience.** The public
   table must never hold phone numbers, emails or who edited it. Shown on the /doctor hub card, the video-call card and
-  booking headers (`avatar()`, `facts_line()`); cached 60 s per server. **Photos: the owner said (2026-12-02) they will send
-  the two doctors' photos; do not add any until they do.** Then save them as `public/photos/anil.jpg` / `sid.jpg` (square,
-  ~400 px), add the keys to `ak_doctors.PHOTOS`, and `avatar()` shows them everywhere; until then the AK/SK initials circle is shown.
+  booking headers (`avatar()`, `facts_line()`); cached 60 s per server. **Photos: received from the owner 2026-12-13, live
+  2026-12-14**: `public/photos/anil.jpg` / `sid.jpg` (480×480, face and white coat), `ak_doctors.PHOTOS = {"anil", "sid"}`,
+  `photo()` adds `?v=PHOTO_V` (bump `PHOTO_V` when a photo changes); `avatar()` shows them everywhere (the AK/SK circle
+  is only the fallback). Only use photos the owner sends.
 - **Easier to read**: Me page has *Text size* (Normal / Large / Extra large, cookie `akts`, `/textsize/<size>`), drawn by
   CSS `zoom` on `body` (`html.ts-l` 1.12, `html.ts-xl` 1.25) so every page grows the same way. Focus ring is deep red
   `#B71C1C` (visible on white); muted text and the active tab pass 4.5:1 contrast; toasts are `role=status`/`alert` inside
@@ -618,7 +624,7 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   20261203140000_abha_insurance_articles_mind_food, 20261206120000_membership, 20261206150000_owner_fingerprint_lock,
   20261206170000_sleep_activity, 20261207060000_more_owners_shared_chats, 20261207080000_owners_only_existing_accounts,
   20261207120000_delete_my_account, 20261207140000_feedback_to_chandni, 20261208060000_visit_notes_care,
-  20261208100000_patient_time_zone, 20261208120000_patient_place_languages.
+  20261208100000_patient_time_zone, 20261208120000_patient_place_languages, 20261213150000_new_fees.
 - **Feedback goes to Chandni Kapoor (owner 2026-12-07: "all the feedbacks and all the problems")**: every message on
   /feedback (problems, ideas, praise, contact and payment questions) pushes "📝 <kind>" + sender + first 110 characters
   to `A.FEEDBACK_TO` = chandnikapoor.mbd@gmail.com (`fb_alert()`; arrives only on phones where she turned on
@@ -641,8 +647,8 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
 
 ## App features (routes in ak_app.py)
 Dashboard, vitals (incl. Bluetooth live readings), sugar log, medicines + dose tracking, visits/appointments, care team,
-telehealth + paid bookings (`/booking/*`, fees ₹900 dentist / ₹1000 appointment / ₹1200 video / **₹2500 international
-video call**), account/profile,
+telehealth + paid bookings (`/booking/*`, fees since 2026-12-13: Dr. Anil video ₹1,500 / clinic ₹1,000, Dr. Siddharth
+video ₹500 / clinic ₹250, **₹2,500 international video call** with either doctor; see "New fees" below), account/profile,
 staff manage page (owners: OWNER_EMAILS), reports upload + doctor notes, AI helper `/helper` (Gemini), insights,
 health journey/plans, pulse check-in, body map (`/bodymap`, code in `ak_bodymap.py`: front and back body shown side by side + detailed
 face and back of head, 89 small tappable parts, only the touched part glows, then part-specific symptoms open `/check?symptom=...`), PWA (manifest, sw.js, icons), i18n (`/lang`, `/i18n`), export, password reset.
@@ -660,7 +666,19 @@ Timezone Asia/Kolkata.
 - Refund rules on `/refunds` (defaults set 2026-12-01; owner may adjust): free reschedule; full refund if cancelled 24h+ before;
   no refund for later cancellation or no-show; full refund if the clinic cancels; refunds in 5 to 7 working days.
 
-## International video calls (owner's rule, 2026-12-01)
+## New fees and video calls with Dr. Siddharth (owner 2026-12-13, live 2026-12-14) — migration `20261213150000_new_fees`
+- `FEES`/`SERVICES` in `ak_app.py`: Dr. Anil (Dr. A.K. Kapoor) video ₹1,500 (`video`), clinic ₹1,000 (`anil`);
+  Dr. Siddharth video ₹500 (`video_sid`, **new**: before this only Dr. Anil did video calls), clinic ₹250 (`sid`);
+  from outside India a video call is ₹2,500 with either doctor (`video_intl`, `video_sid_intl`; `intl_now()`,
+  `video_fee(doc=)`, `VIDEO_KEY`, `INTL_KEY`). `/telehealth?doc=sid` picks Dr. Siddharth (`.docpick` choice on top);
+  `fee_rows()` on /visits; `PAY_QR` regenerated for the new amounts (UPI fallback only).
+- DB: `bookings_insert_guard` refuses any other fee for a NEW booking ('That fee is not right for this booking'),
+  then takes off the member discount as before; `bookings_amount_check` also keeps the old amounts (Anil video 1,200,
+  Siddharth clinic 900) valid so older bookings can still be paid/moved/cancelled. Tested on a local Postgres first.
+- Calls, chat, reminders and receipts work for Siddharth video bookings (they go by the booking's doctor name).
+- Tests: `tests/test_fees.py` (47: fees, migration = SERVICES, QR amounts, pages, server-picked fees, photos, Hindi).
+
+## International video calls (owner's rule, 2026-12-01; fees changed 2026-12-13, see above)
 - A video call costs **₹2,500** (`INTL_FEE`, service `video_intl`) instead of ₹1,200 when it is booked from outside India
   (`abroad()`: Vercel's `x-vercel-ip-country` header is not IN) **or** the patient's mobile number is foreign
   (`parse_phone()`: `+countrycode…`, kept as `+14155552671`). The server picks the fee in `book()`; the patient can't.

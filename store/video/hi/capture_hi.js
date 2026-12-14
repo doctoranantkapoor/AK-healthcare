@@ -2,7 +2,7 @@
 const { chromium } = require('playwright');
 const BASE = 'http://localhost:5056', OUT = '/tmp/claude-0/video/hi/shots/';
 const PAGES = [
-  ['signup', '/login?mode=up', null], ['home', '/', 'tok-p1'], ['doctor', '/doctor', 'tok-p1'], ['pay', '/booking/2', 'tok-p1'],
+  ['signup', '/login?mode=up', null], ['home', '/', 'tok-p1'], ['doctor', '/doctor', 'tok-p1'], ['callbook', '/doctor', 'tok-p1'], ['pay', '/booking/2', 'tok-p1'],
   ['video', '/booking/1', 'tok-p1'], ['notes', '/notes/5', 'tok-p1'], ['meds', '/meds', 'tok-p1'], ['vitals', '/vitals', 'tok-p1'],
   ['helper', '/helper', 'tok-p1'], ['chat', '/chat/d/anil', 'tok-p1'], ['card', '/emergency-card', 'tok-p1'], ['shops', '/shops', 'tok-p1'],
   ['family', '/family', 'tok-p1'], ['health', '/health', 'tok-p1'], ['tele', '/telehealth', 'tok-p1'], ['visits', '/visits?service=anil#book', 'tok-p1'],
@@ -10,7 +10,7 @@ const PAGES = [
 const TG = { signup: 'form button.btn >> nth=-1', home: 'a.bigb[href="/doctor"]', doctor: 'text=बीपी, शुगर या थायरॉइड', pay: 'button:has-text("पैसे दें")',
   video: 'a.btn[href="/call/1"] >> nth=-1', notes: 'button:has-text("रिमाइंडर में डालें")', meds: 'form[action="/meds/dose"] button >> nth=2',
   vitals: 'text=डालने के लिए दबाएँ >> nth=0', helper: 'form[action*="check"] button >> nth=0', chat: '#rec, button[aria-label*="बोलकर"], .compose button >> nth=-1',
-  card: 'text=112 पर कॉल करें >> nth=0', shops: 'text=गूगल मैप्स में खोलें >> nth=-1', family: 'form button.btn >> nth=0' };
+  card: 'text=112 पर कॉल करें >> nth=0', callbook: '#cbcall', shops: 'text=गूगल मैप्स में खोलें >> nth=-1', family: 'form button.btn >> nth=0' };
 const BOX = {};
 const ONLY = process.argv[2] ? process.argv[2].split(',') : null;
 require('fs').mkdirSync(OUT, { recursive: true });
@@ -26,6 +26,28 @@ require('fs').mkdirSync(OUT, { recursive: true });
     await c.route('**/api/shops**', r => r.fulfill({ status: 503, body: '{}' }));
     const p = await c.newPage();
     await p.goto(BASE + path, { waitUntil: 'networkidle' }).catch(() => {});
+    if (name === 'callbook') {  // owner 2026-12-13: "book in the app, or call 9415232231" (the app itself never shows this number)
+      await p.waitForTimeout(1500);
+      await p.addStyleTag({ content: `.cbw{display:flex;flex-direction:column;gap:14px}.cbd{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.cbd:first-of-type{border-top:0}.cbd img{width:56px;height:56px;border-radius:50%;object-fit:cover;box-shadow:0 3px 10px rgba(211,47,47,.25)}.cbd b{display:block;font-size:17px}
+.cbd small{display:block;color:var(--muted);font-size:14px;margin-top:2px}.cbd small i{font-style:normal;color:var(--ink);font-weight:700}
+.cbor{text-align:center;font-weight:800;color:var(--muted);font-size:16px;display:flex;align-items:center;gap:10px}.cbor:before,.cbor:after{content:"";flex:1;height:1px;background:var(--line)}
+.cbn{font-size:40px;font-weight:900;color:var(--accent);letter-spacing:.5px;text-align:center;margin:6px 0 10px}.cbc{text-align:center}
+#cbcall{width:100%;justify-content:center;font-size:18px;padding:14px}` });
+      await p.evaluate(() => {
+        const m = document.querySelector('main'), ph = m.querySelector('.phead');
+        if (ph) { const h = ph.querySelector('h1,h2'); if (h) h.textContent = 'अपॉइंटमेंट लें'; const sub = ph.querySelector('p,.sub,small,.muted'); if (sub) sub.textContent = 'ऐप से या फ़ोन से'; }
+        const doc = (k, n, r, v, c) => `<div class="cbd"><img src="/photos/${k}.jpg?v=1" alt=""><div><b>${n}</b><small>${r}</small><small>वीडियो कॉल <i>₹${v}</i> · क्लिनिक में <i>₹${c}</i></small></div></div>`;
+        const box = document.createElement('div'); box.className = 'cbw';
+        box.innerHTML = `<div class="card"><h3>📱 ऐप से बुकिंग</h3><p class="muted sm">डॉक्टर चुनें, समय चुनें, ऑनलाइन पैसे दें।</p>`
+          + doc('anil', 'डॉ. अनिल कपूर', 'डॉक्टर', '1,500', '1,000') + doc('sid', 'डॉ. सिद्धार्थ कपूर', 'दाँतों के डॉक्टर', '500', '250') + `</div>`
+          + `<div class="cbor">या</div>`
+          + `<div class="card cbc"><h3>📞 फ़ोन करके अपॉइंटमेंट</h3><div class="cbn">94152 32231</div><a class="btn" id="cbcall">📞 कॉल करें</a>`
+          + `<p class="muted sm" style="margin-top:10px">कॉल करके अपना समय लें।</p></div>`;
+        [...m.children].forEach(e => { if (e !== ph) e.remove(); }); m.appendChild(box);
+      });
+      await p.waitForTimeout(800);
+    }
     if (name === 'shops') { await p.click('#useloc').catch(() => {}); await p.waitForTimeout(7000); }
     if (name === 'helper') {
       await p.fill('textarea, input[name=q]', 'आज सुबह मेरा बीपी 152/96 था। क्या यह ठीक है?').catch(() => {});
