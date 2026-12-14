@@ -61,6 +61,7 @@ VCSS = """<style>
 .stars input:checked~label,.stars label:hover,.stars label:hover~label{color:var(--brand)}
 .stars input:focus-visible+label{outline:3px solid #B71C1C;border-radius:6px}
 .starline{color:var(--brand);letter-spacing:2px;font-size:18px}
+.rvw{border-top:1px solid var(--line);padding:10px 0}.rvw p{margin:4px 0 8px}
 @media print{header.bar,nav.tabs,.foot,.noprint,.toast,#akb,#akp{display:none!important}body{background:#fff!important}main{padding:0!important}
 .rx{border:0;box-shadow:none;padding:0}.card{box-shadow:none}}
 </style>"""
@@ -235,15 +236,25 @@ def intake_card(b, it, prof, meds, nrep=0):
 
 def rating_card(b, r):
     if r:
+        if r.get("shown"):
+            note = "Thank you. Your stars are added to the doctor's rating, and your words are on the doctor's page with your initials only."
+        elif r.get("public_ok") and r.get("comment"):
+            note = "Thank you. Your stars are added to the doctor's rating. The clinic reads your words first, then shows them on the doctor's page with your initials only."
+        else:
+            note = "Thank you. Your stars are added to the doctor's rating. Only the clinic sees what you wrote."
         return (f'<div class="card" id="rate"><h3>Your rating</h3><p>{stars_txt(r["stars"])}</p>'
-                '<p class="muted sm">Thank you. Your stars are added to the doctor\'s rating. Only the clinic sees what you wrote.</p></div>')
+                + (f'<p class="sm">“{esc(r["comment"])}”</p>' if r.get("comment") else "")
+                + f'<p class="muted sm">{note}</p></div>')
     radios = "".join(f'<input type="radio" name="stars" value="{i}" id="st{i}" aria-label="{i} of 5"{" required" if i == 5 else ""}>'
                      f'<label for="st{i}" title="{i} of 5">★</label>' for i in range(5, 0, -1))
     return (f'<form method="post" action="/booking/{b["id"]}/rate" class="card form" id="rate"><h3>How was your consultation?</h3>'
             f'<div class="stars" role="radiogroup" aria-label="Rating">{radios}</div>'
-            '<label>Anything to tell the clinic? (optional)<textarea name="comment" maxlength="1000" rows="2"></textarea></label>'
-            '<div class="muted sm">Your stars are added to the doctor\'s rating that other patients see. '
-            'Your name and what you write stay private: only the clinic sees them.</div>'
+            '<label>How did the doctor help you? (optional)<textarea name="comment" maxlength="1000" rows="3" '
+            'placeholder="For example: the doctor listened well and explained everything."></textarea></label>'
+            '<label style="flex-direction:row;align-items:flex-start;gap:10px;font-weight:500"><input type="checkbox" name="public_ok" value="1" '
+            'style="width:auto;margin-top:3px"><span>Other patients may read what I wrote. Only my initials are shown, like R. K.</span></label>'
+            '<div class="muted sm">Your stars are added to the doctor\'s rating that other patients see. Your name is never shown. '
+            'Without the tick, only the clinic reads what you wrote.</div>'
             '<button class="btn">Send rating</button></form>')
 
 
@@ -290,8 +301,40 @@ def staff_extra(b, bits):
             out += f'<div class="row"><a class="btn sm" href="/notes/{b["id"]}/write">Write visit notes</a></div>'
     rt = bits["ratings"].get(b["id"])
     if rt:
-        out += f'<div class="sm">{stars_txt(rt["stars"])}' + (f' <span class="muted">“{esc(rt["comment"])}”</span>' if rt.get("comment") else "") + "</div>"
+        tag = ('<a class="chip" href="#m-reviews">On the doctor\'s page</a>' if rt.get("shown") else
+               '<a class="chip warn" href="#m-reviews">Patient wants this shown</a>' if rt.get("public_ok") and rt.get("comment") else "")
+        out += (f'<div class="sm">{stars_txt(rt["stars"])}' + (f' <span class="muted">“{esc(rt["comment"])}”</span>' if rt.get("comment") else "")
+                + (f" {tag}" if tag else "") + "</div>")
     return out
+
+
+def reviews_manage():
+    """/manage, owner accounts: comments that patients want other patients to read. An owner shows each one on the
+    doctor's page (and can hide it again). Until then, nobody but the clinic sees it."""
+    if not is_owner():
+        return ""
+    rs = A.db_get("visit_ratings", public_ok="is.true", order="created_at.desc", limit="200")
+    if not rs:
+        return ""
+    ids = ",".join(str(r["booking_id"]) for r in rs)
+    bk = {b["id"]: b for b in A.db_get("bookings", id=f"in.({ids})", select="id,doctor,patient_name")}
+
+    def row(r):
+        b, on = bk.get(r["booking_id"]) or {}, bool(r.get("shown"))
+        btn = ('<input type="hidden" name="show" value="0"><button class="btn ghost sm">Hide from the doctor\'s page</button>' if on else
+               '<input type="hidden" name="show" value="1"><button class="btn sm">Show on the doctor\'s page</button>')
+        return (f'<div class="rvw"><div class="sm">{stars_txt(r["stars"])} <b>{esc(b.get("patient_name") or "A patient")}</b> · '
+                f'{esc(b.get("doctor") or "")}</div><p>“{esc(r.get("comment") or "")}”</p>'
+                f'<form method="post" action="/manage/review/{r["booking_id"]}">{btn}</form></div>')
+    waiting = [r for r in rs if not r.get("shown")]
+    shown = [r for r in rs if r.get("shown")]
+    return (f'<div class="card" id="m-reviews"><h3><span>Comments for the doctor\'s page</span> ({len(waiting)} <span>waiting</span>)</h3>'
+            '<p class="muted sm">These patients want other patients to read what they wrote. Patients see only their initials, '
+            'like R. K. Please show fair comments even when they are not good: patients trust honest pages. '
+            'Leave out a comment only if it has a phone number, a medicine name or rude words.</p>'
+            + ("".join(row(r) for r in waiting) or '<p class="muted sm">None waiting.</p>')
+            + (f'<details><summary class="link sm"><span>On the doctor\'s page now</span> ({len(shown)})</summary>'
+               + "".join(row(r) for r in shown) + "</details>" if shown else "") + "</div>")
 
 
 def ratings_summary(bits):
@@ -343,14 +386,35 @@ def rate_save(bid):
         return A.go(f"/booking/{bid}", "Tap a star to rate.", True)
     if A.parse_ts(b["starts_at"]) > A.now():
         return A.go(f"/booking/{bid}", "You can rate after your consultation.", True)
+    comment = _t(request.form.get("comment"), 1000) or None
+    share = bool(comment) and request.form.get("public_ok") == "1"
     r = A.http("POST", "/rest/v1/visit_ratings", g.user["token"], data=json.dumps(
-        {"booking_id": bid, "stars": stars, "comment": _t(request.form.get("comment"), 1000) or None}), headers={"Prefer": "return=minimal"})
+        {"booking_id": bid, "stars": stars, "comment": comment, "public_ok": share}), headers={"Prefer": "return=minimal"})
     if r.status_code == 409:
         return A.go(f"/booking/{bid}", "You have already rated this consultation.")
     if not r.ok:
         raise A.Fail(A.err_msg(r), r.status_code)
     ak_doctors.stars_fresh()
+    if share:  # an owner reads the words first and decides whether they go on the doctor's page
+        try:
+            push_to("owners", {"t": "remind", "tag": f"review-{bid}", "title": f"⭐ {stars} of 5 for {b.get('doctor') or 'a doctor'}",
+                               "body": "A patient wants other patients to read their comment. Tap to read it and show it on the doctor's page.",
+                               "url": "/manage#m-reviews"}, ttl=86400)
+        except Exception:
+            pass
     return A.go(f"/booking/{bid}", "Thank you for your rating")
+
+
+@app.post("/manage/review/<int:bid>")
+@A.authed
+def review_show(bid):
+    """Owners: show a patient's shared comment on the doctor's page, or hide it again."""
+    if not is_owner():
+        return A.go("/", "Only the clinic owners can do this.", True)
+    show = request.form.get("show") == "1"
+    A.db("PATCH", "visit_ratings", {"booking_id": f"eq.{bid}", "public_ok": "is.true"}, {"shown": show}, "return=minimal")
+    ak_doctors.reviews_fresh()
+    return A.go("/manage#m-reviews", "Shown on the doctor's page" if show else "Hidden from the doctor's page")
 
 
 # ------------------------------------------------------------------ receipt, calendar file, payments
@@ -716,6 +780,24 @@ def send_visit_reminders():
             body += " Tap to tell the doctor why you are coming: it saves time in your consultation."
         sent += push_to(it["user"], {"t": "remind", "tag": f"visit-{it['booking']}-{it['kind']}", "title": title, "body": body,
                                      "url": f"/booking/{it['booking']}"}, ttl=3600)
+    return sent
+
+
+def send_rate_asks():
+    """One push per finished consultation asking for stars (owner 2026-12-14): 70 minutes after the booked time of a
+    video call the doctor answered (no new call can start then), 2 hours after a clinic visit, only 9 AM to 9 PM on the patient's clock, only once (due_rate_asks in SQL)."""
+    try:
+        r = A.http("POST", "/rest/v1/rpc/due_rate_asks", None, data=json.dumps({"p_secret": server_secret()}))
+        due = r.json() if r.ok else []
+    except Exception:
+        return 0
+    sent = 0
+    for it in due:
+        doc = it.get("doctor") or "your doctor"
+        what = "video call" if it.get("bkind") == "video" else "visit"
+        sent += push_to(it["user"], {"t": "remind", "tag": f"rate-{it['booking']}", "title": f"⭐ How was your {what} with {doc}?",
+                                     "body": "Tap to give stars. It takes a few seconds and helps other patients.",
+                                     "url": f"/booking/{it['booking']}#rate"}, ttl=86400)
     return sent
 
 

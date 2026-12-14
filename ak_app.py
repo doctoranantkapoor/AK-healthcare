@@ -1558,7 +1558,10 @@ def booking_page(bid):
  when = fmt_dt(b["starts_at"])
  finished = False
  if st == "confirmed":
-  finished = ak_calls.booking_done(b["id"]) if b["kind"] == "video" else parse_ts(b["starts_at"]) + timedelta(hours=1) < now()
+  if b["kind"] == "video":  # the doctor ended it, or a doctor answered and no new call can start now (70 min after the time)
+   finished = ak_calls.booking_done(b["id"]) or (parse_ts(b["starts_at"]) + timedelta(minutes=70) < now() and ak_calls.booking_answered(b["id"]))
+  else:
+   finished = parse_ts(b["starts_at"]) + timedelta(hours=1) < now()
  top, extra = ak_visit.booking_extras(b, finished)  # calendar, receipt, pre-visit form, doctor's notes, rating
  head = '<h2>Your booking</h2>' + booking_summary(b, finished) + top
  care = load_care()
@@ -1955,6 +1958,7 @@ def manage():
  + ak_home.sec("Bookings") + "<div class=\"row\"><a class=\"btn ghost sm\" href=\"/reports/all\">Patient reports</a>" + ('<a class="btn ghost sm" href="/notes">Visit notes you wrote</a>' if owner else "") + "</div>"
  f'<p class="muted"><span>{pay_how}</span> <span>For a confirmed video call, the patient calls you inside the app at the booked time. After a consultation, tap</span> <b>Write visit notes</b> to send the patient your notes and prescription.</p>'
  + ak_visit.ratings_summary(bits)
+ + ak_visit.reviews_manage()
  + sections
  + f'<div class="card"><h3>Clinic staff</h3>{people}<div class="muted sm">People listed here can confirm payments and change any booking. They must sign in with this email.</div>{add}</div>'
  )

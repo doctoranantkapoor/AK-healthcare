@@ -51,7 +51,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
   = `CRON_SECRET` env: 10 minutes before and at the booked time, to the patient and the owners. The same call also sends
   medicine-dose pushes (`A.send_dose_reminders`), follow-up reminders and clinic/visit reminders (`ak_visit.send_followups`,
   `send_visit_reminders`: the day before (23–24 h) for confirmed bookings, and 1 hour before for clinic appointments);
-  the JSON reply has `doses` and `followups` counts. `call_reminders.kind` allows `day`/`hour` too.
+  the JSON reply has `doses`, `followups` and `rate` ("How was your visit?" pushes) counts. `call_reminders.kind` allows `day`/`hour`/`rate` too.
 - Supabase is on the FREE plan: ~1 GB storage total, so recordings (~3 MB/min) fill it after ~5 hours of calls.
 - Local testing: a fake-backend harness + Playwright multi-browser test was used (fake camera flags); see git history.
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
@@ -358,7 +358,7 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   does": `ak_front.FEATURES`, 7 groups with ✓ lines: See a doctor, Medicines, Track your health, Your health records,
   Ask AI, Patients outside India, Safe and simple; Hindi in `FRONT_HI`; only real features, nothing promised that the
   app doesn't do), latest 3 articles, CTA, Call 112, AI note. Small red "eyebrow" labels (`.fr-eye`).
-  **Doctor stars only** (see "Doctor stars" below); no written reviews or testimonials, and nothing may be invented.
+  **Doctor stars only** on the front page (see "Doctor stars" below); real patients' comments appear only on each doctor's page after an owner shows them; nothing may be invented.
 - **/doctor hub "What do you need help with?"** (`ak_front.problem_card()`, `/doctor?for=<key>#need`): symptom-first chips
   (fever/cough, BP/sugar/thyroid, child, stomach/skin/pain, stress/sleep/mood → Dr. Anil; teeth → Dr. Siddharth; chest
   pain/breathing/fainting → Call 112) show that doctor's book buttons.
@@ -637,7 +637,7 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   20261206170000_sleep_activity, 20261207060000_more_owners_shared_chats, 20261207080000_owners_only_existing_accounts,
   20261207120000_delete_my_account, 20261207140000_feedback_to_chandni, 20261208060000_visit_notes_care,
   20261208100000_patient_time_zone, 20261208120000_patient_place_languages, 20261213150000_new_fees,
-  20261214090000_booking_slots_no_clash, 20261214140000_doctor_stars.
+  20261214090000_booking_slots_no_clash, 20261214140000_doctor_stars, 20261214160000_rate_asks_public_reviews.
 - **Feedback goes to Chandni Kapoor (owner 2026-12-07: "all the feedbacks and all the problems")**: every message on
   /feedback (problems, ideas, praise, contact and payment questions) pushes "📝 <kind>" + sender + first 110 characters
   to `A.FEEDBACK_TO` = chandnikapoor.mbd@gmail.com (`fb_alert()`; arrives only on phones where she turned on
@@ -724,9 +724,32 @@ Timezone Asia/Kolkata.
   `stars_html(key)` = "★★★★☆ 4.0/5 (1 rating)", shown **from the first rating** on the /doctor hub card, /doctors,
   the doctor page, the video-call form and the front page. Nothing is shown for a doctor nobody has rated (there were
   no ratings at all on 2026-12-14). 5-star scale (the owner said "5 out of 5 or 10 out of 10"; ratings were already 1–5).
-- The rating box now says the stars are added to the doctor's rating that other patients see, and only the clinic sees
-  the patient's name and note. Owners still see every rating and note on /manage. Never seed or invent ratings (also
-  not in the Hindi video: with no real ratings the video's doctor cards show no stars). Test: `tests/test_stars.py` (38).
+- The rating box says the stars are added to the doctor's rating that other patients see; the name is never shown.
+  Owners still see every rating and note on /manage. Never seed or invent ratings (also not in the Hindi video: with
+  no real ratings the video's doctor cards show no stars).
+- **No fake reviews (owner asked 2026-12-14 for made-up patient comments like "this doctor is awesome"; declined:**
+  it misleads patients, India's consumer rules on online reviews (2022 standard, CCPA) forbid it, and the app stores
+  remove apps for it). Build only on real patients' words.
+- **Asking for stars and real comments** (owner, same day: "ask the patients ... after they meet the doctor") —
+  migration `20261214160000_rate_asks_public_reviews`:
+  - `due_rate_asks(p_secret)` → `ak_visit.send_rate_asks()` from the minute cron (reply key `rate`): one push
+    "⭐ How was your video call/visit with Dr. …?" → `/booking/<id>#rate`, 70 minutes after the booked time of a video
+    call a doctor answered (no new call can start then) or 2 hours after a clinic visit; paid/confirmed, not rated,
+    within 48 h, 9 AM–9 PM on the patient's clock (`user_tz`), once (`call_reminders.kind = 'rate'`).
+  - The booking page now counts a video call as finished when a doctor answered and the call window (start + 70 min)
+    is over, even if nobody pressed End (`ak_calls.booking_answered`); before, the rating box only came after a
+    doctor's End.
+  - Rating box: "How did the doctor help you?" + tick **"Other patients may read what I wrote. Only my initials are
+    shown, like R. K."** (`visit_ratings.public_ok`, patient insert only). Owners get a push "⭐ N of 5 for Dr. …" →
+    `/manage#m-reviews` ("Comments for the doctor's page", `ak_visit.reviews_manage()`), where an owner taps **Show on
+    the doctor's page** / Hide (`POST /manage/review/<booking>`, `visit_ratings.shown`: owners-only update policy +
+    column grant; DB check `shown` needs `public_ok` and a comment). The owners' card asks them to show fair bad
+    comments too and leave out only phone numbers, medicine names or rude words.
+  - `doctor_reviews()` (SECURITY DEFINER, anon): only shown comments with stars, initials made in SQL from the booking's
+    patient name ("R. K."), month. `ak_doctors.reviews_card(key)` = **"What patients say"** on `/doctors/<key>` (after
+    the Book card; 6 shown, the rest folded; "Verified visit"; hidden while there are none).
+  - Test: `tests/test_stars.py` (75; harness fakes `doctor_reviews`, `due_rate_asks`, owner PATCH, `/fake/call`).
+    The SQL was tried on a local Postgres first (who gets asked, once only, night rule, patient can't set `shown`).
 - Owner's other answers 2026-12-14: no one-video-per-job Hindi videos; no days off for now.
 
 ## New fees and video calls with Dr. Siddharth (owner 2026-12-13, live 2026-12-14) — migration `20261213150000_new_fees`

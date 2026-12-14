@@ -106,6 +106,54 @@ def stars_html(key):
             f'<span class="ds-n">(<span>{n}</span> <span>{"rating" if n == 1 else "ratings"}</span>)</span></span>')
 
 
+# What patients say (owner 2026-12-14: "ask the patients to also give comments after they meet the doctor").
+# Only comments a patient chose to share (visit_ratings.public_ok) AND an owner then showed (shown). doctor_reviews()
+# gives the stars, the words, the patient's initials ("R. K.") and the month: never the name, the date or the booking.
+_REVIEWS = {"t": 0.0, "rows": {}}
+
+
+def reviews():
+    """{doctor key: [review, ...]} newest first, kept for a minute. Never fails."""
+    if time.time() - _REVIEWS["t"] < CACHE_SECS:
+        return _REVIEWS["rows"]
+    try:
+        r = A.http("POST", "/rest/v1/rpc/doctor_reviews", None, data="{}")
+        rows = None
+        if r.ok:
+            rows = {}
+            for x in r.json():
+                k = key_of(x.get("doctor"))
+                if k and x.get("comment"):
+                    rows.setdefault(k, []).append(x)
+    except Exception:
+        rows = None
+    if rows is None:
+        return _REVIEWS["rows"]
+    _REVIEWS.update(t=time.time(), rows=rows)
+    return rows
+
+
+def reviews_fresh():
+    _REVIEWS["t"] = 0.0
+
+
+def reviews_card(key, limit=6):
+    """'What patients say' on the doctor's page, or "" while there is no shown comment."""
+    rs = reviews().get(key) or []
+    if not rs:
+        return ""
+    li = lambda x: (f'<li><div class="rv-top"><span class="ds-st" aria-label="{int(x["stars"])} of 5">'
+                    f'{"★" * int(x["stars"])}{"☆" * (5 - int(x["stars"]))}</span><span class="muted sm">'
+                    + (f'{A.esc(x["initials"])} · ' if x.get("initials") else "")
+                    + f'<span>Verified visit</span> · {A.esc(x.get("month") or "")}</span></div><p>{A.esc(x["comment"])}</p></li>')
+    items = "".join(li(x) for x in rs[:limit])
+    more = (f'<details><summary class="link sm"><span>Show all comments</span> ({len(rs)})</summary><ul class="revs">'
+            + "".join(li(x) for x in rs[limit:]) + "</ul></details>") if len(rs) > limit else ""
+    return ('<div class="card" id="reviews"><h3>What patients say</h3><ul class="revs">' + items + "</ul>" + more
+            + '<p class="muted sm">Written by patients after a paid visit or video call with this doctor. '
+            'Patients chose to share these words; only their initials are shown.</p></div>')
+
+
 PHOTOS = {"anil", "sid"}  # public/photos/anil.jpg and sid.jpg (owner 2026-12-13)
 PHOTO_V = "1"  # bump when a photo file changes, so phones fetch the new one
 
@@ -268,7 +316,7 @@ def doctor_profile(key):
             + (f'<div class="muted sm">{facts_line(key)}</div>' if facts_line(key) else "")
             + '<div class="dfees">' + "".join(f'<span><span>{lab}</span> <b>{A.rupees(fee)}</b></span>' for lab, fee, _ in opts) + '</div>'
             + stars_html(key) + S.next_free_html(key) + '</div></div>')
-    body = (head + book_card + facts_card + areas_card + about_card + clinic_card + faq_card + edit
+    body = (head + book_card + reviews_card(key) + facts_card + areas_card + about_card + clinic_card + faq_card + edit
             + '<p class="muted sm"><a class="link" href="/doctors">All our doctors</a></p>')
     return A.page(body, "/doctor", A._signed_in(), SHARE_JS)
 
@@ -284,6 +332,8 @@ A.CSS_PARTS.append("""
 .dperks li{display:flex;gap:10px;align-items:flex-start}.dperks li>span{font-size:18px;line-height:1.2}
 .dperks b{display:block;font-size:14px}.dperks small{display:block;color:var(--muted);font-size:13px}
 .dhelp{display:flex;flex-wrap:wrap;gap:8px}.dhelp .chip{text-decoration:none;color:#8E1B1B;background:#FFF5F5;border:1px solid #F3DCDC;padding:6px 12px}
+.revs{list-style:none;margin:0;padding:0}.revs li{border-top:1px solid var(--line);padding:10px 0}.revs li:first-child{border-top:0;padding-top:2px}
+.revs .rv-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.revs .ds-st{color:#D32F2F;letter-spacing:1px}.revs p{margin:4px 0 0}
 .dfaq{border-top:1px solid var(--line);padding:10px 0}.dfaq:first-of-type{border-top:0}
 .dfaq summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:8px}
 .dfaq summary::after{content:"›";transform:rotate(90deg);color:var(--muted);font-size:20px;line-height:1}

@@ -242,7 +242,17 @@ def rpc(fn, a, u):
     if fn == "i18n_put":
         if a.get("p_secret") != A_SECRET(): return {"_err": "not allowed"}
         S.setdefault("i18n", {}).setdefault(a["p_lang"], {}).update(a["p_rows"]); S.setdefault("i18n_puts", []).append(a["p_lang"]); return len(a["p_rows"])
-    if fn in ("due_refills", "due_missed", "due_visit_reminders", "due_followups"):
+    if fn == "doctor_reviews":  # like the SQL: only shown comments the patient agreed to share, with initials and month
+        out = []
+        for r in sorted(S.setdefault("tbl", {}).get("visit_ratings", []), key=lambda r: r["created_at"], reverse=True):
+            bk = S["bookings"].get(r["booking_id"])
+            if not (bk and r.get("shown") and r.get("public_ok") and r.get("comment")): continue
+            w = (bk.get("patient_name") or "").split("(")[0].split()
+            ini = None if not w else (w[0][0].upper() + "." if len(w) == 1 else w[0][0].upper() + ". " + w[-1][0].upper() + ".")
+            out.append({"doctor": bk["doctor"], "stars": r["stars"], "comment": r["comment"], "initials": ini,
+                        "month": datetime.fromisoformat(r["created_at"]).strftime("%b %Y")})
+        return out
+    if fn in ("due_refills", "due_missed", "due_visit_reminders", "due_followups", "due_rate_asks"):
         return S.get("fake_" + fn, [])
     uid = u["id"] if u else None
     if fn == "delete_my_account":  # like the SQL: owners refused; the sign-in stops working
@@ -547,7 +557,14 @@ def fake_table(T, method, params, body, u):
             ok = b and b["user_id"] == uid and b["status"] != "cancelled" and (b.get("paid_at") or b["status"] == "confirmed") and b["starts_at"] <= now
             if not ok: return deny
             if any(r["booking_id"] == b["id"] for r in rows): return R({"message": "duplicate key"}, 409)
-            rows.append(dict(body, user_id=uid, created_at=now)); return R([], 201)
+            if set(body) - {"booking_id", "stars", "comment", "public_ok"}: return deny  # column grants: never "shown"
+            rows.append(dict(body, user_id=uid, created_at=now, public_ok=bool(body.get("public_ok")), shown=False)); return R([], 201)
+        if method == "PATCH":  # owners only, only "shown", and only a comment the patient agreed to share
+            if not own or set(body) - {"shown"}: return R([]) if not own else deny
+            for r in _match(rows, params):
+                if body["shown"] and not (r.get("public_ok") and r.get("comment")): return R({"message": "visit_ratings_shown_needs_ok"}, 400)
+                r.update(body)
+            return R([])
     if T == "feedback":  # policies: insert own; read own or a feedback reader (Chandni, Dr. Anant); readers update
         fb_own = u["email"].lower() in A.FEEDBACK_READERS
         if method == "GET":
@@ -807,13 +824,16 @@ def fake_http(method, path, token=None, **kw):
             return R(_match([r for r in S.get("reports", []) if r["user_id"] == u["id"] or (r["shared"] and staff)], params))
         elif table == "calls":
             rows = [dict(id=c["id"], booking_id=c["booking_id"], patient_name=c["patient_name"], doctor=c["doctor"], status=c["status"], final=c["final"],
-                         created_at=c["created"].isoformat(), rec_chunks=c["rec_chunks"], rec_bytes=c["rec_bytes"], rec_secs=c["rec_secs"], rec_mime=c["rec_mime"])
+                         created_at=c["created"].isoformat(), rec_chunks=c["rec_chunks"], rec_bytes=c["rec_bytes"], rec_secs=c["rec_secs"], rec_mime=c["rec_mime"],
+                         answered_at=c["answered_at"].isoformat() if hasattr(c.get("answered_at"), "isoformat") else c.get("answered_at"))
                     for c in sorted(S["calls"].values(), key=lambda c: -c["id"]) if OWN(u) or c["patient_id"] == u["id"]]
         else:
             return R([])
         for k, v in params.items():
             if isinstance(v, str) and v.startswith("eq."):
                 rows = [r for r in rows if str(r.get(k)).lower() == v[3:].lower()]
+            elif v == "not.is.null":
+                rows = [r for r in rows if r.get(k) is not None]
         return R(rows)
     return R({}, 404)
 
@@ -975,6 +995,16 @@ def fake_booking_set(bid):  # tests age a booking (created_at) to check the 30-m
     S["bookings"][bid].update(request.get_json(force=True)); return {"ok": True}
 
 
+@A.app.post("/fake/call")
+def fake_call_add():  # tests: a call for a booking that a doctor answered, but nobody pressed End (not final)
+    d = request.get_json(force=True); b = S["bookings"][d["booking"]]
+    i = S["nid"]; S["nid"] += 1
+    S["calls"][i] = dict(id=i, booking_id=b["id"], patient_id=b["user_id"], patient_name=b["patient_name"], doctor="anil", status="ended", final=False,
+                         created=NOW(), answered_by=None, answered_at=NOW() if d.get("answered", True) else None, ver=0, offer=None, answer=None,
+                         rec_mime=None, rec_chunks=0, rec_bytes=0, rec_secs=None)
+    return {"id": i}
+
+
 @A.app.get("/fake/checks")
 def fake_checks():
     return json.dumps({k: {x: y for x, y in v.items()} for k, v in S["checks"].items()}, default=str)
@@ -1002,7 +1032,7 @@ if os.environ.get("NEWF"):
         d = request.get_json(force=True)
         for k, v in d.items(): S["fake_" + k] = v
         PUSHES.clear()
-        n = {"refills": _M.send_refills(), "missed": _M.send_missed(), "visits": _V.send_visit_reminders()}
+        n = {"refills": _M.send_refills(), "missed": _M.send_missed(), "visits": _V.send_visit_reminders(), "rate": _V.send_rate_asks()}
         for k in d: S.pop("fake_" + k, None)
         return {"n": n, "pushes": list(PUSHES)}
 

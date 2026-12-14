@@ -162,6 +162,11 @@ def booking_done(bid):
     return bool(A.db_get("calls", booking_id=f"eq.{int(bid)}", final="eq.true", select="id", limit="1"))
 
 
+def booking_answered(bid):
+    """A doctor answered a call for this booking (the consultation happened, even if nobody pressed End)."""
+    return bool(A.db_get("calls", booking_id=f"eq.{int(bid)}", answered_at="not.is.null", select="id", limit="1"))
+
+
 CF_TURN_URL = "https://rtc.live.cloudflare.com/v1/turn/keys/{}/credentials/generate-ice-servers"
 CF_TURN_TTL = 3 * 3600  # each set of relay passwords works for 3 hours …
 _CF_ICE = {}            # … and one set is reused for 1 hour, so a call never starts with a nearly expired one
@@ -950,13 +955,17 @@ def cron_reminders():
     except Exception:
         follow = 0
     try:
+        rate = ak_visit.send_rate_asks()
+    except Exception:
+        rate = 0
+    try:
         import ak_more
         refills, missed = ak_more.send_refills(), ak_more.send_missed()
     except Exception:
         refills = missed = 0
     r = A.http("POST", "/rest/v1/rpc/due_reminders", None, data=json.dumps({"p_secret": server_secret()}))
     if not r.ok:
-        return jresp({"error": A.err_msg(r), "doses": doses, "followups": follow, "refills": refills, "missed": missed}, 502)
+        return jresp({"error": A.err_msg(r), "doses": doses, "followups": follow, "refills": refills, "missed": missed, "rate": rate}, 502)
     sent = 0
     for it in r.json():
         doc, who, at = it.get("doctor") or "the doctor", it.get("patient") or "A patient", hhmm(A.parse_ts(it["starts_at"]))
@@ -971,4 +980,4 @@ def cron_reminders():
             theirs = {"t": "remind", "tag": f"remind-{it['booking']}", "title": "Video consultation at " + at,
                       "body": f"{who} has a video call with {doc} at {at}.", "url": "/manage"}
         sent += push_to(it["user"], mine, ttl=900) + push_to("owners", theirs, ttl=900)
-    return jresp({"due": len(r.json()), "sent": sent, "doses": doses, "followups": follow, "refills": refills, "missed": missed})
+    return jresp({"due": len(r.json()), "sent": sent, "doses": doses, "followups": follow, "refills": refills, "missed": missed, "rate": rate})
