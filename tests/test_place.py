@@ -87,7 +87,7 @@ check("a visitor in Nepal sees rupees",
       "NPR" in G(s(cc="NP"), "/pricing").text or "NPR" in G(s(cc="NP"), "/abroad").text)
 
 # ---------------------------------------------------------------- times: own clock, no night calls
-day = (datetime.now(IST) + timedelta(days=2)).date()
+day = (datetime.now(IST) + timedelta(days=1)).date()  # tomorrow: 10 PM Moscow is after midnight in India, still within the 3 days
 base = {"service": "video", "phone": "+79161234567"}
 r = P(n1, "/book", dict(base, when=f"{day}T23:00"))
 check("a video call at 11 PM India time is refused", "Video calls are from 9 AM to 8 PM India time." in flash(r), flash(r))

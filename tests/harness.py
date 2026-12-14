@@ -209,8 +209,26 @@ A_SECRET = lambda: __import__("ak_calls").server_secret()
 import ak_place as _AP
 _AP.fetch_rates = lambda: {"USD": 0.0108, "RUB": 0.897, "NPR": 1.6, "AED": 0.0396, "EUR": 0.0099, "GBP": 0.0083, "JPY": 1.7,
                            "BRL": 0.06, "NGN": 17.5, "SAR": 0.0405, "AUD": 0.0166, "CAD": 0.015}  # no network in tests
+def _holds(b, n_):
+    """mirrors busy_times/bookings_no_clash: an unpaid booking holds its time for 30 minutes"""
+    return b["status"] != "cancelled" and (b["status"] != "awaiting_payment" or datetime.fromisoformat(b["created_at"]) > n_ - timedelta(minutes=30))
+def _clash(doctor, at, me_id=None):
+    n_, t = NOW(), datetime.fromisoformat(at)
+    return any(b["doctor"] == doctor and b["id"] != me_id and _holds(b, n_)
+               and abs(datetime.fromisoformat(b["starts_at"]) - t) < timedelta(minutes=15) for b in S["bookings"].values())
+CLASH = "That time is already booked. Please pick another time."
+FAR = "You can book only today, tomorrow or the day after."
+def _far(at):  # mirrors bookings_no_clash: later than the day after tomorrow (India dates)
+    ist = timezone(timedelta(hours=5, minutes=30))
+    return datetime.fromisoformat(at).astimezone(ist).date() > NOW().astimezone(ist).date() + timedelta(days=2)
 def rpc(fn, a, u):
     tidy()
+    if fn == "busy_times":  # only the doctor and the time, like the SQL
+        n_ = NOW()
+        S.setdefault("busy_calls", []).append(a.get("p_except"))
+        return [{"doctor": b["doctor"], "starts_at": b["starts_at"]} for b in sorted(S["bookings"].values(), key=lambda b: b["starts_at"])
+                if _holds(b, n_) and b["id"] != a.get("p_except")
+                and n_ - timedelta(minutes=15) < datetime.fromisoformat(b["starts_at"]) < n_ + timedelta(days=92)]
     if fn == "i18n_get": return dict(S.setdefault("i18n", {}).get(a.get("p_lang"), {}))
     if fn == "i18n_put":
         if a.get("p_secret") != A_SECRET(): return {"_err": "not allowed"}
@@ -661,10 +679,25 @@ def fake_http(method, path, token=None, **kw):
         if row["kind"] == "video" and not OWN(u):  # mirrors bookings_day_hours: 9 AM to 7:59 PM India time
             hh = datetime.fromisoformat(row["starts_at"]).astimezone(timezone(timedelta(hours=5, minutes=30))).hour
             if hh < 9 or hh >= 20: return R({"message": "Video calls are from 9 AM to 8 PM India time"}, 400)
+        if not (OWN(u) or u["email"] == "reception@example.com") and _far(row["starts_at"]):
+            return R({"message": FAR}, 400)  # mirrors bookings_no_clash
+        if not (OWN(u) or u["email"] == "reception@example.com") and _clash(row["doctor"], row["starts_at"]):
+            return R({"message": CLASH}, 400)  # mirrors bookings_no_clash
         S.setdefault("booked_rows", []).append(dict(row))
         bid = max(S["bookings"]) + 1
         row.update(id=bid, user_id=u["id"], status="awaiting_payment", utr=None, pay_id=None, paid_at=None, created_at=NOW().isoformat())
         S["bookings"][bid] = row; return R([row], 201)
+    if path.startswith("/rest/v1/bookings") and method == "PATCH":  # move, cancel, confirm (staff) with the clash rule
+        bid_ = int((kw.get("params") or {}).get("id", "eq.0")[3:]); b = S["bookings"].get(bid_); patch = json.loads(body)
+        staff = OWN(u) or u["email"] == "reception@example.com"
+        if not b or not (staff or b["user_id"] == u["id"]): return R([])
+        if "starts_at" in patch and patch["starts_at"] != b["starts_at"] and b["status"] != "cancelled" and not staff \
+                and _far(patch["starts_at"]):
+            return R({"message": FAR}, 400)
+        if "starts_at" in patch and patch["starts_at"] != b["starts_at"] and b["status"] != "cancelled" and not staff \
+                and _clash(b["doctor"], patch["starts_at"], b["id"]):
+            return R({"message": CLASH}, 400)
+        b.update({k: v for k, v in patch.items() if k in ("starts_at", "status", "patient_tz", "utr")}); return R([])
     if path.startswith("/rest/v1/doctor_profiles"):
         P = S.setdefault("profiles", {k: {"doctor": k, "qualifications": "", "registration": "", "experience_years": None, "languages": "", "focus": "", "about": "", "updated_at": NOW().isoformat()} for k in ("anil", "sid")})
         if method == "GET": return R(list(P.values()))
@@ -921,6 +954,16 @@ def fake_sign():
 @A.app.get("/fake/writes")
 def fake_writes():
     return json.dumps(S.get("writes", []), default=str)
+
+
+@A.app.get("/fake/bookings")
+def fake_bookings():
+    return json.dumps(list(S["bookings"].values()), default=str)
+
+
+@A.app.post("/fake/booking/<int:bid>")
+def fake_booking_set(bid):  # tests age a booking (created_at) to check the 30-minute hold
+    S["bookings"][bid].update(request.get_json(force=True)); return {"ok": True}
 
 
 @A.app.get("/fake/checks")

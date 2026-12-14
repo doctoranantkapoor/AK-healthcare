@@ -3,6 +3,9 @@
 Patient health app for Kapoor Dental Clinic / Dr. Anant Kapoor. Live at **https://akhealthcare.site**.
 Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 
+**Always reply to the owner in English, even when they write in Hindi** (owner 2026-12-14). Plain, short words, no
+technical jargon in progress messages (the owner could not follow "the booking rule passes on the test copied blocks").
+
 ## How it is deployed
 - **Vercel** project `ak-healthcare` (team `team_mc8bgLjTeee8Tp2nrqrUdhEF`, project `prj_l4Gs1vuGf7D6dlU6VG6lSuovAxA4`), Python/Flask, region `syd1`.
 - **Connected to GitHub**: every push to `main` deploys to production (akhealthcare.site); pushes to other branches get preview URLs.
@@ -54,7 +57,7 @@ Built originally in claude.ai chat; imported into this repo on 2026-12-01.
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees` and `crawl.js` (every page in Chromium) → "ALL PASSED".
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`) and `crawl.js` (every page in Chromium) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
@@ -200,6 +203,12 @@ and joins). The MP4, English .srt, caption and thumbnail were sent to the owner;
   fees, then "📞 फ़ोन करके अपॉइंटमेंट 94152 32231"), the number also on the end screen, and step 3 shows the two
   doctors' photos as big cards. **That number (one of the two in `PRIVATE_PHONES`) appears ONLY in the video, at the
   owner's request; the app and website still never show it.** All screens recaptured with the photos and the new fees.
+- **Videos follow the app (owner 2026-12-14: "If you are making any changes in the app, then add these changes in the
+  video")**: whenever a patient-visible screen changes (booking, paying, calls, medicines …), recapture that step and remake
+  BOTH Hindi videos (phone 1080×1920 + TV/laptop 1920×1080) and send them to the owner; the improvement runs do this too.
+  It is a **patient guide, not an ad** (owner, same day). End screen: **"आज ही इस ऐप का इस्तेमाल करें"** (owner: remove
+  "मुफ़्त"; no "free" anywhere at the end). 2026-12-14: 14 steps (new step 4 "दिन और समय चुनें" = tap-a-time booking;
+  the video-call step adds "फ़ोन पूछे तो ‘Allow’ दबाएँ", a tip every other app's guide video gives).
 - Hindi app video (2026-12-13, 45 s, 60 fps), a patient's guide in **12 steps** (owner, same day: no "ask the AI" step;
   instead "any question: record it and send it to the doctor; the doctor will make time and answer", shown on the
   doctor chat with the 🎤 button, with "it opens after you meet the doctor" on screen because that is how the chat works).
@@ -626,7 +635,8 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   20261203140000_abha_insurance_articles_mind_food, 20261206120000_membership, 20261206150000_owner_fingerprint_lock,
   20261206170000_sleep_activity, 20261207060000_more_owners_shared_chats, 20261207080000_owners_only_existing_accounts,
   20261207120000_delete_my_account, 20261207140000_feedback_to_chandni, 20261208060000_visit_notes_care,
-  20261208100000_patient_time_zone, 20261208120000_patient_place_languages, 20261213150000_new_fees.
+  20261208100000_patient_time_zone, 20261208120000_patient_place_languages, 20261213150000_new_fees,
+  20261214090000_booking_slots_no_clash.
 - **Feedback goes to Chandni Kapoor (owner 2026-12-07: "all the feedbacks and all the problems")**: every message on
   /feedback (problems, ideas, praise, contact and payment questions) pushes "📝 <kind>" + sender + first 110 characters
   to `A.FEEDBACK_TO` = chandnikapoor.mbd@gmail.com (`fb_alert()`; arrives only on phones where she turned on
@@ -667,6 +677,34 @@ Timezone Asia/Kolkata.
   (shipping & service delivery), `/help`, plus redirect aliases like `/refund-policy`, `/contact-us`. Built with `info_page()`.
 - Refund rules on `/refunds` (defaults set 2026-12-01; owner may adjust): free reschedule; full refund if cancelled 24h+ before;
   no refund for later cancellation or no-show; full refund if the clinic cancels; refunds in 5 to 7 working days.
+
+## Tap-a-time booking and fuller doctor pages (owner 2026-12-13: "compare seriously every small thing ... make it better") — `ak_slots.py`, migration `20261214090000_booking_slots_no_clash`
+- Compared with Practo, Apollo 24|7, MediBuddy, Eka, Tata 1mg, Zocdoc, Doctolib, MyChart, Medisafe (store screenshots + web pages).
+  Their booking is "tap a day, tap a time"; ours was a typed date box. Now every patient booking form (/telehealth, /visits,
+  Change date or time on the booking page, the doctor's own page) has `ak_slots.picker()`: 3 days ("Today 14 Dec · 27 free"
+  or "Full"), times every 15 minutes 9:00 AM–7:45 PM India time grouped Morning/Afternoon/Evening, taken times crossed out,
+  "Tap a time first." when nothing is picked. The old box stays folded under "Another time". /manage (staff) keeps the box.
+- **Book only today, tomorrow or the day after** (owner 2026-12-14: "2 दिन आगे की ही बुकिंग हो सकती है"; e.g. on a
+  Tuesday: Tuesday, Wednesday or Thursday, never Friday or later). `ak_slots.AHEAD = 2` (India dates); the form says "You can
+  book only today, tomorrow or the day after."; `ak_slots.when(staff)` refuses a later slot or typed time (`PICK_MSG`), also
+  when moving a booking; the DB trigger `bookings_no_clash` refuses it too (after the staff check). **Staff on /manage can
+  still book or move further ahead** (owner can ask to remove that). The harness mirrors the rule (`_far`).
+- **Patients outside India** (phone clock not +5:30) see "You are not in India. Show the times in: India time | Your time
+  <city>" (owner 2026-12-14 found "My time" confusing; the city name comes from the phone's time zone). Patients in India
+  never see it. Bookings are still stored in India time.
+- **No double booking** (DB): `bookings_no_clash` trigger refuses a booking for the same doctor within 15 minutes of another
+  ('That time is already booked. Please pick another time.'), with an advisory lock per doctor; an unpaid booking holds its
+  time only 30 minutes; staff (`is_staff()`) can still double-book. `busy_times()` (SECURITY DEFINER, anon) returns only
+  doctor + time, never who. `cf_start` refuses to take money for an unpaid booking whose time someone else took meanwhile
+  (`LATE_MSG`: pick a new time, then pay).
+- "Next free: Today, 12:15 PM" on the doctor cards (/doctor hub, /doctors, the doctor page, video-call form).
+- **Doctor page** `/doctors/<key>` (like Apollo's): photo, fees, next free, "Book a time" with the picker (tapping a time makes
+  the Video call / Clinic visit buttons carry `?slot=` to the booking form, where it is pre-picked), what you get (video in the
+  app, clinic visit, free chat for 7 days, prescription in the app), registration, "Book this doctor for" chips, about,
+  clinic address + Google Maps link + Share, 6 FAQs. Doctors' qualifications/experience/languages are still empty until a
+  doctor fills `/doctors/<key>/edit` (never invent them). **No star ratings** (owner decision needed).
+- Tests: `tests/test_slots.py` (95 + `slots_pw.js` in Chromium). The harness fakes `busy_times` and the clash rule.
+- The Hindi video shows it as step 4 "दिन और समय चुनें" (see `store/video/hi/README.md`).
 
 ## New fees and video calls with Dr. Siddharth (owner 2026-12-13, live 2026-12-14) — migration `20261213150000_new_fees`
 - `FEES`/`SERVICES` in `ak_app.py`: Dr. Anil (Dr. A.K. Kapoor) video ₹1,500 (`video`), clinic ₹1,000 (`anil`);

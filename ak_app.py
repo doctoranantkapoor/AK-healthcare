@@ -261,6 +261,8 @@ def valid_when(v):
  if d < n + timedelta(minutes=10) or d > n + timedelta(days=90):
   return None
  return d
+TAKEN_MSG = "That time is already booked. Please pick another time."
+LATE_MSG = "Someone else booked this time while this booking was waiting for payment. Please pick a new time under Change date or time, then pay."
 def booking_chip(b):
  label, cls = BSTATUS.get(b["status"], (b["status"], ""))
  return f'<span class="chip {cls}">{label}</span>'
@@ -326,8 +328,9 @@ def change_controls(b, nxt=""):
  return (
  '<details><summary class="link">Change date or time</summary>'
  f'<form method="post" action="/booking/{b["id"]}/move" class="form" style="margin-top:8px">{n}'
- f'<label>New date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(parse_ts(b["starts_at"]))}"{f" data-day={CALL_FROM}-{CALL_TO}" if b["kind"] == "video" else ""} required></label>'
- '<button class="btn sm">Save new time</button></form></details>'
+ + (ak_slots.picker({"x": b["doctor"]}, current=parse_ts(b["starts_at"]), except_id=b["id"]) if nxt != "/manage" else "")
+ + (ak_slots.other_box if nxt != "/manage" else (lambda x: x))(f'<label>New date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(parse_ts(b["starts_at"]))}"{f" data-day={CALL_FROM}-{CALL_TO}" if b["kind"] == "video" else ""} required></label>')
+ + '<button class="btn sm">Save new time</button></form></details>'
  f'<form class="inline" method="post" action="/booking/{b["id"]}/cancel" onsubmit="return confirm(\'Cancel this booking?\')">{n}<button class="btn ghost sm">Cancel booking</button></form>'
  )
 UPI_PA = '9415232231-1@okbizaxis'
@@ -815,6 +818,8 @@ def page(body, tab=None, signed_in=False, script=""):
  rem = REMIND_JS.replace("__VAPID__", ak_calls.VAPID_PUBLIC) if signed_in else ""
  if 'type="datetime-local"' in body:
   rem += WHEN_JS
+ if 'class="slotpick"' in body:
+  rem += ak_slots.SLOT_JS  # tap-a-time buttons on the booking forms
  if signed_in and (request.cookies.get("akstaff") or ((getattr(g, "user", None) or {}).get("email") or "").lower() in OWNER_EMAILS):
   rem += ak_calls.RING_JS  # owners and clinic doctors: incoming calls ring on any page
  if g.get("lock_page"):
@@ -1035,7 +1040,7 @@ def doctors_card():
  items = ""
  for key, (name, role, _, _) in D.DOCS.items():
   items += (f'<div class="docrow"><a class="docwho" href="/doctors/{key}">{D.avatar(key)}<div class="bk-who"><b>{name}</b>'
-            f'<span class="muted sm"><span>{role}</span></span>' + (f'<span class="muted sm">{D.facts_line(key)}</span>' if D.facts_line(key) else "") + '</div></a>'
+            f'<span class="muted sm"><span>{role}</span></span>' + (f'<span class="muted sm">{D.facts_line(key)}</span>' if D.facts_line(key) else "") + ak_slots.next_free_html(key) + '</div></a>'
             f'<div class="docbtns">{D.book_btns(key)}</div></div>')
  return f'<div class="card docs"><div class="between"><h3>Book a doctor</h3><a class="link" href="/doctors">About our doctors</a></div>{items}</div>'
 BT_JS = r"""<script>
@@ -1450,9 +1455,11 @@ def visits_page():
  opts = "".join(f'<option value="{k}"{" selected" if k == request.args.get("service") else ""}>{esc(v[2].replace("Appointment with ", ""))} · {rupees(v[3])}</option>' for k, v in SERVICES.items() if v[0] == "appointment")
  book = (
  '<form method="post" action="/book" class="card form" id="book" style="scroll-margin-top:76px"><h3>Book an appointment</h3>'
- '<div class="muted sm">Choose the doctor and time, then pay. ' + ("It is confirmed automatically once the payment goes through. " if (ONLINE or CF_ON) else "The clinic then confirms it. ") + 'You can change the time later without paying again.</div>'
+ '<div class="muted sm">Choose the doctor, tap a free time, then pay. ' + ("It is confirmed automatically once the payment goes through. " if (ONLINE or CF_ON) else "The clinic then confirms it. ") + 'You can change the time later without paying again.</div>'
  f'<label>Doctor<select name="service">{opts}</select></label>{ak_member.price_note()}'
- f'{ak_tools.who_field("/visits")}{phone_label()}<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" required></label>'
+ f'{ak_tools.who_field("/visits")}{phone_label()}'
+ + ak_slots.picker({k: v[1] for k, v in SERVICES.items() if v[0] == "appointment"}, docsel="service")
+ + ak_slots.other_box(f'<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" required></label>') +
  '<button class="btn">Continue to payment</button></form>'
  )
  mine_card = ""
@@ -1501,19 +1508,21 @@ def telehealth_page():
  # Order: my calls (if any), then one booking card (doctor, fee, time, pay), then how it works.
  pick = '<nav class="docpick" aria-label="Choose the doctor">' + "".join(
   f'<a href="/telehealth{"?doc=sid" if k == "sid" else ""}"{" aria-current=page" if k == dk else ""}>{ak_doctors.avatar(k)}'
-  f'<span><b>{ak_doctors.DOCS[k][0]}</b><small><span>{ak_doctors.DOCS[k][1]}</span> · {ak_place.price(video_fee(doc=k))}</small></span></a>'
+  f'<span><b>{ak_doctors.DOCS[k][0]}</b><small><span>{ak_doctors.DOCS[k][1]}</span></small><small class="dpfee">{ak_place.price(video_fee(doc=k))}</small></span></a>'
   for k in ("anil", "sid")) + '</nav>'
  body = (
  f"<h2>Video call with {esc(name)}</h2>"
  + mine_card
- + f'<form method="post" action="/book" class="card form"><input type="hidden" name="service" value="{VIDEO_KEY[dk]}">'
+ + f'<form method="post" action="/book" class="card form" id="book" style="scroll-margin-top:76px"><input type="hidden" name="service" value="{VIDEO_KEY[dk]}">'
  + pick
  + f'<div class="dochead"><a class="docwho" href="/doctors/{dk}">{ak_doctors.avatar(dk)}<div class="bk-who"><b>{esc(name)}</b>'
  + (f'<span class="muted sm">{ak_doctors.facts_line(dk)}</span>' if ak_doctors.facts_line(dk) else "")
- + '<span class="muted sm">10-minute video consultation</span></div></a>'
+ + '<span class="muted sm">10-minute video consultation</span>' + ak_slots.next_free_html(dk) + '</div></a>'
  f'<div class="fee"><div class="big">{ak_place.price(video_fee(doc=dk))}</div>'
  + ('<span class="muted sm">International</span>' if intl else "") + '</div></div>'
- f'{ak_member.price_note()}{ak_tools.who_field("/telehealth")}{phone_label()}<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" data-day="{CALL_FROM}-{CALL_TO}" required></label>'
+ f'{ak_member.price_note()}{ak_tools.who_field("/telehealth")}{phone_label()}'
+ + ak_slots.picker({VIDEO_KEY[dk]: name})
+ + ak_slots.other_box(f'<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" data-day="{CALL_FROM}-{CALL_TO}" required></label>') +
  '<p class="muted sm daynote">Video calls are from 9 AM to 8 PM India time.</p>'
  '<button class="btn">Continue to payment</button>' + ak_place.money_note()
  + ('<p class="muted sm">You are booking from outside India, so the international fee applies.</p>' if intl else
@@ -1522,7 +1531,7 @@ def telehealth_page():
  + '</form>'
  + '<div class="card"><h3>How it works</h3><ol class="muted" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">'
  "<li>The call happens inside this app, not on your phone line.</li>"
- "<li>Choose the date and time.</li>"
+ "<li>Tap a free day and time.</li>"
  + ("<li>Pay online with UPI, card or net banking.</li>" if (ONLINE or CF_ON) else "<li>Pay the fixed amount by UPI (scan the QR code or use a UPI app).</li>")
  + ("<li>Your call is confirmed as soon as the payment goes through.</li>" if (ONLINE or CF_ON) else "<li>The clinic checks your payment and confirms the call.</li>")
  + "<li>At your time, open the booking and tap <b>Start video call</b>. The doctor answers inside the app.</li></ol>"
@@ -1617,13 +1626,13 @@ def booking_page(bid):
 def book():
  key = request.form.get("service", "")
  sv = SERVICES.get(key)
- d = valid_when(request.form.get("when", ""))
+ d = ak_slots.when()
  back = ("/telehealth?doc=sid" if key.startswith("video_sid") else "/telehealth") if key.startswith("video") else "/visits"
  ph, foreign = parse_phone(request.form.get("phone", ""))
  if not ph:
   return go(back, "Enter your mobile number so the doctor can reach you. Outside India, start with + and your country code.", True)
  if not sv or not d:
-  return go(back, "Choose a time from 10 minutes from now up to 90 days ahead.", True)
+  return go(back, ak_slots.PICK_MSG, True)
  import ak_place
  place = ak_place.my_place()  # where the patient lives: needed for every booking (owner 2026-12-08)
  if not place.get("country") and g.user["email"].lower() not in OWNER_EMAILS:
@@ -1638,11 +1647,18 @@ def book():
  if err:
   return go(back, err, True)
  tz = form_tz()
- rows = db("POST", "bookings", body={
- "kind": sv[0], "doctor": sv[1], "starts_at": d.isoformat(), "amount": sv[3],
- "patient_name": for_name or g.user["name"] or None, "contact_phone": ph, "room": secrets.token_urlsafe(9) if sv[0] == "video" else None,
- **ak_place.booking_fields(place, tz.key if tz else (place.get("tz") or None)),
- }, prefer="return=representation")
+ try:
+  rows = db("POST", "bookings", body={
+  "kind": sv[0], "doctor": sv[1], "starts_at": d.isoformat(), "amount": sv[3],
+  "patient_name": for_name or g.user["name"] or None, "contact_phone": ph, "room": secrets.token_urlsafe(9) if sv[0] == "video" else None,
+  **ak_place.booking_fields(place, tz.key if tz else (place.get("tz") or None)),
+  }, prefer="return=representation")
+ except Fail as e:
+  if ak_slots.HOLD_NOTE in e.msg:  # another patient took this time a moment ago (bookings_no_clash)
+   return go(back, TAKEN_MSG, True)
+  if ak_slots.FAR_NOTE in e.msg:  # later than the day after tomorrow (bookings_no_clash)
+   return go(back, ak_slots.PICK_MSG, True)
+  raise
  return go(f"/booking/{rows[0]['id']}", "Booking started. Pay to confirm it.")
 def next_url(bid):
  nx = request.form.get("next")
@@ -1740,9 +1756,10 @@ def booking_paid(bid):
 @app.post("/booking/<int:bid>/move")
 @authed
 def booking_move(bid):
- d = valid_when(request.form.get("when", ""))
+ staff = next_url(bid) == "/manage"  # the clinic may still move a booking further ahead (the database checks who)
+ d = ak_slots.when(staff)
  if not d:
-  return go(next_url(bid), "Choose a time from 10 minutes from now up to 90 days ahead.", True)
+  return go(next_url(bid), "Choose a time from 10 minutes from now up to 90 days ahead." if staff else ak_slots.PICK_MSG, True)
  rows = db_get("bookings", id=f"eq.{bid}", select="kind")
  if rows and rows[0]["kind"] == "video" and next_url(bid) != "/manage":  # staff may still move a call outside the hours
   late = day_hours_err(d)
@@ -1752,7 +1769,14 @@ def booking_move(bid):
  tz = form_tz()
  if tz and next_url(bid) != "/manage":
   patch["patient_tz"] = tz.key
- db_update("bookings", bid, patch)
+ try:
+  db_update("bookings", bid, patch)
+ except Fail as e:
+  if ak_slots.HOLD_NOTE in e.msg:
+   return go(next_url(bid), TAKEN_MSG, True)
+  if ak_slots.FAR_NOTE in e.msg:
+   return go(next_url(bid), ak_slots.PICK_MSG, True)
+  raise
  return go(next_url(bid), "New time saved")
 @app.post("/booking/<int:bid>/cancel")
 @authed
@@ -3538,7 +3562,7 @@ reminders reach the phone without hunting for a "Turn on reminders" button. The 
 var OK=!!(K&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window),RX=/^\\/(meds\\/(add|\\d+\\/edit)|notes\\/\\d+\\/to-meds|book|booking\\/\\d+\\/(cf-start|intake))$/;
 function sub(){return navigator.serviceWorker.register('/sw.js').then(function(){return navigator.serviceWorker.ready;}).then(function(r){return r.pushManager.getSubscription().then(function(s){return s||r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(K)});});})
 .then(function(s){return fetch('/api/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(s.toJSON())});});}
-document.addEventListener('submit',function(e){var f=e.target,a;try{if(!OK||Notification.permission!=='default'||f.getAttribute('data-asked'))return;a=new URL(f.getAttribute('action')||location.pathname,location.href).pathname;}catch(x){return;}
+document.addEventListener('submit',function(e){var f=e.target,a;if(e.defaultPrevented)return;try{if(!OK||Notification.permission!=='default'||f.getAttribute('data-asked'))return;a=new URL(f.getAttribute('action')||location.pathname,location.href).pathname;}catch(x){return;}
 if(!RX.test(a))return;e.preventDefault();f.setAttribute('data-asked','1');
 var n=document.createElement('div');n.id='allow-note';n.setAttribute('role','status');n.style.cssText='position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:20;max-width:520px;margin:0 auto;background:#B71C1C;color:#fff;border-radius:16px;padding:14px 16px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.25)';
 n.textContent='🔔 Tap Allow so your reminders reach this phone, even when the app is closed. · रिमाइंडर इस फ़ोन पर आएँ, इसके लिए Allow दबाएँ।';document.body.appendChild(n);
@@ -3840,7 +3864,7 @@ details.more>.form{margin-top:10px}
 .timepick label:has(input:checked){border-color:var(--brand);background:var(--brand-50)}
 .timepick small{color:var(--muted);font-weight:500}
 .dochead{display:flex;align-items:center;gap:12px}.dochead .fee{margin-left:auto;text-align:right}
-.docpick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px}.docpick a{display:flex;align-items:center;gap:10px;padding:10px;border:1.5px solid var(--line);border-radius:14px;color:inherit;text-decoration:none;background:#fff;min-width:0}.docpick a[aria-current]{border-color:var(--accent);background:#FFF5F5;box-shadow:0 0 0 2px #FDECEC}.docpick a span{display:flex;flex-direction:column;min-width:0}.docpick b{font-size:14px;line-height:1.25}.docpick small{color:var(--muted);font-size:12.5px}.docpick .dav{width:38px;height:38px;font-size:14px;flex:none}@media(max-width:380px){.docpick{grid-template-columns:1fr}}
+.docpick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px}.docpick a{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:12px 8px;border:1.5px solid var(--line);border-radius:14px;color:inherit;text-decoration:none;background:#fff;min-width:0}.docpick a[aria-current]{border-color:var(--accent);background:#FFF5F5;box-shadow:0 0 0 2px #FDECEC}.docpick a span{display:flex;flex-direction:column;align-items:center;min-width:0}.docpick b{font-size:14px;line-height:1.25}.docpick small{color:var(--muted);font-size:12.5px}.docpick .dpfee{color:#8E1B1B;font-weight:700;font-size:13.5px;margin-top:2px}.docpick .dav{width:52px;height:52px;font-size:16px;flex:none}
 """
 
 AKL = {"hi": "हिन्दी"}
@@ -4051,6 +4075,8 @@ def cf_start(bid):
  ph = raw_ph if raw_ph.startswith("+") else digits(raw_ph)[-10:]
  if not (raw_ph.startswith("+") or len(ph) == 10):
   return {"error": "Add your mobile number to this booking first."}, 400
+ if b["status"] == "awaiting_payment" and ak_slots.clash(b):
+  return {"error": LATE_MSG}, 409
  oid = f"ak{bid}_{secrets.token_hex(4)}"
  body = {
  "order_id": oid, "order_amount": float(b["amount"]), "order_currency": "INR",
@@ -4153,4 +4179,5 @@ import ak_care  # noqa: E402  after-care sheets: steps for home after a treatmen
 import ak_place  # noqa: E402  where the patient lives (sign-up, /my-place): international fee, money, emergency number, language
 import ak_world  # noqa: E402  patients outside India: local emergency number, their own clock, AI in their language (/abroad)
 import ak_lang  # noqa: E402  the app in each country's and Indian state's main language (AI-translated once, shared by everyone)
+import ak_slots  # noqa: E402  tap-a-time booking: day row, free times, taken times greyed, no double booking, next free
 import ak_shops  # noqa: E402  find a medicine shop anywhere: Google map, the way there, open or closed, minutes by car/bike/walk/run

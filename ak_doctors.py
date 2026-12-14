@@ -123,10 +123,44 @@ def doctors_list():
     items = ""
     for key, (name, role, _, _) in DOCS.items():
         items += (f'<div class="card docpro"><a class="dochead" href="/doctors/{key}">{avatar(key)}<div class="bk-who"><b>{name}</b>'
-                  f'<span class="muted sm">{short_line(key)}</span></div><span class="chev" aria-hidden="true">›</span></a>'
+                  f'<span class="muted sm">{short_line(key)}</span>{A.ak_slots.next_free_html(key)}</div><span class="chev" aria-hidden="true">›</span></a>'
                   f'<div class="docbtns">{book_btns(key)}</div></div>')
     body = "<h2>Our doctors</h2>" + items
     return A.page(body, "/doctor", A._signed_in())
+
+
+# What patients book each doctor for, when the doctor has not written their own "Main areas of care" yet.
+# The same problems the /doctor hub's "What do you need help with?" sends to each doctor (ak_front.PROBLEMS).
+def _helps(key):
+    import ak_front
+    return [(k, lab) for k, lab, d in ak_front.PROBLEMS if d == key]
+
+
+def faqs(key):
+    """Plain answers that are true for this app (fees, refunds and chat days come from the app's own rules)."""
+    import ak_chat
+    pay = ("The booking is confirmed as soon as the payment goes through." if (A.ONLINE or A.CF_ON)
+           else "The clinic confirms it once your payment is checked.")
+    return (
+        ("How do I book this doctor?", f"<span>Tap a free day and time above, then choose a video call or a clinic visit and pay in the app.</span> <span>{pay}</span>"),
+        ("How does the video call work?", "At your time, open the booking and tap Start video call. The doctor answers inside this app, "
+                                          "so you don't need WhatsApp or a phone line. A consultation is 10 minutes."),
+        ("Where is the clinic?", f"<span>{A.CLINIC_NAME}</span>, <span>{A.CLINIC_ADDR}</span>."),
+        ("Can I change or cancel my booking?", "Yes. You can move it to another free time at no cost. If you cancel 24 hours or more "
+                                               "before, you get your money back in full."),
+        ("Can I ask the doctor something after my visit?", f"Yes. After a paid appointment, you can write or send a voice message to "
+                                                           f"the doctor in the app for {ak_chat.SEND_DAYS} days."),
+        ("What if it is an emergency?", "Do not wait for a booking. Call 112 now."),
+    )
+
+
+MAP_URL = "https://www.google.com/maps/search/?api=1&query=" + "Kapoor+Clinic+Nighasan+Road+Palia+Kalan+Kheri"
+
+SHARE_JS = """<script>(function(){var b=document.getElementById('dshare');if(!b)return;b.hidden=false;b.onclick=function(){
+var u=location.href.split('?')[0].split('#')[0],t=document.title;
+if(navigator.share){navigator.share({title:t,url:u}).catch(function(){});return}
+if(navigator.clipboard){navigator.clipboard.writeText(u).then(function(){b.textContent='Link copied'})}}})();</script>"""
+LINK_COPIED = "Link copied"  # the share button's words (kept here so other languages get them)
 
 
 @app.get("/doctors/<key>")
@@ -135,6 +169,7 @@ def doctor_profile(key):
         abort(404)
     name, role, _, _ = DOCS[key]
     p = prof(key)
+    S = A.ak_slots
     facts = []
     if p.get("qualifications"):
         facts.append(("Qualifications", esc(p["qualifications"])))
@@ -147,24 +182,66 @@ def doctor_profile(key):
     facts_card = ('<div class="card facts">' + "".join(
         f'<div class="item"><span class="muted sm">{lab}</span><b>{val}</b></div>' for lab, val in facts) + "</div>") if facts else ""
     areas = [a.strip() for a in (p.get("focus") or "").split(",") if a.strip()]
-    areas_card = ('<div class="card"><h3>Main areas of care</h3><div class="row">'
-                  + "".join(f'<span class="chip">{esc(a)}</span>' for a in areas) + "</div></div>") if areas else ""
+    if areas:
+        areas_card = ('<div class="card"><h3>Main areas of care</h3><div class="row">'
+                      + "".join(f'<span class="chip">{esc(a)}</span>' for a in areas) + "</div></div>")
+    else:
+        areas_card = ('<div class="card"><h3>Book this doctor for</h3><div class="dhelp">'
+                      + "".join(f'<a class="chip" href="/doctor?for={k}#need">{lab}</a>' for k, lab in _helps(key)) + "</div></div>")
     about = (p.get("about") or "").strip()
     about_card = ('<div class="card"><h3>About</h3>' + "".join(f"<p>{esc(par)}</p>" for par in about.split("\n") if par.strip())
                   + "</div>") if about else ""
+    opts = book_opts(key)
+    go = [(lab, A.rupees(fee), h if "#" in h else h + "#book") for lab, fee, h in opts]
+    import ak_chat
+    perks = (
+        ("📹", "Video call inside this app", "10 minutes, from your phone or computer. No WhatsApp or phone line needed."),
+        ("🏥", "Clinic visit", f"{A.CLINIC_NAME}, Palia Kalan."),
+        ("💬", f"Free chat for {ak_chat.SEND_DAYS} days after your visit", "Write or send a voice message to the doctor."),
+        ("📄", "Prescription in the app", "The doctor's notes and medicines, with reminders for each dose."),
+    )
+    book_card = (
+        '<div class="card dbook" id="times"><h3>Book a time</h3>'
+        + S.picker({key: name}, go=go)
+        + '<noscript><div class="docbtns">' + book_btns(key) + '</div></noscript>'
+        + '<ul class="dperks">' + "".join(f'<li><span aria-hidden="true">{i}</span><div><b>{t}</b><small>{d}</small></div></li>' for i, t, d in perks) + '</ul>'
+        + '</div>'
+    )
+    clinic_card = (
+        f'<div class="card"><h3>Clinic</h3><p><b>{A.CLINIC_NAME}</b><br><span>{A.CLINIC_ADDR}</span></p>'
+        f'<div class="row"><a class="btn ghost sm" href="{MAP_URL}" target="_blank" rel="noopener">Open in Google Maps</a>'
+        '<button type="button" class="btn ghost sm" id="dshare" hidden>Share this doctor</button></div>'
+        '<p class="muted sm">Video calls can be booked from 9 AM to 8 PM India time.</p></div>'
+    )
+    faq_card = ('<div class="card"><h3>Questions</h3>' + "".join(
+        f'<details class="dfaq"><summary>{q}</summary><p>{a}</p></details>' for q, a in faqs(key)) + "</div>")
     owner = _viewer_is_owner()
     edit = ""
     if owner:
-        hint = "" if facts or areas or about else '<p class="muted sm">Add your qualifications and experience so patients know who they are booking.</p>'
+        hint = "" if facts and areas and about else '<p class="muted sm">Add your qualifications, experience, languages and a few lines about you, so patients know who they are booking.</p>'
         edit = f'<div class="card">{hint}<a class="btn ghost" href="/doctors/{key}/edit">Edit profile</a></div>'
-    body = (
-        f'<div class="card dprof">{avatar(key, "dav big")}<div><h1>{name}</h1><div class="muted">{role}</div></div></div>'
-        + facts_card + areas_card + about_card
-        + f'<div class="card"><h3>Book</h3><div class="docbtns">{book_btns(key)}</div></div>'
-        + edit
-        + '<p class="muted sm"><a class="link" href="/doctors">All our doctors</a></p>'
-    )
-    return A.page(body, "/doctor", A._signed_in())
+    head = (f'<div class="card dprof">{avatar(key, "dav big")}<div><h1>{name}</h1><div class="muted">{role}</div>'
+            + (f'<div class="muted sm">{facts_line(key)}</div>' if facts_line(key) else "")
+            + '<div class="dfees">' + "".join(f'<span><span>{lab}</span> <b>{A.rupees(fee)}</b></span>' for lab, fee, _ in opts) + '</div>'
+            + S.next_free_html(key) + '</div></div>')
+    body = (head + book_card + facts_card + areas_card + about_card + clinic_card + faq_card + edit
+            + '<p class="muted sm"><a class="link" href="/doctors">All our doctors</a></p>')
+    return A.page(body, "/doctor", A._signed_in(), SHARE_JS)
+
+
+A.CSS_PARTS.append("""
+.dprof .nextfree{margin:8px auto 0}
+.dfees{display:flex;gap:6px 14px;justify-content:center;flex-wrap:wrap;margin-top:8px;font-size:14px}.dfees b{color:#8E1B1B}
+.dbook .between{align-items:center;gap:8px;flex-wrap:wrap}
+.dperks{list-style:none;margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--line);display:grid;gap:10px}
+.dperks li{display:flex;gap:10px;align-items:flex-start}.dperks li>span{font-size:18px;line-height:1.2}
+.dperks b{display:block;font-size:14px}.dperks small{display:block;color:var(--muted);font-size:13px}
+.dhelp{display:flex;flex-wrap:wrap;gap:8px}.dhelp .chip{text-decoration:none;color:#8E1B1B;background:#FFF5F5;border:1px solid #F3DCDC;padding:6px 12px}
+.dfaq{border-top:1px solid var(--line);padding:10px 0}.dfaq:first-of-type{border-top:0}
+.dfaq summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:8px}
+.dfaq summary::after{content:"›";transform:rotate(90deg);color:var(--muted);font-size:20px;line-height:1}
+.dfaq[open] summary::after{transform:rotate(-90deg)}.dfaq p{margin:8px 0 0;color:var(--muted)}
+""")
 
 
 def _one_line(v, n):

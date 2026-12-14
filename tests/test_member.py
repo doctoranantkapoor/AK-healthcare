@@ -136,7 +136,7 @@ r = get(p1, f"/booking/{bid}/cf-return?order_id=" + bo["order_id"])
 check("booking confirmed at member price", "booking is confirmed" in r.headers.get("Set-Cookie", ""), r.headers.get("Set-Cookie"))
 
 # international video for a member: label stays International
-r = post(p1, "/book", {"service": "video", "when": when, "phone": "+14155552671"})
+r = post(p1, "/book", {"service": "video", "when": when.replace("T10:30", "T11:30"), "phone": "+14155552671"})  # another time: one doctor, one patient at a time
 bid2 = int(r.headers["Location"].rsplit("/", 1)[1])
 t = text(get(p1, f"/booking/{bid2}"))
 check("member international video ₹2,125", "₹2,125" in t, t[:600])
