@@ -50,7 +50,7 @@ TABS = [
  ("/account", "Me", "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"),
  ]
 TAB_GROUPS = {
- "/doctor": ("doctor", "doctors", "visits", "telehealth", "booking", "chat", "checks", "care", "call", "notes", "call-test", "aftercare", "abroad"),
+ "/doctor": ("doctor", "doctors", "visits", "telehealth", "booking", "chat", "checks", "care", "call", "notes", "call-test", "aftercare", "abroad", "clinic"),
  "/health": ("health", "vitals", "sugar", "meds", "reports", "pulse", "journey", "plans", "plan", "insights", "check", "bodymap", "teeth", "shops", "export", "emergency-card", "bmi"),
  "/helper": ("helper",),
  "/account": ("account", "feedback", "help", "privacy", "family", "payments", "share", "membership"),
@@ -645,7 +645,7 @@ _SAFE = ["/", "/doctor", "/health", "/health/:key", "/helper", "/account", "/med
          "/insurance", "/family", "/emergency-card", "/report", "/bmi", "/risk", "/cycle", "/vaccines", "/buddies", "/notes",
          "/notes/:id", "/checks", "/checks/:id", "/teeth", "/bodymap", "/check", "/pulse", "/plans", "/insights", "/journey",
          "/care", "/payments", "/booking/:id", "/manage", "/about", "/pricing", "/help", "/privacy", "/terms", "/contact",
-         "/refunds", "/delivery", "/feedback", "/call-test", "/share", "/login", "/recordings", "/sleep", "/move", "/breathe", "/refs", "/install", "/aftercare", "/aftercare/:key", "/abroad"]
+         "/refunds", "/delivery", "/feedback", "/call-test", "/share", "/login", "/recordings", "/sleep", "/move", "/breathe", "/refs", "/install", "/aftercare", "/aftercare/:key", "/abroad", "/clinic"]
 SPEC_RULES = ('<script type="speculationrules">'
               + json.dumps({"prefetch": [{"where": {"href_matches": _SAFE}, "eagerness": "moderate"}]}, separators=(",", ":"))
               + "</script>")
@@ -1667,7 +1667,7 @@ def booking_page(bid):
   script += call_js
  elif st == "confirmed":
   main = (
- f'<div class="card"><h3>Your appointment is confirmed</h3><p class="muted sm">{esc(b["doctor"])} on {when}. Please arrive a little early.</p>'
+ f'<div class="card"><h3>Your appointment is confirmed</h3><p class="muted sm"><span>{esc(b["doctor"])}</span> · <span>{when}</span>. <span>Please arrive a little early.</span></p>'
  f'<div class="row">{call_btn(reception, "Call Dr. Anil")}</div></div>'
  )
  else:
@@ -3551,10 +3551,10 @@ def price_list():
 def contact_page():
  return info_page("Contact us", "We are happy to help.", [
   ("Business", f"AK Healthcare is operated by <b>{LEGAL_NAME}</b>."),
-  ("Our clinic", CLINIC_CARD),
+  ("Our clinic", ak_clinic.ABOUT_CLINIC),
   ("Send us a message", f"{CONTACT_HOW[0].upper() + CONTACT_HOW[1:]}. Only the clinic reads these messages, and we usually reply within 1 to 2 working days."),
   ("Talk to your doctor", "After you book and pay for a consultation, you can chat with your doctor inside the app, or join your video call from your booking page."),
-  ("Doctors", "Dr. Anil Kapoor: appointments and video calls.<br>Dr. Siddharth Kapoor (dentist): appointments."),
+  ("Doctors", "Dr. Anil Kapoor: appointments and video calls.<br>Dr. Siddharth Kapoor (dentist): appointments and video calls."),
   ("Bookings, payments and refunds", 'Send us a message from the Feedback page with your booking number. See our <a class="link" href="/refunds">Refund and Cancellation Policy</a>.'),
   ("Emergency", 'Do not wait for a reply. Call <a href="tel:112">112</a> for an ambulance or police.'),
  ])
@@ -3564,8 +3564,8 @@ def contact_page():
 def about_page():
  return info_page("About us", "Who we are and what we do.", [
   ("Who we are", f"AK Healthcare is a personal health app and online doctor booking service, operated by <b>{LEGAL_NAME}</b>."),
-  ("Our doctors", 'Dr. Anil Kapoor sees patients in person and by video call. Dr. Siddharth Kapoor is our dentist and sees patients in person.<br><a class="link" href="/doctors">Meet our doctors</a>'),
-  ("Our clinic", CLINIC_CARD),
+  ("Our doctors", 'Dr. Anil Kapoor and Dr. Siddharth Kapoor, our dentist, see patients at the clinic and by video call.<br><a class="link" href="/doctors">Meet our doctors</a>'),
+  ("Our clinic", ak_clinic.ABOUT_CLINIC),
   ("What you can do", "Keep your blood pressure, sugar and other readings, get medicine reminders, store your reports, ask our AI helper general health questions, and book and pay for doctor appointments and video calls online."),
   ("What it costs", 'Using the app is free. You pay only for the doctor consultations you book. See <a class="link" href="/pricing">Pricing</a>.'),
   ("Contact", 'See our <a class="link" href="/contact">Contact us</a> page.'),
@@ -4346,3 +4346,4 @@ import ak_lang  # noqa: E402  the app in each country's and Indian state's main 
 import ak_slots  # noqa: E402  tap-a-time booking: day row, free times, taken times greyed, no double booking, next free
 import ak_shops  # noqa: E402  find a medicine shop anywhere: Google map, the way there, open or closed, minutes by car/bike/walk/run
 import ak_alarmapp  # noqa: E402  the Android app's loud medicine alarm: rings and opens by itself, even over other apps
+import ak_clinic  # noqa: E402  /clinic: what Kapoor Clinic has (check-ups, teeth, X-ray, ultrasound) and the way there

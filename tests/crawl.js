@@ -5,7 +5,7 @@ const ROLES = { anon: null, patient: 'tok-p1', anil: 'tok-o1', sid: 'tok-o2', st
 const SEEDS = ['/', '/login', '/login?up=1', '/forgot', '/reset', '/about', '/pricing', '/contact', '/privacy', '/terms', '/refunds', '/delivery', '/help',
   '/account', '/doctor', '/health', '/health/daily', '/health/body', '/health/unwell', '/health/tests', '/health/records', '/vitals', '/sugar', '/meds', '/visits', '/care', '/telehealth', '/reports', '/reports/all', '/check', '/helper', '/insights', '/journey', '/plans',
   '/pulse', '/shops', '/feedback', '/bodymap', '/chat', '/chat/d/anil', '/chat/d/sid', '/checks', '/teeth', '/dose', '/manage', '/recordings', '/booking/1', '/booking/2',
-  '/booking/3', '/booking/4', '/manifest.webmanifest', '/sw.js', '/icon-192.png', '/i18n/hi.json', '/refund-policy', '/contact-us', '/export', '/water', '/cycle', '/vaccines', '/risk', '/report', '/report?days=90', '/buddies', '/booking/6', '/abha', '/insurance', '/insurance/claim', '/articles', '/articles/new', '/mind', '/mind?t=gad7', '/food', '/rx-pairs', '/sleep', '/move', '/breathe', '/refs', '/security', '/membership/settings', '/doctors', '/payments', '/family', '/aftercare', '/aftercare/extraction', '/aftercare/wound', '/abroad', '/language', '/my-place', '/login?mode=up', '/risk?age=50&sex=male&waist=101&act=30&fam=20'];
+  '/booking/3', '/booking/4', '/manifest.webmanifest', '/sw.js', '/icon-192.png', '/i18n/hi.json', '/refund-policy', '/contact-us', '/export', '/water', '/cycle', '/vaccines', '/risk', '/report', '/report?days=90', '/buddies', '/booking/6', '/abha', '/insurance', '/insurance/claim', '/articles', '/articles/new', '/mind', '/mind?t=gad7', '/food', '/rx-pairs', '/sleep', '/move', '/breathe', '/refs', '/security', '/membership/settings', '/doctors', '/payments', '/family', '/aftercare', '/aftercare/extraction', '/aftercare/wound', '/abroad', '/clinic', '/language', '/my-place', '/login?mode=up', '/risk?age=50&sex=male&waist=101&act=30&fam=20'];
 const SKIP = /^\/(logout|lang\/|call\/|j\/|api\/|journey\/\d|plan\/|recordings\/\d)/;
 const IGN = /navigator\.vibrate|favicon|Failed to load resource: net::ERR_|cashfree|leaflet|tile\.openstreetmap|ERR_NAME_NOT_RESOLVED|ERR_TUNNEL|ERR_PROXY/i;
 (async () => {
@@ -30,7 +30,7 @@ const IGN = /navigator\.vibrate|favicon|Failed to load resource: net::ERR_|cashf
         await p.waitForTimeout(150);
         const ct = (resp && resp.headers()['content-type']) || '';
         if (!ct.includes('text/html')) continue;
-        const info = await p.evaluate(() => {
+        const read = () => p.evaluate(() => {
           const t = document.body ? document.body.innerText : '';
           return {
             fail: /That did not work|Internal Server Error|Traceback|Method Not Allowed|Not Found/.test(t) ? t.slice(0, 160).replace(/\s+/g, ' ') : '',
@@ -41,6 +41,13 @@ const IGN = /navigator\.vibrate|favicon|Failed to load resource: net::ERR_|cashf
             title: document.title,
           };
         });
+        // a page that is still changing can lose its context once: try again, then count it as a problem (no crash)
+        let info;
+        try { info = await read(); }
+        catch (e) {
+          await p.waitForTimeout(400);
+          try { info = await read(); } catch (e2) { errs.push(['could not read page', path, e2.message.slice(0, 120)]); continue; }
+        }
         if (info.fail) errs.push(['error page', path, info.fail]);
         if (info.over > 2) errs.push(['page wider than screen by ' + info.over + 'px', path, info.wide.join(' ')]);
         info.imgs.forEach(s => errs.push(['broken image', path, s]));

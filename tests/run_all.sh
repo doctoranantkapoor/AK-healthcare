@@ -29,9 +29,11 @@ run "MEMB=1 NEWF=1" test_slots.py
 run "NEWF=1" test_stars.py
 run "NEWF=1" test_alarm.py
 run "NEWF=1" test_colours.py
+run "NEWF=1" test_clinic.py
 if [ "$1" != "--no-crawl" ]; then
   NEWF=1 ./start_more.sh > /dev/null
-  out=$(timeout 580 node crawl.js 2>&1 | tail -1); echo "crawl.js: $out"
+  # 2,668 pages took ~610 s on 15 Dec, so the limit is 900 s
+  out=$(timeout 900 node crawl.js 2>&1 | tail -1); echo "crawl.js: $out"
   case "$out" in *"problems: 0"*) ;; *) fail=1 ;; esac
 fi
 n=$(grep -c Traceback srv_more.log); echo "server errors in the last run: $n"; [ "$n" = 0 ] || fail=1

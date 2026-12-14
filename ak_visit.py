@@ -153,6 +153,8 @@ def booking_extras(b, finished):
         acts.append(cal_menu(b))
     if paid(b):
         acts.append(f'<a class="btn ghost sm" href="/booking/{bid}/receipt">Receipt</a>')
+    if clinic and future:  # the way to Kapoor Clinic on a confirmed clinic visit (Doctolib/Zocdoc "Get directions")
+        acts.append(__import__("ak_clinic").DIRECTIONS_BTN)
     if live and b["kind"] == "video" and not finished:
         acts.append('<a class="btn ghost sm" href="/call-test">Test camera and microphone</a>')
     if finished or not live:
