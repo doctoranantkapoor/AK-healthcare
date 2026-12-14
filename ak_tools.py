@@ -317,7 +317,7 @@ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){go.disabled=tr
 def call_test():
     body = (
         "<h2>Test camera and microphone</h2><p class=\"muted\">Check everything works before your video call. Nothing is recorded or sent.</p>"
-        '<div class="card"><video id="tv" playsinline muted style="width:100%;max-height:320px;background:#231213;border-radius:16px;transform:scaleX(-1)"></video>'
+        '<div class="card"><video id="tv" playsinline muted style="width:100%;max-height:320px;background:#2B1B21;border-radius:16px;transform:scaleX(-1)"></video>'
         '<div class="row"><span class="chip" id="cst">Camera</span><span class="chip" id="mst">Microphone</span></div>'
         '<div style="height:10px;border-radius:99px;background:var(--brand-50);overflow:hidden"><div id="lvl" style="height:100%;width:0;background:var(--brand);transition:width .08s"></div></div>'
         '<div class="row"><button class="btn" id="tgo" type="button">Start the test</button><button class="btn ghost" id="tstop" type="button" hidden>Stop</button></div>'

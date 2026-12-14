@@ -35,7 +35,7 @@ A.CSS_PARTS.append(
     ".alarmapp{margin:10px 0 4px;padding:12px;border:2px solid var(--accent);border-radius:14px;background:#FFF5F5}"
     ".alarmapp h4{margin:0 0 4px;font-size:1.05em}.alarmapp .mlist{margin-top:8px}"
     ".alarmapp .aph{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}"
-    ".alarmapp .aph form{margin:0}.alarmapp .on{color:#B71C1C;font-weight:700}")
+    ".alarmapp .aph form{margin:0}.alarmapp .on{color:#6E1534;font-weight:700}")
 
 
 def intent(path, **q):

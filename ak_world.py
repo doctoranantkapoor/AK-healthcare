@@ -130,17 +130,17 @@ document.addEventListener('DOMContentLoaded',function(){if(!window.AKL||hi)start
 })();</script>"""
 
 A.CSS_PARTS.append("""
-.yt{display:block;margin-top:4px;font-size:13.5px;line-height:1.35;color:#6F5557;font-weight:600}.yt b{color:#231213}
-.yt .yt{margin-top:2px}.yt-bad .yt,.yt-bad .yt b{color:#B71C1C}
-.yt-own{display:block;font-size:13px;font-weight:700;color:#B71C1C;margin:0 0 2px}
+.yt{display:block;margin-top:4px;font-size:13.5px;line-height:1.35;color:#6C5960;font-weight:600}.yt b{color:#2B1B21}
+.yt .yt{margin-top:2px}.yt-bad .yt,.yt-bad .yt b{color:#6E1534}
+.yt-own{display:block;font-size:13px;font-weight:700;color:#6E1534;margin:0 0 2px}
 .upc .yt,.bk .yt{margin:6px 0 0}
 .wl{display:flex;flex-direction:column;gap:10px}
 .wl-c{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px}
-.wl-c h3{margin:0 0 4px;font-size:16.5px}.wl-c p{margin:0;color:#4E3A3C;line-height:1.45}
-.wl-i{flex:none;width:40px;height:40px;border-radius:12px;background:#FDECEC;color:#D32F2F;display:grid;place-items:center;font-size:20px}
+.wl-c h3{margin:0 0 4px;font-size:16.5px}.wl-c p{margin:0;color:#4B3A41;line-height:1.45}
+.wl-i{flex:none;width:40px;height:40px;border-radius:12px;background:#FBEEF2;color:#8E1C42;display:grid;place-items:center;font-size:20px}
 .wl-sos{margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .wl-tab{width:100%;border-collapse:collapse;margin-top:8px;font-size:14.5px}.wl-tab td{padding:6px 4px;border-top:1px solid var(--line)}.wl-tab td+td{text-align:right;font-weight:800}
-.rx-far{margin-top:10px;background:#FFF5F5;border:1px solid #F6D5D5;border-radius:14px;padding:10px 12px;color:#4E3A3C;font-size:14.5px;line-height:1.45}
+.rx-far{margin-top:10px;background:#FFF8F4;border:1px solid #F0D9E0;border-radius:14px;padding:10px 12px;color:#4B3A41;font-size:14.5px;line-height:1.45}
 """)
 A.PAGE_ICONS["/abroad"] = ak_home.I_GLOBE
 A.PAGE_SUBS["/abroad"] = "Video calls, times, payment and emergencies for patients in other countries."

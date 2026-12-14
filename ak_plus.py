@@ -27,7 +27,7 @@ import ak_home
 from ak_app import app, esc
 
 PLUS_CSS = """<style>
-.abha{background:linear-gradient(135deg,#D32F2F,#8E1B1B);color:#fff;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:6px}
+.abha{background:linear-gradient(135deg,#8E1C42,#5C1029);color:#fff;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:6px}
 .abha small{opacity:.85;font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:700}.abha b{font-size:24px;letter-spacing:.06em}
 .pol{border-left:4px solid var(--brand)}.pol .item{padding:7px 0}
 .art-body h3{margin:14px 0 4px}.art-body p{margin:0 0 10px;line-height:1.65}.art-body ul{margin:0 0 10px;padding-left:22px;line-height:1.6}

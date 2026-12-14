@@ -57,7 +57,7 @@ def rpc(name):
 
 MORE_CSS = """<style>
 .wbig{font-size:18px;font-weight:700}.wbig b{font-size:46px;color:var(--brand);line-height:1}
-.wbar{height:12px;border-radius:99px;background:var(--brand-50,#FDECEC);overflow:hidden;margin:10px 0}
+.wbar{height:12px;border-radius:99px;background:var(--brand-50,#FBEEF2);overflow:hidden;margin:10px 0}
 .wbar i{display:block;height:100%;background:var(--brand);border-radius:99px}
 .glasses{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
 .glasses svg{width:26px;height:30px}
@@ -70,8 +70,8 @@ MORE_CSS = """<style>
 .cyc .ring b{font-size:26px;color:var(--brand)}.cyc .ring small{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase}
 .opts{display:flex;flex-direction:column;gap:8px}
 .opts label{flex-direction:row!important;align-items:center;gap:10px;border:1.5px solid var(--line);border-radius:14px;padding:11px 12px;font-weight:600;background:#fff;cursor:pointer}
-.opts label:has(input:checked){border-color:var(--brand);background:var(--brand-50,#FDECEC)}
-.opts input{width:auto!important;accent-color:#D32F2F}
+.opts label:has(input:checked){border-color:var(--brand);background:var(--brand-50,#FBEEF2)}
+.opts input{width:auto!important;accent-color:#8E1C42}
 .score{font-size:44px;font-weight:800;color:var(--brand);line-height:1}
 .rtable{width:100%;border-collapse:collapse;font-size:14px}
 .rtable th,.rtable td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
@@ -395,7 +395,7 @@ def risk_page():
 
 # ------------------------------------------------------------------ water
 GOAL = 8
-GLASS = '<svg viewBox="0 0 24 28" aria-hidden="true"><path d="M4 3h16l-2 22H6z" fill="{f}" stroke="#D32F2F" stroke-width="1.8" stroke-linejoin="round"/></svg>'
+GLASS = '<svg viewBox="0 0 24 28" aria-hidden="true"><path d="M4 3h16l-2 22H6z" fill="{f}" stroke="#8E1C42" stroke-width="1.8" stroke-linejoin="round"/></svg>'
 
 
 def water_rows(days=7):
@@ -411,7 +411,7 @@ def water_page():
     td = A.now().date()
     n = w.get(td.isoformat(), 0)
     pct = min(100, round(n / GOAL * 100))
-    glasses = "".join(GLASS.format(f="#D32F2F" if i < n else "#fff") for i in range(max(GOAL, n)))
+    glasses = "".join(GLASS.format(f="#8E1C42" if i < n else "#fff") for i in range(max(GOAL, n)))
     if n == 0:
         msg = '<p class="sm">Start with a glass of water now.</p>'
     elif n < GOAL:
@@ -484,7 +484,7 @@ def cycle_page():
         on = not cur.get("end_date") and 0 <= (td - s0).days <= 14
         nxt = s0 + timedelta(days=cyc)
         left = (nxt - td).days
-        ring = (f'<div class="ring" style="background:conic-gradient(var(--brand) {min(100, round(day_n / cyc * 100))}%,#FBE0E0 0)">'
+        ring = (f'<div class="ring" style="background:conic-gradient(var(--brand) {min(100, round(day_n / cyc * 100))}%,#F8E2E9 0)">'
                 f'<div><small>{"Period day" if on else "Cycle day"}</small><b>{day_n}</b></div></div>')
         if on:
             line = '<b>Your period is on.</b>'

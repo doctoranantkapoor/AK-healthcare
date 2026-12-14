@@ -119,17 +119,17 @@ def clinic_row():
 
 
 MEM_CSS = """
-.mbadge{display:inline-flex;width:fit-content;justify-self:start;align-self:flex-start;align-items:center;gap:5px;background:linear-gradient(145deg,#D32F2F,#B71C1C);color:#fff;font-weight:800;font-size:13px;border-radius:99px;padding:4px 11px 4px 8px;vertical-align:middle}
+.mbadge{display:inline-flex;width:fit-content;justify-self:start;align-self:flex-start;align-items:center;gap:5px;background:linear-gradient(145deg,#8E1C42,#6E1534);color:#fff;font-weight:800;font-size:13px;border-radius:99px;padding:4px 11px 4px 8px;vertical-align:middle}
 .mbadge svg{width:15px;height:15px}.mbadge svg path{fill:#fff;stroke:#fff}
-.mnote{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#FFF5F5;border:1px solid #F6D5D5;border-radius:12px;padding:9px 12px;font-size:14px;font-weight:600}
-.mplan{border:2px solid #D32F2F}
-.mprice{display:flex;align-items:baseline;gap:6px}.mprice b{font:800 34px/1 var(--display);color:#B71C1C}
+.mnote{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#FFF8F4;border:1px solid #F0D9E0;border-radius:12px;padding:9px 12px;font-size:14px;font-weight:600}
+.mplan{border:2px solid #8E1C42}
+.mprice{display:flex;align-items:baseline;gap:6px}.mprice b{font:800 34px/1 var(--display);color:#6E1534}
 .mperks{list-style:none;margin:0;padding:0;display:grid;gap:9px}
 .mperks li{display:flex;gap:10px;align-items:flex-start;font-size:15.5px}
-.mperks li::before{content:"✓";flex:none;width:24px;height:24px;border-radius:50%;background:#D32F2F;color:#fff;font-weight:900;font-size:13px;display:grid;place-items:center}
+.mperks li::before{content:"✓";flex:none;width:24px;height:24px;border-radius:50%;background:#8E1C42;color:#fff;font-weight:900;font-size:13px;display:grid;place-items:center}
 .mswitch{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .mswitch label{flex-direction:row;align-items:center;justify-content:center;gap:8px;border:1.5px solid var(--line);border-radius:12px;padding:12px;font-size:16px;color:var(--ink);cursor:pointer;background:#fff}
-.mswitch label:has(input:checked){border-color:#D32F2F;background:#FDECEC;color:#B71C1C}
+.mswitch label:has(input:checked){border-color:#8E1C42;background:#FBEEF2;color:#6E1534}
 .mswitch input{width:auto}
 """
 A.CSS_PARTS.append(MEM_CSS)  # ships in the one cached style sheet (/app.css)

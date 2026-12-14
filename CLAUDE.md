@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`) and `crawl.js` (every page in Chromium) → "ALL PASSED".
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours` and `crawl.js` (every page in Chromium) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
@@ -546,15 +546,29 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
 - Dose slip in English or Hindi (with the illness's "come back if…" warning), printed with the doctor's name.
   **Doses are starting points from IAP/WHO/NTEP/BNFc; keep the "check before prescribing" note.**
 
-## Design (red and white, owner's choice 2026-12-01)
-- **The owner wants red and white only.** Brand red `--accent/--brand #D32F2F` (hover/dark `#C62828`, `#B71C1C`,
-  deep `#8E1B1B`), light reds `#FDECEC`/`#FFF5F5` for tints, white cards, warm-white page `#FFF9F9`, dark ink `#231213`,
-  muted `#6F5557`, lines `#F3DCDC`. Tokens live in the base `:root` (CSS) and in `CSS2` (the main style layer near the
-  end of `ak_app.py`). A teal theme was tried the same day and rejected: do not bring back teal/blue/green brand colours.
-- Status chips: `good` = neutral grey, `warn` = light red, `bad` = red. The only non-red colours left on purpose: green
-  Answer / WhatsApp buttons in calls (`ak_calls.py`), report drawing colours, body-map skin tones, the QR code.
-- Logo = white cross + heartbeat on a red square. Never a red cross on white (protected Red Cross emblem in India).
-- Logo, AI mascot, app icon (`_make_png` bytes `\xd3\x2f\x2f`), `theme-color` meta and manifest `theme_color` are red.
+## Design: wine red + marigold gold (owner 2026-12-14; before that red and white since 2026-12-01)
+- **Owner 2026-12-14**: "our app's color should be different from other apps ... we don't copy others ... you choose
+  which is best for us ... our app should attract everyone". Compared 48 health apps (India + world, big and small):
+  most are blue/teal/green, several bright red (Lybrate, Tata 1mg, Walgreens, CVS, MyTherapy, Halodoc); none uses wine
+  with marigold. So: brand **wine red** `--accent/--brand #8E1C42` (hover `#7D1839`, dark `#6E1534`, deep `#5C1029`,
+  light `#A42652`/`#B5386A`), tints `#FBEEF2`/`#FFF8F4`, white cards, **ivory page `#FFFBF6`**, ink `#2B1B21`, muted
+  `#6C5960`, lines `#EEDFE0`. The old reds were swapped one-for-one in every `ak_*.py` (not `ak_bodymap.py`/`ak_calls.py`).
+- **Gold `--gold #E9A21E` only for small highlights**: rating stars, the "next free" dot (`.nf-dot`), the front page's
+  label dots (`.fr-eye::before`), a soft glow on the hero card, the dots in the Play feature graphic. **Never in the
+  logo** (owner, same day: the gold leaf "looks very strange" ... "there should be a leaf but in white color").
+- `SIGNAL_CSS` (the last part of `css_all()`, so it wins) holds the design layer: meaning colours (green tick chip
+  `good` = normal/done, amber `warn` = needs attention, bright red `bad` with a white "!" = danger, grey `off` =
+  cancelled), green booking steps and progress bars, stronger outlines on typing boxes/tick boxes/time chips (3:1 on
+  white, for cheap screens in sunlight), `prefers-contrast:more` and `forced-colors` rules.
+- **Bright red stays ONLY for danger**: Emergency 112 (`.btn.emergency` `#D92D20`/`#B42318`), SOS, the emergency card,
+  very high/low readings, the medicine alarm screen (`ALARM_JS`, `#B71C1C`), delete account. Also unchanged on purpose:
+  green Answer/WhatsApp buttons in calls (`ak_calls.py`), report drawing colours, body-map skin tones, the QR code.
+- Logo = white cross + wine heartbeat + **white leaf** on a wine gradient square (`#B5386A`→`#6E1534`). Never a red
+  cross on white (protected Red Cross emblem in India). App icons `public/icon-N.png`, Android `res/` icons/splash and
+  `store/graphics/` were redrawn from one 1024 px picture; `_make_png` bytes `\x8e\x1c\x42`; `theme-color` and manifest
+  `theme_color` `#8E1C42`, `background_color` `#FFFBF6` (also in `android/twa-manifest.json` and `build.gradle`; the
+  Android app is rebuilt with the alarm work). Test: `tests/test_colours.py` (contrast, tokens, logo, icons, danger reds).
+- Night/dark mode is NOT built (about 500 fixed colours in the pages); suggested to the owner as a later option.
 - **Simple layout for patients (owner's request 2026-12-02: "very simple app and easy to use")** — `ak_home.py`:
   - Bottom menu has exactly 5 tabs (`TABS`): **Home · Doctor (/doctor) · My health (/health) · Ask AI (/helper) · Me
     (/account)**. `page()` lights the tab from the address (`TAB_GROUPS` / `tab_of()`), not from the `tab` argument; add

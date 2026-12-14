@@ -39,7 +39,7 @@ def _lists():
 A.CSS_PARTS.append("""
 .dl{margin:0;padding-left:20px;display:grid;gap:6px}
 .btn.danger{background:#B42318;box-shadow:none}
-.delnote{text-align:center;color:#8E1B1B;font-weight:700;padding:6px 0}
+.delnote{text-align:center;color:#5C1029;font-weight:700;padding:6px 0}
 """)
 
 

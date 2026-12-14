@@ -57,9 +57,9 @@ VCSS = """<style>
 .medrow .slots{display:flex;flex-wrap:wrap;gap:6px 14px}.medrow .slots label{flex-direction:row;align-items:center;gap:6px;font-weight:600}
 .stars{display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:2px}
 .stars input{position:absolute;opacity:0;width:1px;height:1px}
-.stars label{display:inline-block!important;font-size:36px;line-height:1;color:#E9CFCF;cursor:pointer;padding:2px}
+.stars label{display:inline-block!important;font-size:36px;line-height:1;color:#E8DCCB;cursor:pointer;padding:2px}
 .stars input:checked~label,.stars label:hover,.stars label:hover~label{color:var(--brand)}
-.stars input:focus-visible+label{outline:3px solid #B71C1C;border-radius:6px}
+.stars input:focus-visible+label{outline:3px solid #6E1534;border-radius:6px}
 .starline{color:var(--brand);letter-spacing:2px;font-size:18px}
 .rvw{border-top:1px solid var(--line);padding:10px 0}.rvw p{margin:4px 0 8px}
 .pubname{display:flex;flex-direction:column;gap:6px;margin:-4px 0 4px 32px}.pubname label{flex-direction:row;align-items:center;gap:8px;font-weight:600}.pubname input{width:auto}
