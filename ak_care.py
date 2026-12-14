@@ -168,7 +168,7 @@ A.CSS_PARTS.append("""
 .acs-card h4{margin:12px 0 4px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .acs-card ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
 .acs-card ul.bad li::marker{color:var(--brand)}
-.acs-112{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#FDECEC;color:#8E1B1B;font-weight:700}
+.acs-112{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#FBEEF2;color:#5C1029;font-weight:700}
 .acpick{border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;margin:0}
 .acpick legend{font-weight:700;padding:0 4px}
 .acpick label.acopt{flex-direction:row;align-items:center;gap:8px;font-weight:600}

@@ -174,9 +174,9 @@ a.disabled=!i;a.required=i;b.disabled=i;b.required=!i}c.addEventListener('change
 A.CSS_PARTS.append("""
 .plc{border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:4px 0;display:flex;flex-direction:column;gap:10px;min-width:0}
 .plc legend{font-weight:800;padding:0 6px}.plc p{margin:0}
-.loc{display:block;font-size:13px;font-weight:600;color:#6F5557}.fee .loc{margin-top:2px}
-.pl-staff{font-size:14px;color:#4E3A3C;margin-top:6px;line-height:1.45}.pl-staff b{color:#231213}
-.pl-staff details{margin-top:2px}.pl-staff summary{cursor:pointer;color:#B71C1C;font-weight:700}
+.loc{display:block;font-size:13px;font-weight:600;color:#6C5960}.fee .loc{margin-top:2px}
+.pl-staff{font-size:14px;color:#4B3A41;margin-top:6px;line-height:1.45}.pl-staff b{color:#2B1B21}
+.pl-staff details{margin-top:2px}.pl-staff summary{cursor:pointer;color:#6E1534;font-weight:700}
 """)
 
 

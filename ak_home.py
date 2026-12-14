@@ -77,11 +77,11 @@ A.CSS_PARTS.append("""
 .hsec[id],h3[id],details[id]{scroll-margin-top:76px}
 .mstats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media(min-width:700px){.mstats{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.mstat{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:16px;background:#fff;border:1px solid var(--line,#F3DCDC);text-decoration:none;color:#231213}
-.mstat b{font-size:26px;line-height:1.1}.mstat span{font-size:13.5px;font-weight:700;color:#6F5557}
-.mstat.hot{background:#FDECEC;border-color:#F4A3A3}.mstat.hot b{color:#B71C1C}
+.mstat{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:16px;background:#fff;border:1px solid var(--line,#EEDFE0);text-decoration:none;color:#2B1B21}
+.mstat b{font-size:26px;line-height:1.1}.mstat span{font-size:13.5px;font-weight:700;color:#6C5960}
+.mstat.hot{background:#FBEEF2;border-color:#E2A6BA}.mstat.hot b{color:#6E1534}
 details.card .card{box-shadow:none;margin:10px 0 0}
-details.more>.item:first-of-type{border-top:1px solid var(--line,#F3DCDC)}details.more>summary{margin-top:8px}
+details.more>.item:first-of-type{border-top:1px solid var(--line,#EEDFE0)}details.more>summary{margin-top:8px}
 """)
 
 

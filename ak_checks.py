@@ -89,7 +89,7 @@ def notify_doctor(row):
 def status_chip(c):
     if c["status"] == "waiting":
         return '<span class="chip warn">Waiting</span>'
-    return '<span class="chip good">✓ Checked</span>' if c["verdict"] == "correct" else '<span class="chip good">✎ Doctor answered</span>'
+    return '<span class="chip good ic">✓ Checked</span>' if c["verdict"] == "correct" else '<span class="chip good ic">✎ Doctor answered</span>'
 
 
 # ------------------------------------------------------------------ sending a question

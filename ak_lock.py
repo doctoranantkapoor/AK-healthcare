@@ -520,12 +520,12 @@ A.PAGE_ICONS.setdefault("/lock", I_FINGER)
 A.PAGE_SUBS.setdefault("/security", "A second lock for the clinic's doctor accounts.")
 A.CSS_PARTS.append(
     ".lkcard{display:grid;justify-items:center;text-align:center;gap:12px}"
-    ".lkic{width:84px;height:84px;border-radius:50%;background:#FDECEC;display:grid;place-items:center}"
-    ".lkic svg{width:46px;height:46px}.lkic svg path{stroke:#D32F2F}"
-    ".lkbad{color:#B71C1C;font-weight:700}"
+    ".lkic{width:84px;height:84px;border-radius:50%;background:#FBEEF2;display:grid;place-items:center}"
+    ".lkic svg{width:46px;height:46px}.lkic svg path{stroke:#8E1C42}"
+    ".lkbad{color:#6E1534;font-weight:700}"
     ".lklist{display:grid;gap:10px}.lkrow{display:flex;align-items:center;gap:12px}"
-    ".lkrow .mt{flex:1;min-width:0;display:flex;flex-direction:column}.lkrow .mt small{color:#6F5557}"
-    ".lkrow .mi{width:38px;height:38px;flex:none;border-radius:12px;background:#FFF5F5;display:grid;place-items:center}"
+    ".lkrow .mt{flex:1;min-width:0;display:flex;flex-direction:column}.lkrow .mt small{color:#6C5960}"
+    ".lkrow .mi{width:38px;height:38px;flex:none;border-radius:12px;background:#FFF8F4;display:grid;place-items:center}"
     ".lkrow .mi svg{width:20px;height:20px}.lkrow form{margin:0}"
     ".lkhow{margin:10px 0 0;padding-left:18px;display:grid;gap:6px}"
 )

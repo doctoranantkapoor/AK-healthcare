@@ -18,14 +18,14 @@ def _ico(d, cls="fr-i"):
 
 FRONT_CSS = """
 .fr{display:flex;flex-direction:column;gap:30px}
-.fr-eye{display:inline-flex;align-items:center;gap:7px;align-self:flex-start;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#B71C1C;background:#fff;border:1px solid #F6D5D5;border-radius:99px;padding:5px 12px}
-.fr-eye::before{content:"";width:7px;height:7px;border-radius:50%;background:#D32F2F}
-.fr-hero{display:flex;flex-direction:column;gap:12px;background:radial-gradient(120% 120% at 100% 0%,#F9D3D3 0,transparent 55%),linear-gradient(160deg,#fff 0%,#FDECEC 100%);border:1px solid var(--line);border-radius:28px;padding:24px 20px;box-shadow:var(--shadow)}
-.fr-hero h1{font-size:clamp(32px,9vw,50px);line-height:1.04;letter-spacing:-.03em}.fr-hero h1 em{font-style:normal;color:#D32F2F}
-.fr-hero .lead{font-size:17.5px;line-height:1.5;color:#4E3A3C}
+.fr-eye{display:inline-flex;align-items:center;gap:7px;align-self:flex-start;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#6E1534;background:#fff;border:1px solid #F0D9E0;border-radius:99px;padding:5px 12px}
+.fr-eye::before{content:"";width:7px;height:7px;border-radius:50%;background:#8E1C42}
+.fr-hero{display:flex;flex-direction:column;gap:12px;background:radial-gradient(120% 120% at 100% 0%,#F4D6E0 0,transparent 55%),linear-gradient(160deg,#fff 0%,#FBEEF2 100%);border:1px solid var(--line);border-radius:28px;padding:24px 20px;box-shadow:var(--shadow)}
+.fr-hero h1{font-size:clamp(32px,9vw,50px);line-height:1.04;letter-spacing:-.03em}.fr-hero h1 em{font-style:normal;color:#8E1C42}
+.fr-hero .lead{font-size:17.5px;line-height:1.5;color:#4B3A41}
 .fr-cta{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fr-cta .btn{min-height:54px;font-size:16.5px;border-radius:14px}
-.fr-ticks{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;font-weight:700;color:#6F5557}
-.fr-ticks span::before{content:"✓ ";color:#D32F2F;font-weight:900}
+.fr-ticks{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;font-weight:700;color:#6C5960}
+.fr-ticks span::before{content:"✓ ";color:#8E1C42;font-weight:900}
 .fr-docs{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 12px}
 .fr-docs .stack{display:flex}.fr-docs .stack .dav{width:42px;height:42px;font-size:14px;border:3px solid #fff}.fr-docs .stack .dav+.dav{margin-left:-12px}
 .fr-docs b{display:block;font-size:15px}.fr-docs small{color:var(--muted);font-size:13px}
@@ -35,20 +35,20 @@ FRONT_CSS = """
 .fr-doc .top{display:flex;align-items:center;gap:14px}.fr-doc .dav{width:64px;height:64px;font-size:22px}
 .fr-doc .top b{font-size:19px;display:block}.fr-doc .top small{color:var(--muted);font-size:14px}
 .fr-fees{display:flex;flex-direction:column;gap:6px}
-.fr-fee{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#FFF7F7;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-weight:700}
-.fr-fee span{color:#4E3A3C}.fr-fee b{color:#B71C1C}
+.fr-fee{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#FFF9F5;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-weight:700}
+.fr-fee span{color:#4B3A41}.fr-fee b{color:#6E1534}
 .fr-doc .row .btn{flex:1}
 .fr-steps{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:s}
 .fr-steps li{counter-increment:s;display:flex;gap:14px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px}
-.fr-steps li::before{content:counter(s);flex:none;width:36px;height:36px;border-radius:50%;background:linear-gradient(145deg,#E53935,#B71C1C);color:#fff;font-weight:900;display:grid;place-items:center;font-size:17px}
+.fr-steps li::before{content:counter(s);flex:none;width:36px;height:36px;border-radius:50%;background:linear-gradient(145deg,#A42652,#6E1534);color:#fff;font-weight:900;display:grid;place-items:center;font-size:17px}
 .fr-steps b{display:block;font-size:16.5px}.fr-steps small{color:var(--muted);font-size:14px;line-height:1.4}
 .fr-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .fr-t{display:flex;flex-direction:column;gap:6px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px;min-height:128px}
 .fr-t b{font-size:15.5px;line-height:1.25}.fr-t small{color:var(--muted);font-size:13.5px;line-height:1.35}
-.fr-i{width:42px;height:42px;border-radius:13px;background:#FDECEC;color:#D32F2F;display:grid;place-items:center;flex:none}.fr-i svg{width:23px;height:23px}
+.fr-i{width:42px;height:42px;border-radius:13px;background:#FBEEF2;color:#8E1C42;display:grid;place-items:center;flex:none}.fr-i svg{width:23px;height:23px}
 .fr-arts{display:grid;gap:10px}
-.fr-end{background:linear-gradient(145deg,#D32F2F 0%,#B71C1C 100%);color:#fff;border-radius:26px;padding:26px 20px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
-.fr-end h2{color:#fff}.fr-end .btn{background:#fff;color:#B71C1C;box-shadow:none;min-height:52px;font-size:16.5px}.fr-end .btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.75)}
+.fr-end{background:linear-gradient(145deg,#8E1C42 0%,#6E1534 100%);color:#fff;border-radius:26px;padding:26px 20px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+.fr-end h2{color:#fff}.fr-end .btn{background:#fff;color:#6E1534;box-shadow:none;min-height:52px;font-size:16.5px}.fr-end .btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.75)}
 .fr-sos{border:1.5px solid #B42318;border-radius:16px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff}
 @media (min-width:760px){.fr-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.fr-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.fr-steps{grid-template-columns:repeat(3,minmax(0,1fr))}.fr-steps li{flex-direction:column}.fr-cta{max-width:440px}}
 """
@@ -192,7 +192,7 @@ def landing3():
 
 
 FEAT_CSS = """
-.fr-what p{margin:0;font-size:16.5px;line-height:1.55;color:#4E3A3C}
+.fr-what p{margin:0;font-size:16.5px;line-height:1.55;color:#4B3A41}
 .fr-4{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .fr-4>div{display:flex;flex-direction:column;gap:6px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px}
 .fr-4 b{font-size:15.5px;line-height:1.25}.fr-4 small{color:var(--muted);font-size:13.5px;line-height:1.35}
@@ -200,8 +200,8 @@ FEAT_CSS = """
 .fr-g{display:flex;flex-direction:column;gap:10px;background:#fff;border:1px solid var(--line);border-radius:22px;padding:16px;box-shadow:var(--shadow)}
 .fr-gh{display:flex;gap:12px;align-items:center}.fr-gh h3{margin:0;font-size:18px}.fr-gh small{color:var(--muted);font-size:13.5px;line-height:1.35}
 .fr-ok{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
-.fr-ok li{position:relative;padding-left:26px;line-height:1.4;font-size:15px;color:#3B2A2C}
-.fr-ok li::before{content:"✓";position:absolute;left:0;top:0;width:19px;height:19px;border-radius:50%;background:#FDECEC;color:#D32F2F;font-weight:900;font-size:12px;display:grid;place-items:center}
+.fr-ok li{position:relative;padding-left:26px;line-height:1.4;font-size:15px;color:#3A2A30}
+.fr-ok li::before{content:"✓";position:absolute;left:0;top:0;width:19px;height:19px;border-radius:50%;background:#FBEEF2;color:#8E1C42;font-weight:900;font-size:12px;display:grid;place-items:center}
 @media (min-width:760px){.fr-g:last-child:nth-child(odd){grid-column:1/-1}.fr-4{grid-template-columns:repeat(4,minmax(0,1fr))}.fr-feat{grid-template-columns:repeat(2,minmax(0,1fr))}.fr-steps.fr-steps4{grid-template-columns:repeat(4,minmax(0,1fr))}}
 """
 A.CSS_PARTS.append(FEAT_CSS)
@@ -308,9 +308,9 @@ PROBLEMS = (
 HELP_CSS = """
 .need .chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .need .chips a{display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.25;min-height:52px;padding:8px 10px;border-radius:14px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font-weight:700;font-size:15px;text-decoration:none}
-.need .chips a[aria-current]{border-color:#D32F2F;background:#FDECEC;color:#B71C1C}
+.need .chips a[aria-current]{border-color:#8E1C42;background:#FBEEF2;color:#6E1534}
 .need .chips a.sos{grid-column:1/-1;border-color:#B42318;color:#B42318}
-.need .pick{display:flex;flex-direction:column;gap:10px;background:#FFF7F7;border:1px solid #F6D5D5;border-radius:16px;padding:12px 14px}
+.need .pick{display:flex;flex-direction:column;gap:10px;background:#FFF9F5;border:1px solid #F0D9E0;border-radius:16px;padding:12px 14px}
 .need .pick .who{display:flex;align-items:center;gap:12px}
 """
 A.CSS_PARTS.append(FRONT_CSS + HELP_CSS)  # ships in the one cached style sheet (/app.css)

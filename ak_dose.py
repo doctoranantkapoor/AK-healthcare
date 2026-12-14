@@ -424,13 +424,13 @@ DOSE_CSS = """<style>
 .drow.off{opacity:.75}.drow-h{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
 .drow-h label{flex-direction:row;align-items:center;gap:10px;font-weight:800;font-size:16px}
 .drole{font-size:12px;font-weight:800;color:var(--accent);background:var(--tint);border-radius:99px;padding:3px 10px;white-space:nowrap}
-.dres{background:#FFF7F7;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.dres{background:#FFF9F5;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
 .dres .big2{font-size:20px;font-weight:900;color:var(--ink)}.dres .why{font-size:13px;color:var(--muted)}
 .dwarn{color:var(--accent);font-size:13px;font-weight:700}.dmsg{color:var(--accent);font-weight:800}
 .dset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}.dset label{font-size:12px}
 .cats,.ills{display:flex;flex-wrap:wrap;gap:8px}.ills:empty{display:none}
 .cats button,.ills button{font:inherit;font-size:14px;font-weight:700;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:99px;padding:8px 14px;cursor:pointer}
-.cats button.on{background:var(--accent);border-color:var(--accent);color:#fff}.ills button{background:var(--tint);border-color:#F6D5D5}
+.cats button.on{background:var(--accent);border-color:var(--accent);color:#fff}.ills button{background:var(--tint);border-color:#F0D9E0}
 .ills button.on{background:#fff;border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}.ills button.em::before{content:"🚑 "}
 .cemerg{background:var(--accent);color:#fff;border-radius:12px;padding:10px 12px;font-weight:800}
 .dnotes{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:14px}.dred li{color:var(--accent)}

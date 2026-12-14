@@ -153,7 +153,7 @@ def alerts_card():
         + ('<a class="btn emergency sm" href="tel:112">Call 112</a>' if lvl == "bad" and ("112" in text) else '<a class="btn ghost sm" href="/telehealth">Talk to Dr. Anil</a>')
         + "</div></div></div>"
         for lvl, text, ask, hindi in al[:3])
-    return (f'<div class="card alerts"><div class="between"><h3>Health alerts</h3><span class="chip bad">{len(al)}</span></div>{items}'
+    return (f'<div class="card alerts"><div class="between"><h3>Health alerts</h3><span class="chip bad n">{len(al)}</span></div>{items}'
             '<div class="muted sm">From your own readings and doses. Not a diagnosis.</div></div>')
 
 

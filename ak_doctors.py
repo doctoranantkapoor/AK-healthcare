@@ -325,16 +325,16 @@ def doctor_profile(key):
 A.CSS_PARTS.append("""
 .dprof .nextfree{margin:8px auto 0}
 .dstars{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--ink);margin-top:3px;flex-wrap:wrap}
-.dstars .ds-st{color:#D32F2F;letter-spacing:1px;font-size:14px}.dstars b{font-size:13.5px}.dstars .ds-of,.dstars .ds-n{color:var(--muted)}
+.dstars .ds-st{color:#8E1C42;letter-spacing:1px;font-size:14px}.dstars b{font-size:13.5px}.dstars .ds-of,.dstars .ds-n{color:var(--muted)}
 .dprof .dstars{justify-content:center;font-size:14.5px;margin-top:6px}.dprof .dstars .ds-st{font-size:17px}.dprof .dstars b{font-size:15px}
-.dfees{display:flex;gap:6px 14px;justify-content:center;flex-wrap:wrap;margin-top:8px;font-size:14px}.dfees b{color:#8E1B1B}
+.dfees{display:flex;gap:6px 14px;justify-content:center;flex-wrap:wrap;margin-top:8px;font-size:14px}.dfees b{color:#5C1029}
 .dbook .between{align-items:center;gap:8px;flex-wrap:wrap}
 .dperks{list-style:none;margin:14px 0 0;padding:12px 0 0;border-top:1px solid var(--line);display:grid;gap:10px}
 .dperks li{display:flex;gap:10px;align-items:flex-start}.dperks li>span{font-size:18px;line-height:1.2}
 .dperks b{display:block;font-size:14px}.dperks small{display:block;color:var(--muted);font-size:13px}
-.dhelp{display:flex;flex-wrap:wrap;gap:8px}.dhelp .chip{text-decoration:none;color:#8E1B1B;background:#FFF5F5;border:1px solid #F3DCDC;padding:6px 12px}
+.dhelp{display:flex;flex-wrap:wrap;gap:8px}.dhelp .chip{text-decoration:none;color:#5C1029;background:#FFF8F4;border:1px solid #EEDFE0;padding:6px 12px}
 .revs{list-style:none;margin:0;padding:0}.revs li{border-top:1px solid var(--line);padding:10px 0}.revs li:first-child{border-top:0;padding-top:2px}
-.revs .rv-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.revs .rv-name{color:var(--ink)}.revs .ds-st{color:#D32F2F;letter-spacing:1px}.revs p{margin:4px 0 0}
+.revs .rv-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.revs .rv-name{color:var(--ink)}.revs .ds-st{color:#8E1C42;letter-spacing:1px}.revs p{margin:4px 0 0}
 .dfaq{border-top:1px solid var(--line);padding:10px 0}.dfaq:first-of-type{border-top:0}
 .dfaq summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:8px}
 .dfaq summary::after{content:"›";transform:rotate(90deg);color:var(--muted);font-size:20px;line-height:1}
