@@ -772,7 +772,7 @@ def fake_http(method, path, token=None, **kw):
             r.setdefault("active", True); r.update(id=len(S.setdefault("meds", [])) + 1, user_id=u["id"], created_at=NOW().isoformat()); S["meds"].append(r); print("MED", r["name"], r.get("times"), flush=True)
         return R(rows, 201)
     if path.startswith("/rest/v1/medicines") and method == "GET":
-        return R([m for m in S.get("meds", []) if m["user_id"] == u["id"]])
+        return R(_match([m for m in S.get("meds", []) if m["user_id"] == u["id"]], kw.get("params") or {}))
     if path.startswith("/rest/v1/chat_reads") and method == "POST":
         row = json.loads(body); S["reads"][(u["id"], row["patient_id"], row["doctor"])] = row["last_id"]; return R([], 201)
     if path.startswith("/storage/v1/object/list/"):

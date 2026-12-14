@@ -816,6 +816,8 @@ def page(body, tab=None, signed_in=False, script=""):
   nav = f'<nav class="tabs" aria-label="Main menu"><div class="wrap">{links}</div></nav>'
  foot = '<footer class="foot">' + FOOT_LINKS + ('<a href="/feedback">Send feedback</a>' if signed_in else '') + '<span>No ads. No tracking.</span>' + LEGAL_LINE + '</footer>'
  rem = REMIND_JS.replace("__VAPID__", ak_calls.VAPID_PUBLIC) if signed_in else ""
+ if signed_in:  # the medicine alarm, with the patient's first name
+  rem += ALARM_JS.replace("__NAME__", json.dumps(first_name((getattr(g, "user", None) or {}).get("name"))).replace("<", "\\u003c"))
  if 'type="datetime-local"' in body:
   rem += WHEN_JS
  if 'class="slotpick"' in body:
@@ -1367,7 +1369,21 @@ def reminder_card(title, text):
  '<div class="row"><button class="btn" id="push-btn" type="button">Turn on reminders on this phone</button></div>'
  '<div class="sm" id="push-msg"></div>'
  '<form method="post" action="/push/test" class="inline"><button class="btn ghost sm">Send me a test notification</button></form>'
- '<div class="muted sm">Turn this on for every phone you use. On iPhone, first add this app to your Home Screen (Share, then Add to Home Screen) and open it from there.</div></div>')
+ '<div class="muted sm">Turn this on for every phone you use. On iPhone, first add this app to your Home Screen (Share, then Add to Home Screen) and open it from there.</div>'
+ + ALARM_CARD + '</div>')
+CSS_PARTS.append(".alarmset{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}.alarmset summary{font-weight:700;cursor:pointer}"
+                 ".alarmset ol{padding-left:22px;margin:6px 0;display:grid;gap:4px}")
+ALARM_CARD = ('<details class="alarmset"><summary class="link">🚨 Alarm sound for medicine reminders</summary>'
+ '<p class="sm">When a medicine is due, AK Healthcare shows a big red screen with your name and plays a loud siren, like an ambulance.</p>'
+ '<p class="sm">It rings when the app is open, and when you tap the reminder. Tap I took it or Stop the alarm to end it.</p>'
+ '<div class="row"><a class="btn ghost sm" href="/meds/alarm?test=1">▶ Try the alarm</a>'
+ '<a class="btn ghost sm" href="/sounds/ak-medicine-alarm.mp3" download="AK-Healthcare-medicine-alarm.mp3">Download the alarm sound</a></div>'
+ '<p class="sm"><b>To hear the siren even when the app is closed (Android phones):</b></p>'
+ '<ol class="sm"><li>Tap Download the alarm sound.</li>'
+ '<li>Open your phone\'s Settings, then Notifications (or Apps), then AK Healthcare or Chrome.</li>'
+ '<li>Tap akhealthcare.site, then Sound.</li>'
+ '<li>Pick AK Healthcare medicine alarm. If it is not in the list, tap Add or + and choose the file you downloaded.</li></ol>'
+ '<p class="muted sm">The names are a little different on each phone. On iPhone, apps from the web cannot choose their sound, so the phone plays its normal notification sound.</p></details>')
 def parse_times(s):
  out = set()
  for part in s.replace(",", " ").split():
@@ -3347,6 +3363,16 @@ def doctor_photo(name):
  return r
 
 
+@app.get("/sounds/<name>")
+def alarm_sound(name):
+ p = os.path.join(PUBLIC_DIR, "sounds", name)
+ if name != "ak-medicine-alarm.mp3" or not os.path.isfile(p):
+  return ("", 404)
+ r = app.response_class(open(p, "rb").read(), mimetype="audio/mpeg")
+ r.headers["Cache-Control"] = "public, max-age=86400"
+ return r
+
+
 @app.get("/shots/<name>")
 def store_shot(name):
  p = os.path.join(PUBLIC_DIR, "shots", name)
@@ -3576,8 +3602,58 @@ function banner(list){var b=document.getElementById('dose-bn');if(!list.length){
 if(!b){b=document.createElement('a');b.id='dose-bn';b.href='/meds';b.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:8;max-width:520px;margin:0 auto;background:#231213;color:#fff;border-radius:16px;padding:12px 16px;text-decoration:none;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.25)';document.body.appendChild(b);}
 b.textContent='💊 '+list[0].name+' · '+(list[0].label||list[0].slot)+(list.length>1?' (+'+(list.length-1)+')':'')+'  ·  दवा का समय / Medicine time';}
 function poll(){if(!window.fetch||document.hidden)return;
-fetch('/api/doses',{credentials:'same-origin',headers:{Accept:'application/json'}}).then(function(r){var c=r.headers.get('content-type')||'';return r.ok&&c.indexOf('json')>-1?r.json():null;}).then(function(j){if(!j)return;banner(location.pathname==='/meds'?[]:(j.due||[]));}).catch(function(){});}
+fetch('/api/doses',{credentials:'same-origin',headers:{Accept:'application/json'}}).then(function(r){var c=r.headers.get('content-type')||'';return r.ok&&c.indexOf('json')>-1?r.json():null;}).then(function(j){if(!j)return;banner(location.pathname==='/meds'?[]:(j.due||[]));
+var f=(j.due||[]).filter(function(d){return d.fresh;})[0];if(f&&window.akAlarm&&!window.akAlarmSeen(f)&&location.pathname!=='/meds/alarm'&&!document.querySelector('.akal'))window.akAlarm(f);}).catch(function(){});}
 poll();setInterval(poll,60000);document.addEventListener('visibilitychange',function(){if(!document.hidden){poll();}});
+})();</script>"""
+# Medicine alarm (owner 2026-12-14: "after the notification he will give an alarming sound, like the ambulance ... or the
+# police car ... so he will know this is AK Healthcare, my medicine"). A web page can't choose the sound of a
+# notification, so: when a dose is due while the app is open, when a dose push arrives with the app open, or when the
+# patient taps the reminder (/meds/alarm), a full-screen red alarm with the patient's name plays a siren made in the
+# browser (police-style wail, then ambulance-style dee-daa, the same as public/sounds/ak-medicine-alarm.mp3) until
+# "I took it" or "Stop", at most 1 minute. Android users can also set that sound file as the reminder sound
+# (reminder_card), which works with the app closed. Never during a video call.
+ALARM_JS = r"""<style>.akal{position:fixed;inset:0;z-index:2100;background:#B71C1C;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px 18px calc(24px + env(safe-area-inset-bottom,0px));text-align:center;overflow:auto}
+.akal .akal-brand{font-weight:800;letter-spacing:.4px;opacity:.92}.akal .akal-ic{font-size:64px;line-height:1;animation:akalp .8s ease-in-out infinite}@keyframes akalp{50%{transform:scale(1.15)}}
+.akal h2{color:#fff;font-size:27px;line-height:1.2;margin:0}.akal .akal-hi{font-size:19px;font-weight:700;opacity:.95}
+.akal .akal-med{font-size:28px;font-weight:800;background:#fff;color:#8E1B1B;border-radius:18px;padding:12px 18px;max-width:440px;overflow-wrap:anywhere}
+.akal .akal-sub{font-size:18px;opacity:.95}.akal .akal-btns{display:flex;flex-direction:column;gap:10px;width:100%;max-width:360px;margin-top:6px}
+.akal button,.akal a.akal-more{font:inherit;font-weight:800;font-size:20px;border:0;border-radius:16px;padding:16px;cursor:pointer;text-decoration:none;text-align:center}
+.akal .akal-ok,.akal .akal-play{background:#fff;color:#B71C1C}.akal .akal-stop{background:rgba(255,255,255,.16);color:#fff;border:2px solid rgba(255,255,255,.65)}.akal [hidden]{display:none}
+.akal a.akal-more{background:none;color:#fff;font-size:16px;font-weight:700;text-decoration:underline;padding:8px}
+@media (prefers-reduced-motion:reduce){.akal .akal-ic{animation:none}}</style>
+<script>(function(){var NAME=__NAME__,ctx=null,nodes=[],timer=null,ov=null,cur=null,on=false;
+function ac(){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();}catch(e){ctx=null;}return ctx;}
+document.addEventListener('pointerdown',function(){var c=ac();if(c&&c.state==='suspended'){try{c.resume();}catch(e){}}},{capture:true,passive:true});
+function cycle(t0){var c=ctx,o=c.createOscillator(),f=c.createBiquadFilter(),g=c.createGain(),p=o.frequency,i;o.type='square';f.type='lowpass';f.frequency.value=3200;
+g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(0.32,t0+0.03);g.gain.setValueAtTime(0.32,t0+5.94);g.gain.exponentialRampToValueAtTime(0.0001,t0+6);
+p.setValueAtTime(650,t0);for(i=0;i<2;i++){p.linearRampToValueAtTime(1300,t0+i*1.5+0.75);p.linearRampToValueAtTime(650,t0+i*1.5+1.5);}
+for(i=0;i<8;i++){p.setValueAtTime(i%2?770:960,t0+3+i*0.375);}
+o.connect(f);f.connect(g);g.connect(c.destination);o.start(t0);o.stop(t0+6.05);nodes.push(o);}
+function quiet(){if(timer){clearInterval(timer);timer=null;}nodes.forEach(function(o){try{o.stop();}catch(e){}});nodes=[];on=false;if(navigator.vibrate)navigator.vibrate(0);btn();}
+function play(){var c=ac();quiet();if(!c)return;try{if(c.resume)c.resume();}catch(e){}var end=Date.now()+60000,next=c.currentTime+0.05;on=true;cycle(next);next+=6;
+timer=setInterval(function(){if(Date.now()>end){quiet();return;}if(c.currentTime>next-1.5){cycle(next);next+=6;}},400);
+if(navigator.vibrate)navigator.vibrate([700,250,700,250,700,250,700,250,700]);window.__akSiren=c;setTimeout(btn,500);}
+function btn(){if(!ov)return;var b=ov.querySelector('.akal-play');if(b)b.hidden=!!(on&&ctx&&ctx.state==='running');}
+function hide(){quiet();if(ov){ov.remove();ov=null;}cur=null;document.documentElement.style.overflow='';}
+function key(d){var t=new Date(),z=function(n){return(n<10?'0':'')+n;};return d.test?'test':'akal-'+d.id+'-'+d.slot+'-'+t.getFullYear()+'-'+z(t.getMonth()+1)+'-'+z(t.getDate());}
+function show(d){if(!d||/^\/(call|j)\//.test(location.pathname))return;var k=key(d);if(cur===k&&ov)return;hide();cur=k;
+try{if(!d.test)localStorage.setItem(k,'1');}catch(e){}
+ov=document.createElement('div');ov.className='akal';ov.setAttribute('role','alertdialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-label','Medicine time');
+ov.innerHTML='<div class="akal-brand">AK Healthcare</div><div class="akal-ic" aria-hidden="true">💊</div><h2></h2><div class="akal-hi">दवा का समय हो गया</div><div class="akal-med"></div><div class="akal-sub"></div>'
++'<div class="akal-btns"><button type="button" class="akal-play" hidden>🔊 Play the alarm sound · आवाज़ चलाएँ</button><button type="button" class="akal-ok">✓ I took it · दवा ले ली</button><button type="button" class="akal-stop">🔇 Stop the alarm · अलार्म बंद करें</button><a class="akal-more" href="/meds">Open my medicines · मेरी दवाएँ</a></div>';
+ov.querySelector('h2').textContent=(NAME?NAME+', ':'')+(d.test?'this is your medicine alarm':'time for your medicine');
+ov.querySelector('.akal-med').textContent=(d.name||'')+(d.dose?' · '+d.dose:'');
+ov.querySelector('.akal-sub').textContent=d.label||'';if(window.AKL==='hi')ov.querySelector('.akal-hi').hidden=true;
+ov.querySelector('.akal-stop').onclick=hide;ov.querySelector('.akal-play').onclick=play;
+ov.querySelector('.akal-ok').onclick=function(){var b=this;if(d.test){hide();return;}b.disabled=true;
+fetch('/api/dose/taken',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:d.id,slot:d.slot})})
+.then(function(r){if(!r.ok)throw 0;hide();if(location.pathname.indexOf('/meds')===0)location.href='/meds';var bn=document.getElementById('dose-bn');if(bn)bn.remove();})
+.catch(function(){b.disabled=false;b.textContent='Could not save. Tap again.';});};
+document.body.appendChild(ov);document.documentElement.style.overflow='hidden';ov.querySelector('.akal-ok').focus();play();}
+window.akAlarm=show;window.akAlarmSeen=function(d){try{return !!localStorage.getItem(key(d));}catch(e){return false;}};
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',function(e){var x=e.data||{};if(x.t!=='dose'||document.hidden)return;
+if(x.test)show({test:1,name:'Test alarm',label:'This is how your medicine alarm looks and sounds.'});else if(x.dose&&x.dose.id)show(x.dose);});
 })();</script>"""
 # Under every date-and-time box: the chosen time in words with AM or PM, so nobody books 8 PM meaning 8 AM.
 WHEN_JS = """<script>(function(){document.querySelectorAll('input[type="datetime-local"]').forEach(function(i){
@@ -3595,11 +3671,14 @@ def send_dose_reminders():
   return 0
  def one(d):
   again = d.get("kind") == "again"
+  first = first_name(d.get("who"))
   body = d["name"] + (f' · {d["dose"]}' if d.get("dose") else "") + f' · {t12(d["slot"])}'
   return ak_calls.push_to(d["user"], {
-   "t": "dose", "tag": f"dose-{d['id']}-{d['slot']}", "url": "/meds", "dose": {"id": d["id"], "slot": d["slot"]},
-   "title": "💊 Did you take it? · दवा ली?" if again else "💊 Medicine time · दवा का समय",
-   "body": body + (" · Tap ✓ Taken once you have." if again else ""),
+   "t": "dose", "tag": f"dose-{d['id']}-{d['slot']}", "url": f"/meds/alarm?m={d['id']}&s={d['slot']}",
+   "dose": {"id": d["id"], "slot": d["slot"], "name": d["name"], "dose": d.get("dose") or "", "label": t12(d["slot"])},
+   "title": (f"💊 {first}, did you take it? · दवा ली?" if first else "💊 Did you take it? · दवा ली?") if again
+            else (f"💊 {first}, medicine time · दवा का समय" if first else "💊 Medicine time · दवा का समय"),
+   "body": body + (" · Tap ✓ Taken once you have." if again else " · Tap to stop the alarm."),
   }, ttl=1800)
  if not due:
   return 0
@@ -3626,11 +3705,42 @@ def api_dose_taken():
  if u["new"]:
   set_session(resp, u["new"])
  return resp
+@app.get("/meds/alarm")
+@authed
+def meds_alarm():
+ """Tapping a medicine reminder opens this: the full-screen alarm with the siren (ALARM_JS), the patient's name and
+ the medicine. ?test=1 shows the alarm with no medicine ("Try the alarm")."""
+ if request.args.get("test") == "1":
+  d = {"test": 1, "name": "Test alarm", "label": "This is how your medicine alarm looks and sounds."}
+  what = "<p>This is how your medicine alarm looks and sounds.</p>"
+ else:
+  try:
+   mid = int(request.args.get("m", ""))
+  except ValueError:
+   mid = 0
+  slot = str(request.args.get("s", ""))[:5]
+  rows = db_get("medicines", id=f"eq.{mid}", select="id,name,dose,times,active") if mid else []
+  if not rows or not rows[0].get("active") or slot not in (rows[0].get("times") or []):
+   return go("/meds", "That reminder is not on your medicine list any more.")
+  m = rows[0]
+  if db_get("medicine_logs", medicine_id=f"eq.{mid}", slot=f"eq.{slot}", taken_on=f"eq.{my_today()}", select="id"):
+   return go("/meds", "Already ticked as taken today. Well done.")
+  d = {"id": m["id"], "slot": slot, "name": m["name"], "dose": m.get("dose") or "", "label": t12(slot), "day": str(my_today())}
+  what = f'<p><b>{esc(m["name"])}</b>{" · " + esc(m["dose"]) if m.get("dose") else ""} · {t12(slot)}</p>'
+ data = json.dumps(d).replace("<", "\\u003c")
+ body = ('<h2>Medicine time</h2><div class="card">' + what +
+         '<div class="row"><button type="button" class="btn ghost" id="ring-again">🔊 Ring the alarm again</button>'
+         '<a class="btn" href="/meds">Open my medicines</a></div></div>'
+         f'<script>(function(){{var d={data};window.addEventListener("load",function(){{if(window.akAlarm)window.akAlarm(d);}});'
+         'var b=document.getElementById("ring-again");if(b)b.onclick=function(){if(window.akAlarm)window.akAlarm(d);};})();</script>')
+ return page(body, "meds", True)
 @app.post("/push/test")
 @authed
 def push_test():
- n = ak_calls.push_to(g.user["id"], {"t": "test", "tag": "ak-test", "title": "✓ AK Healthcare", "url": "/meds",
-                                      "body": "Notifications work on this phone. Your reminders will look like this."}, ttl=300)
+ first = first_name(g.user.get("name"))
+ n = ak_calls.push_to(g.user["id"], {"t": "dose", "test": 1, "tag": "ak-test", "url": "/meds/alarm?test=1",
+                                      "title": (f"💊 {first}, medicine time · दवा का समय" if first else "💊 Medicine time · दवा का समय"),
+                                      "body": "Test: notifications work on this phone. Your medicine reminders look like this. Tap to hear the alarm."}, ttl=300)
  if n:
   return go(request.referrer if (request.referrer or "").startswith(request.host_url) else "/meds", "Test sent. It should arrive in a few seconds.")
  return go(request.referrer if (request.referrer or "").startswith(request.host_url) else "/meds", "This phone is not set up yet. Tap Turn on reminders on this phone first.", True)
@@ -3653,11 +3763,14 @@ def api_doses():
  hm = n.strftime("%H:%M")
  back = n - timedelta(hours=3)
  lo = back.strftime("%H:%M") if back.date() == n.date() else "00:00"
+ fr = n - timedelta(minutes=15)
+ fresh_from = fr.strftime("%H:%M") if fr.date() == n.date() else "00:00"  # due in the last 15 minutes: the alarm rings
  due = []
  for m in meds:
   for t in m.get("times") or []:
    if lo <= t <= hm and not any(l["medicine_id"] == m["id"] and l["slot"] == t for l in logs):
-    due.append({"id": m["id"], "slot": t, "label": t12(t), "name": m["name"], "dose": m.get("dose") or ""})
+    due.append({"id": m["id"], "slot": t, "label": t12(t), "name": m["name"], "dose": m.get("dose") or "",
+                "fresh": t >= fresh_from, "day": day})
  due.sort(key=lambda d: d["slot"])
  r = app.response_class(json.dumps({"due": due}), mimetype="application/json")
  r.headers["Cache-Control"] = "no-store"
@@ -3974,6 +4087,8 @@ HI_RULES_JS = (
  r".replace(/\b(\d{1,2}):(\d{2}) ?(AM|PM)\b/g,hm)}"
  "var RU=["
  r"[/^Good (morning|afternoon|evening), (.+)$/,function(m){return 'नमस्ते, '+m[2]}],"
+ r"[/^(.+), time for your medicine$/,function(m){return m[1]+', आपकी दवा का समय हो गया'}],"
+ r"[/^(.+), this is your medicine alarm$/,function(m){return m[1]+', यह आपकी दवा का अलार्म है'}],"
  r"[/^(\d+) of (\d+) doses taken today$/,function(m){return 'आज '+m[2]+' में से '+m[1]+' बार दवा ली'}],"
  r"[/^(\d+) new$/,function(m){return m[1]+' नया'}],"
  r"[/^💬 Chat with (.+)$/,function(m){return '💬 '+Tn(m[1])+' से चैट करें'}],"

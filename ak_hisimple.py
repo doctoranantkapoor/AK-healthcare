@@ -22,6 +22,31 @@ def _hash(s):  # the same FNV-1a hash as ak_home._hash and LG_JS (own copy, so t
             return o
 
 PAIRS = (
+    # medicine alarm (owner 2026-12-14)
+    ("Medicine time", "दवा का समय"),
+    ("time for your medicine", "आपकी दवा का समय हो गया"),
+    ("this is your medicine alarm", "यह आपकी दवा का अलार्म है"),
+    ("Test alarm", "टेस्ट अलार्म"),
+    ("This is how your medicine alarm looks and sounds.", "आपकी दवा का अलार्म ऐसा दिखता और बजता है।"),
+    ("🔊 Ring the alarm again", "🔊 अलार्म फिर से बजाएँ"),
+    ("🚨 Alarm sound for medicine reminders", "🚨 दवा के रिमाइंडर की अलार्म आवाज़"),
+    ("When a medicine is due, AK Healthcare shows a big red screen with your name and plays a loud siren, like an ambulance.",
+     "दवा का समय होने पर एके हेल्थकेयर आपके नाम के साथ बड़ी लाल स्क्रीन दिखाता है और एम्बुलेंस जैसा तेज़ सायरन बजाता है।"),
+    ("It rings when the app is open, and when you tap the reminder. Tap I took it or Stop the alarm to end it.",
+     "ऐप खुला हो या आप रिमाइंडर दबाएँ, तब यह बजता है। बंद करने के लिए 'दवा ले ली' या 'अलार्म बंद करें' दबाएँ।"),
+    ("▶ Try the alarm", "▶ अलार्म सुनकर देखें"),
+    ("Download the alarm sound", "अलार्म की आवाज़ डाउनलोड करें"),
+    ("To hear the siren even when the app is closed (Android phones):", "ऐप बंद होने पर भी सायरन सुनने के लिए (एंड्रॉयड फ़ोन):"),
+    ("Tap Download the alarm sound.", "'अलार्म की आवाज़ डाउनलोड करें' दबाएँ।"),
+    ("Open your phone's Settings, then Notifications (or Apps), then AK Healthcare or Chrome.",
+     "फ़ोन की Settings खोलें, फिर Notifications (या Apps), फिर AK Healthcare या Chrome।"),
+    ("Tap akhealthcare.site, then Sound.", "akhealthcare.site दबाएँ, फिर Sound।"),
+    ("Pick AK Healthcare medicine alarm. If it is not in the list, tap Add or + and choose the file you downloaded.",
+     "AK Healthcare medicine alarm चुनें। अगर लिस्ट में न हो, तो Add या + दबाएँ और डाउनलोड की हुई फ़ाइल चुनें।"),
+    ("The names are a little different on each phone. On iPhone, apps from the web cannot choose their sound, so the phone plays its normal notification sound.",
+     "हर फ़ोन में नाम थोड़े अलग होते हैं। आईफ़ोन में वेब वाले ऐप अपनी आवाज़ नहीं चुन सकते, इसलिए फ़ोन अपनी आम आवाज़ बजाता है।"),
+    ("That reminder is not on your medicine list any more.", "यह रिमाइंडर अब आपकी दवाओं की लिस्ट में नहीं है।"),
+    ("Already ticked as taken today. Well done.", "आज यह दवा ले ली गई है। बहुत अच्छे।"),
     # doctor stars (owner 2026-12-14)
     ("rating", "रेटिंग"),
     ("ratings", "रेटिंग"),

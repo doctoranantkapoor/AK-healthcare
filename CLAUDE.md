@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars` and `crawl.js` (every page in Chromium) → "ALL PASSED".
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`) and `crawl.js` (every page in Chromium) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
@@ -90,6 +90,22 @@ technical jargon in progress messages (the owner could not follow "the booking r
   reached the owner's phones at the exact minute; an expired phone was removed by `push_gone`). `reminder_card()` (on
   /meds and Me) has *Turn on reminders on this phone* + *Send me a test notification* (`/push/test`) + the iPhone note
   (add to Home Screen first, open from there).
+- **Medicine alarm with the patient's name (owner 2026-12-14: "2 p.m. metformin reminder ... an alarming sound, like
+  the ambulance ... or the police car ... so he will know this is AK Healthcare, my medicine", "and with the patient's
+  name")**, migration `20261214170000_medicine_alarm_name` (`due_doses` also returns `who` = the account's full name):
+  push title "💊 Riya, medicine time · दवा का समय" (again: "💊 Riya, did you take it? · दवा ली?"), long vibration,
+  stays on screen, buttons ✓ Taken / 🔊 Open; tapping opens **`/meds/alarm?m=<id>&s=<HH:MM>`** (own, active medicine
+  and one of its times; already ticked today → back to /meds). `ALARM_JS` (every signed-in page, `__NAME__` = first
+  name) = full-screen red alarm: "AK Healthcare", "Riya, time for your medicine", दवा का समय हो गया, medicine · dose,
+  time, **✓ I took it** (ticks via `/api/dose/taken`), **🔇 Stop the alarm**, Open my medicines; a siren made with Web
+  Audio (police wail 650→1300 Hz, then ambulance hi-lo 960/770 Hz, 6 s cycles, at most 1 minute). It also rings by
+  itself when a dose becomes due while the app is open (`/api/doses` `fresh` = due in the last 15 min; once per dose
+  per day, localStorage `akal-…`) and when a dose push arrives with the app open (SW `postMessage`). Never on `/call/`
+  or `/j/` pages. **A web app cannot choose the sound of a notification** (the phone plays its normal sound with the
+  app closed), so `reminder_card` has "🚨 Alarm sound for medicine reminders": Try the alarm (`/meds/alarm?test=1`),
+  Download the alarm sound (`public/sounds/ak-medicine-alarm.mp3`, made by `scripts/make_alarm_sound.py`, 6 s) and 4
+  Android steps to set it as the site's notification sound; iPhone can't. `/push/test` sends a test in the same style.
+  Test: `tests/test_alarm.py` (65 incl. `alarm_pw.js`).
 - **Times always ask AM or PM**: `time_rows()`/`picked_times()` (hour + minutes + AM/PM selects, plus Morning/Afternoon/
   Evening/Night quick picks); times are shown as `t12()` ("8:00 PM"); each medicine has *Change name, dose or times*
   (`/meds/<id>/edit`). Every `datetime-local` box gets a "You picked: Wed 2 Dec, 5:30 PM" line (`WHEN_JS`).
@@ -637,7 +653,8 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   20261206170000_sleep_activity, 20261207060000_more_owners_shared_chats, 20261207080000_owners_only_existing_accounts,
   20261207120000_delete_my_account, 20261207140000_feedback_to_chandni, 20261208060000_visit_notes_care,
   20261208100000_patient_time_zone, 20261208120000_patient_place_languages, 20261213150000_new_fees,
-  20261214090000_booking_slots_no_clash, 20261214140000_doctor_stars, 20261214160000_rate_asks_public_reviews.
+  20261214090000_booking_slots_no_clash, 20261214140000_doctor_stars, 20261214160000_rate_asks_public_reviews,
+  20261214170000_medicine_alarm_name.
 - **Feedback goes to Chandni Kapoor (owner 2026-12-07: "all the feedbacks and all the problems")**: every message on
   /feedback (problems, ideas, praise, contact and payment questions) pushes "📝 <kind>" + sender + first 110 characters
   to `A.FEEDBACK_TO` = chandnikapoor.mbd@gmail.com (`fb_alert()`; arrives only on phones where she turned on
@@ -739,16 +756,18 @@ Timezone Asia/Kolkata.
   - The booking page now counts a video call as finished when a doctor answered and the call window (start + 70 min)
     is over, even if nobody pressed End (`ak_calls.booking_answered`); before, the rating box only came after a
     doctor's End.
-  - Rating box: "How did the doctor help you?" + tick **"Other patients may read what I wrote. Only my initials are
-    shown, like R. K."** (`visit_ratings.public_ok`, patient insert only). Owners get a push "⭐ N of 5 for Dr. …" →
+  - Rating box: "How did the doctor help you?" + tick **"Other patients may read what I wrote, with my name."** and
+    "Show my name as: <full name> / R. K. (only the first letters)" (owner, same day: "there should be the patient's
+    name also"; `visit_ratings.public_ok` + `public_name`, patient insert only; `ak_visit.my_names()` takes the
+    account name or the booking's patient name; without the tick nothing is public). Owners get a push "⭐ N of 5 for Dr. …" →
     `/manage#m-reviews` ("Comments for the doctor's page", `ak_visit.reviews_manage()`), where an owner taps **Show on
     the doctor's page** / Hide (`POST /manage/review/<booking>`, `visit_ratings.shown`: owners-only update policy +
     column grant; DB check `shown` needs `public_ok` and a comment). The owners' card asks them to show fair bad
     comments too and leave out only phone numbers, medicine names or rude words.
-  - `doctor_reviews()` (SECURITY DEFINER, anon): only shown comments with stars, initials made in SQL from the booking's
-    patient name ("R. K."), month. `ak_doctors.reviews_card(key)` = **"What patients say"** on `/doctors/<key>` (after
+  - `doctor_reviews()` (SECURITY DEFINER, anon): only shown comments with stars, the name the patient chose
+    (`public_name`, else initials made in SQL from the booking's patient name, "R. K."), month. `ak_doctors.reviews_card(key)` = **"What patients say"** on `/doctors/<key>` (after
     the Book card; 6 shown, the rest folded; "Verified visit"; hidden while there are none).
-  - Test: `tests/test_stars.py` (75; harness fakes `doctor_reviews`, `due_rate_asks`, owner PATCH, `/fake/call`).
+  - Test: `tests/test_stars.py` (77; harness fakes `doctor_reviews`, `due_rate_asks`, owner PATCH, `/fake/call`).
     The SQL was tried on a local Postgres first (who gets asked, once only, night rule, patient can't set `shown`).
 - Owner's other answers 2026-12-14: no one-video-per-job Hindi videos; no days off for now.
 

@@ -264,7 +264,7 @@ self.addEventListener('activate',function(e){e.waitUntil(self.clients.claim());}
 self.addEventListener('push',function(e){var d={};try{d=e.data.json();}catch(x){}
 var o={body:d.body||'',tag:d.tag||'ak',icon:'/icon-192.png',badge:'/icon-192.png',data:{url:d.url||'/',decline:d.decline||'',dose:d.dose||null},renotify:true};
 if(d.t==='call'){o.requireInteraction=true;o.vibrate=[900,400,900,400,900,400,900,400,900,400,900];o.actions=[{action:'answer',title:'Answer'},{action:'decline',title:'Decline'}];}
-else if(d.t==='dose'){o.requireInteraction=true;o.vibrate=[400,200,400,200,400];o.actions=[{action:'taken',title:'✓ Taken'},{action:'open',title:'Open'}];}
+else if(d.t==='dose'){o.requireInteraction=true;o.vibrate=[700,250,700,250,700,250,700,250,700,250,700];if(d.dose)o.actions=[{action:'taken',title:'✓ Taken'},{action:'open',title:'🔊 Open'}];}
 else if(d.t==='stop'){o.silent=true;o.renotify=false;}
 else{o.vibrate=[300,150,300];}
 e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(function(cs){cs.forEach(function(c){c.postMessage(d);});return self.registration.showNotification(d.title||'AK Healthcare',o);}));});
