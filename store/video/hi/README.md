@@ -1,4 +1,4 @@
-# Hindi patient guide video (66 s, 14 steps; first made 2026-12-13, updated 2026-12-14)
+# Hindi patient guide video (81 s with the opening, 14 steps; first made 2026-12-13, updated 2026-12-14)
 
 Owner's request: the whole video in very simple Hindi (voice, words on screen and the app screens), 45 seconds, a
 guide that shows patients how to use every main part of the app. Same day, later: say "अकाउंट" (not "खाता"), leave
@@ -31,7 +31,8 @@ folder is `/tmp/claude-0/video/`, see `../README.md`; `lib/` and the Kokoro mode
    Before step 4 copy the photos: `mkdir -p ph && cp <repo>/public/photos/{anil,sid}.jpg ph/`, plus larger square
    crops of the owner's originals as `ph/anil_big.jpg` and `ph/sid_big.jpg` (about 1000 px) for the doctors scene.
 4. `node preview_hi.js <seconds…>` / `node preview_tv.js <seconds…>` for check frames (`preview_hi.js` also writes
-   `events.json` for the sound effects), `python3 ../music2.py 0.6 9.15 61.25 71.4 && cp ../music2.wav music_hi.wav` (music), `python3 sfx_hi.py`.
+   `events.json` for the sound effects), `python3 ../music2.py 10.51 19.06 71.16 81.31 3.35 && cp ../music2.wav music_hi.wav` (music: HK + 0.6, INTRO + HK,
+   OUT_AT + HK, TOTAL + HK, and the lift when the opening turns to the answer), `python3 sfx_hi.py`.
 5. `node render_hi.js && ./make_hi.sh` (phone), then `node render_tv.js && ./make_tv.sh` (TV/laptop; reuses `mix.wav`).
 
 No real patient data: "रिया शर्मा" is a made-up sample patient in the test backend.
@@ -49,3 +50,13 @@ line 16 in `narrate_hi.py` (the old end line is now 17), shown in gold (`#ot0`, 
 "आज ही इस ऐप का इस्तेमाल करें"; `build_hi.py` adds `T2` (when the second end line starts) and the video is 71.4 s.
 The medicines step shows the alarm screen with the patient's name. `capture_hi.js` hides the in-app "Medicine time"
 pop-up (`#dose-bn`), which appears when screens are captured in the evening. The opening screen says "14 स्टेप".
+
+2026-12-14, night: **an opening that makes people curious** (owner: "our video should attract people to our app ...
+they think 'what kind of app is this, let's try it once'"). `hook_hi.js` (loaded at the end of both stages, with
+`hook_narr.js` from `build_hi.py`) plays 9.9 s before the logo and moves the rest of the film later by `HK`:
+a ticking clock and a long queue, "डॉक्टर को दिखाने के लिए / घंटों लाइन में?" with three pains (लंबा सफ़र,
+किराया-भाड़ा, काम की छुट्टी) and "लाइन" struck through; a wine circle opens to "अब घर बैठे" and three real screens
+pop in: a video call with Dr. Anil (drawn like the app's call page, with the recording label), the medicine alarm with
+the patient's name, and the doctor chat with the 🎤 button; then "ये सब, एक ही ऐप में" and a white flash into the
+logo. Voice lines 18–21 in `narrate_hi.py` (speed 1.1). The music gets a soft lift at the turn (5th argument of
+`music2.py`), the sound effects a quiet siren under the alarm phone. Everything in it is a real feature of the app.

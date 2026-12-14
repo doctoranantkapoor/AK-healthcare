@@ -330,4 +330,5 @@ window.seek = function (t) {
   }
 };
 window.ready = (async () => { await document.fonts.ready; await Promise.all([...document.images].map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; }))); S.forEach((s, i) => { const c = $('ch' + i); c.style.display = 'block'; c.style.top = Math.round(1100 - (c.offsetHeight - 24) / 2) + 'px'; }); seek(0); return TOTAL; })();
-</script></body></html>
+</script>
+<script src="hook_narr.js"></script><script src="hook_hi.js"></script></body></html>

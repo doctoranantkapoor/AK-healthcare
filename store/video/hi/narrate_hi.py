@@ -22,19 +22,26 @@ LINES = [
  "घरवालों के लिए भी, बुकिंग करें।",
  "अब अपॉइंटमेंट लेना हुआ और आसान, ए के हेल्थ केयर में।",  # owner 2026-12-14: this line at the end
  "आज ही, इस ऐप का इस्तेमाल करें। ए के हेल्थ केयर डॉट साइट।",
+ # 18-21: the opening hook before the logo (owner 2026-12-14: "the video should make people want to try the app"), a little faster
+ "डॉक्टर को दिखाने के लिए, घंटों लाइन में?",
+ "अब घर बैठे, वीडियो कॉल।",
+ "आपके नाम से, दवा का अलार्म।",
+ "बोलकर, सवाल पूछें।",
 ]
+SPEED = {18: 1.1, 19: 1.1, 20: 1.1, 21: 1.1}
 k = Kokoro('/tmp/claude-0/video/tts/kokoro-v1.0.onnx', '/tmp/claude-0/video/tts/voices-v1.0.bin')
 out = []
 ONLY = [int(x) for x in sys.argv[3].split(',')] if len(sys.argv) > 3 else None  # remake only these lines
 if ONLY: out = json.load(open('/tmp/claude-0/video/hi/vo/durs.json'))
 for i, t in enumerate(LINES):
     if ONLY and i not in ONLY: continue
-    a, sr = k.create(t, voice=V, speed=SP, lang='hi')
+    a, sr = k.create(t, voice=V, speed=SPEED.get(i, SP), lang='hi')
     a = np.asarray(a, dtype=np.float32)
     # trim silence at both ends
     thr = 0.01 * np.max(np.abs(a)); idx = np.where(np.abs(a) > thr)[0]
     a = a[max(0, idx[0] - 240): idx[-1] + 480]
     sf.write(f'/tmp/claude-0/video/hi/vo/{i}.wav', a, sr)
+    while ONLY and len(out) <= i: out.append(0)
     if ONLY: out[i] = round(len(a) / sr, 3)
     else: out.append(round(len(a) / sr, 3))
     print(i, out[-1], t, k.tokenizer.phonemize(t, 'hi'))
