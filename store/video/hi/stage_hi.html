@@ -155,9 +155,8 @@ html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:var(--b
   <div class="ring" style="width:900px;height:900px;left:90px;top:120px"></div><div class="ring" style="width:1300px;height:1300px;left:-110px;top:-80px"></div>
   <div class="rays" id="orays" style="left:-210px;top:-315px"></div>
   <div class="pulse" id="op1"></div><div class="pulse" id="op2"></div>
-  <div id="oicon" class="appicon shinewrap" style="width:210px;height:210px;margin-top:190px"><img src="../lib/icon.png" style="width:210px;height:210px;display:block"><div class="sh" id="osh"></div></div>
-  <div id="ot0" class="t1" style="font-size:66px;margin-top:44px;line-height:1.25;text-align:center;color:#FFD27A">अब अपॉइंटमेंट लेना हुआ और आसान,<br>एके हेल्थकेयर में</div>
-  <div id="ot1" class="t1" style="font-size:84px;margin-top:34px;white-space:nowrap">आज ही इस ऐप का इस्तेमाल करें</div>
+  <div id="oicon" class="appicon shinewrap" style="width:210px;height:210px;margin-top:300px"><img src="../lib/icon.png" style="width:210px;height:210px;display:block"><div class="sh" id="osh"></div></div>
+  <div id="ot1" class="t1" style="font-size:84px;margin-top:50px;white-space:nowrap">आज ही इस ऐप का इस्तेमाल करें</div>
   <div id="ot3" class="pill" style="position:relative;overflow:hidden;margin-top:40px;background:#fff;color:var(--red);padding:22px 46px;font-family:Disp;font-weight:800;font-size:60px;letter-spacing:-1px;box-shadow:0 24px 50px rgba(50,5,22,.35)">akhealthcare.site<i id="ush" style="position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,0) 35%,rgba(255,255,255,.9) 50%,rgba(255,255,255,0) 65%);background-size:300% 100%;background-repeat:no-repeat"></i></div>
   <div id="ot4" style="margin-top:50px;display:flex;align-items:center;gap:40px">
    <div id="qr"></div>
@@ -322,10 +321,10 @@ window.seek = function (t) {
     $('osh').style.backgroundPosition = `${150 - 150 * io(prog(t, o + 0.9, 0.8))}% 0`;
     $('orays').style.transform = `rotate(${-t * 8}deg)`; $('orays').style.opacity = clamp(prog(t, o + 0.25, 0.7));
     [['op1', 0], ['op2', 0.7]].forEach(([id, d]) => { const q = ((t - o - 0.5 - d) % 1.4 + 1.4) % 1.4 / 1.4, on = t > o + 0.5 + d; const e = $(id);
-      e.style.width = e.style.height = '210px'; e.style.left = '435px'; e.style.top = '190px'; e.style.transform = `scale(${1 + 1.5 * eo(q)})`; e.style.opacity = on ? 0.6 * (1 - q) : 0; });
+      e.style.width = e.style.height = '210px'; e.style.left = '435px'; e.style.top = '300px'; e.style.transform = `scale(${1 + 1.5 * eo(q)})`; e.style.opacity = on ? 0.6 * (1 - q) : 0; });
     const us = ((t - o - 1.4) % 2.0 + 2.0) % 2.0 / 0.8; $('ush').style.backgroundPosition = `${t > o + T2 + 0.8 && us < 1 ? 150 - 150 * io(us) : -300}% 0`;
     [...$('ot5').children].forEach((sp, k) => { const e = prog(t, o + T2 + 1.1 + k * 0.1, 0.4); sp.style.transform = `scale(${0.4 + 0.6 * back(e)})`; sp.style.opacity = clamp(e * 2); });
-    [['ot0', o + 0.6], ['ot1', o + T2], ['ot3', o + T2 + 0.35], ['ot4', o + T2 + 0.7], ['ot6', o + T2 + 1.6]].forEach(([id, at]) => { const e = eo(prog(t, at, 0.5)); setT($(id), 0, 40 * (1 - e), 1, e); });
+    [['ot1', o + T2], ['ot3', o + T2 + 0.35], ['ot4', o + T2 + 0.7], ['ot6', o + T2 + 1.6]].forEach(([id, at]) => { const e = eo(prog(t, at, 0.5)); setT($(id), 0, 40 * (1 - e), 1, e); });
     const pulse = 1 + 0.025 * Math.sin(Math.max(0, t - o - 1.6) * 2 * Math.PI / 1.4); $('ot3').style.transform += ` scale(${pulse})`;
   }
 };

@@ -5,7 +5,7 @@
 // (phone 1080x1920 and TV 1920x1080). Timings come from hook_narr.js (made by build_hi.py from the voice clips).
 (function () {
   const TV = innerWidth > innerHeight, W = innerWidth, H = innerHeight;
-  const N = window.HKN, HK = N.HK, A_END = N.A_END, P = N.P;   // P = [t1, t2, t3]: when each phone appears
+  const N = window.HKN, HK = N.HK, A_END = N.A_END, G = N.G, P = N.P;   // G = the owner's gold line   // P = [t1, t2, t3]: when each phone appears
   const $ = id => document.getElementById(id);
   const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
   const io = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
@@ -31,8 +31,8 @@
 #hkGround{position:absolute;height:6px;border-radius:3px;background:#EEDFE0}
 #hkB{position:absolute;inset:0;background:radial-gradient(1300px 1000px at 50% 42%,#A42652 0%,#8E1C42 38%,#74173A 75%,#5C1029 100%);color:#fff}
 #hkB .ring{position:absolute;border-radius:50%;border:2px solid rgba(255,255,255,.13)}
-#hkT{position:absolute;left:0;right:0;text-align:center;font-family:Dev;font-weight:700;white-space:nowrap;will-change:transform}
-#hkT em{font-style:normal;color:#FFD27A}
+#hkT{position:absolute;left:0;right:0;text-align:center;font-family:Dev;font-weight:700;white-space:nowrap;line-height:1.25;color:#FFD27A;will-change:transform;text-shadow:0 6px 24px rgba(40,0,15,.35)}
+#hkIcon{position:absolute;border-radius:26%;box-shadow:0 0 0 10px rgba(255,255,255,.18),0 40px 80px rgba(50,5,22,.45);will-change:transform}
 .hph{position:absolute;border-radius:12%/5.6%;background:linear-gradient(145deg,#3a2224,#120a0b 55%,#2a1719);box-shadow:0 40px 90px rgba(30,2,12,.55),inset 0 0 0 2px rgba(255,255,255,.1);will-change:transform}
 .hscr{position:absolute;overflow:hidden;background:#0b0b0d}
 .hscr>img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:top}
@@ -62,10 +62,10 @@
   // ---- sizes for the two shapes
   const L = TV ? {
     clock: [380, 330, 380], l1: [190, 64], l2: [280, 140], lx: 700, q: { x: 160, y: 760, n: 10, w: 118, h: 200 }, pills: 'left:700px;top:500px',
-    title: [60, 96], phone: { w: 310, top: 185 }, xs: [440, 960, 1480], cap: [897, 38], capw: 520, tease: [975, 50]
+    title: [38, 50], hero: [600, 1.55, 170], phone: { w: 310, top: 185 }, xs: [440, 960, 1480], cap: [897, 38], capw: 520, tease: [975, 50]
   } : {
     clock: [540, 570, 400], l1: [830, 74], l2: [930, 150], lx: 0, q: { x: 60, y: 1250, n: 7, w: 140, h: 250 }, pills: 'left:0;right:0;top:1580px;justify-content:center',
-    title: [115, 112], phone: { w: 540, top: 285 }, xs: [190, 540, 890], cap: [1560, 66], capw: 1000, tease: [1720, 60]
+    title: [100, 56], hero: [1060, 1.22, 240], phone: { w: 540, top: 290 }, xs: [190, 540, 890], cap: [1560, 66], capw: 1000, tease: [1720, 60]
   };
   const PW = L.phone.w, PH = Math.round(PW * 2.2), BZ = Math.round(PW * 0.028), SW = PW - 2 * BZ, SH = PH - 2 * BZ;
 
@@ -109,7 +109,8 @@
    </div>
    <div id="hkB">
     ${ringBox.map(([w, h, l, t]) => `<div class="ring" style="width:${w}px;height:${h}px;left:${l}px;top:${t}px"></div>`).join('')}
-    <div id="hkT" style="top:${L.title[0]}px;font-size:${L.title[1]}px">अब <em>घर बैठे</em></div>
+    <img id="hkIcon" src="../lib/icon.png" style="width:${L.hero[2]}px;height:${L.hero[2]}px;left:${W / 2 - L.hero[2] / 2}px">
+    <div id="hkT" style="top:${L.title[0]}px;font-size:${L.title[1]}px">अब अपॉइंटमेंट लेना हुआ और आसान,<br>एके हेल्थकेयर में</div>
     ${phone(0, callScreen)}${phone(1, '<img src="shots/meds-view.png">')}${phone(2, '<img src="shots/chat-view.png"><div id="hkMic"></div>')}
     ${caps}
     <div id="hkTease" style="top:${L.tease[0]}px;font-size:${L.tease[1]}px">ये सब, <em>एक ही ऐप</em> में</div>
@@ -147,7 +148,13 @@
     B.style.display = wp > 0 ? 'block' : 'none';
     $('hkA').style.display = wp >= 1 ? 'none' : 'block';
     if (wp <= 0) return;
-    const tp = back(pr(t, A_END + 0.2, 0.5)); $('hkT').style.transform = `translateY(${(1 - tp) * -60}px) scale(${0.8 + 0.2 * tp})`; $('hkT').style.opacity = clamp(tp * 1.5);
+    // the owner's gold line: big in the middle with the logo while it is spoken, then up to the top when the phones come
+    const th = 2 * L.title[1] * 1.25, hs = L.hero[1], mv = io(pr(t, P[0] - 0.5, 0.55));
+    const tp = back(pr(t, G - 0.1, 0.55)), dy = (L.hero[0] - (L.title[0] + th / 2)) * (1 - mv), sc = (hs + (1 - hs) * mv) * (0.8 + 0.2 * tp);
+    $('hkT').style.transform = `translateY(${dy}px) scale(${sc})`; $('hkT').style.opacity = clamp(tp * 1.5);
+    const ip = back(pr(t, G - 0.3, 0.55)), icy = L.hero[0] - th * hs / 2 - 50 - L.hero[2] / 2;
+    const ic = $('hkIcon'); ic.style.top = (icy - L.hero[2] / 2) + 'px'; ic.style.opacity = clamp(ip * 1.5) * (1 - mv);
+    ic.style.transform = `translateY(${-140 * mv}px) scale(${(0.5 + 0.5 * ip) * (1 - 0.4 * mv)}) rotate(${10 * (1 - eo(pr(t, G - 0.3, 0.6)))}deg)`;
     $('hkTm').textContent = '2:' + String(14 + Math.floor(Math.max(0, t - P[0]))).padStart(2, '0');
     PH_.forEach((ph, k) => {
       const a = P[k], p = back(pr(t, a - 0.05, 0.5));
@@ -172,11 +179,11 @@
   window.TOTAL = window.TOTAL + HK;
   const imgs = [...$('hk').querySelectorAll('img')];
   window.ready = window.ready.then(async x => { await Promise.all(imgs.map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; }))); window.seek(0); return Math.round((x + HK) * 100) / 100; });
-  const ev = [[0.02, 'shimmer'], [A_END - 0.05, 'whoosh'], [A_END + 0.25, 'pop']];
+  const ev = [[0.02, 'shimmer'], [A_END - 0.05, 'whoosh'], [G - 0.2, 'shimmer'], [P[0] - 0.55, 'whoosh']];
   QS.forEach((q, k) => ev.push([0.45 + k * 0.12, 'pop']));
   [0, 1, 2].forEach(k => ev.push([1.8 + k * 0.28, 'pop']));
   ev.push([P[2] + 0.8, 'stamp']);
-  P.forEach((a, k) => { ev.push([a - 0.12, 'whoosh']); ev.push([a + 0.2, 'pop']); });
+  P.forEach((a, k) => { if (k) ev.push([a - 0.12, 'whoosh']); ev.push([a + 0.2, 'pop']); });
   ev.push([HK - 0.1, 'whooshbig']);
   window.EVENTS = ev.concat(window.EVENTS.map(([a, k]) => [a + HK, k]));
 })();

@@ -24,7 +24,7 @@ LINES = [
  "आज ही, इस ऐप का इस्तेमाल करें। ए के हेल्थ केयर डॉट साइट।",
  # 18-21: the opening hook before the logo (owner 2026-12-14: "the video should make people want to try the app"), a little faster
  "डॉक्टर को दिखाने के लिए, घंटों लाइन में?",
- "अब घर बैठे, वीडियो कॉल।",
+ "घर बैठे, वीडियो कॉल।",  # after the gold line, which already says "अब"
  "आपके नाम से, दवा का अलार्म।",
  "बोलकर, सवाल पूछें।",
 ]

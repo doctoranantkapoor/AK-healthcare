@@ -31,7 +31,7 @@ folder is `/tmp/claude-0/video/`, see `../README.md`; `lib/` and the Kokoro mode
    Before step 4 copy the photos: `mkdir -p ph && cp <repo>/public/photos/{anil,sid}.jpg ph/`, plus larger square
    crops of the owner's originals as `ph/anil_big.jpg` and `ph/sid_big.jpg` (about 1000 px) for the doctors scene.
 4. `node preview_hi.js <seconds…>` / `node preview_tv.js <seconds…>` for check frames (`preview_hi.js` also writes
-   `events.json` for the sound effects), `python3 ../music2.py 10.51 19.06 71.16 81.31 3.35 && cp ../music2.wav music_hi.wav` (music: HK + 0.6, INTRO + HK,
+   `events.json` for the sound effects), `python3 ../music2.py 14.59 23.14 75.24 80.99 3.35 && cp ../music2.wav music_hi.wav` (music: HK + 0.6, INTRO + HK,
    OUT_AT + HK, TOTAL + HK, and the lift when the opening turns to the answer), `python3 sfx_hi.py`.
 5. `node render_hi.js && ./make_hi.sh` (phone), then `node render_tv.js && ./make_tv.sh` (TV/laptop; reuses `mix.wav`).
 
@@ -60,3 +60,9 @@ pop in: a video call with Dr. Anil (drawn like the app's call page, with the rec
 the patient's name, and the doctor chat with the 🎤 button; then "ये सब, एक ही ऐप में" and a white flash into the
 logo. Voice lines 18–21 in `narrate_hi.py` (speed 1.1). The music gets a soft lift at the turn (5th argument of
 `music2.py`), the sound effects a quiet siren under the alarm phone. Everything in it is a real feature of the app.
+
+Same night, owner: "the yellow line at the end should come at the starting": the gold line "अब अपॉइंटमेंट लेना हुआ
+और आसान, एके हेल्थकेयर में" (voice clip 16) left the end screen (back to the earlier end layout: logo, "आज ही इस ऐप का
+इस्तेमाल करें", site, QR, features, phone number) and now comes right after the queue question: the wine circle opens
+on the logo and the gold line, big, while it is spoken (`G` in `hook_narr.js`), then the line moves to the top and the
+three phones come in. Line 19 became "घर बैठे, वीडियो कॉल।" (the gold line already says "अब"). Opening 14 s, film 81 s.
