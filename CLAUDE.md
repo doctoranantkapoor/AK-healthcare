@@ -160,7 +160,8 @@ technical jargon in progress messages (the owner could not follow "the booking r
   `paid` routes refuse clinic visits and phone-confirmed video calls (`no_online`, `NO_ONLINE_MSG`). Staff confirming an
   unconfirmed clinic visit on /manage ("✓ Confirm appointment") also marks it pay-later. /pricing "How to pay", /terms,
   /help, /about, /visits, the Fees card, the front page step and the doctor page say: clinic visit confirmed at once, pay
-  in cash at the clinic; video call: call the clinic to confirm. Cashfree stays set up (membership, if ever switched on).
+  in cash at the clinic; video call: call the clinic to confirm, then pay online (QR code on WhatsApp). Cashfree stays set
+  up (membership, if ever switched on).
 - **Video call**: `/book` for a video call no longer sends the patient to pay (`VIDEO_BY_PHONE = True`). The booking page
   shows **"📞 Call the clinic to confirm"** (`call_card`): tap the number, tell them the doctor, date and time, say
   "Please confirm my video call." (Hindi: "आप मेरी वीडियो कॉल कंफर्म कर लीजिए।"). **Only ONE thing to tap at first: the
@@ -173,11 +174,24 @@ technical jargon in progress messages (the owner could not follow "the booking r
   Then "⏳ Please wait for the clinic".
   **The owner asked for 9415232231 on this card (2026-12-15): it is the only place in the app that shows a number from
   `PRIVATE_PHONES`; keep it off every other page** (`test_paylater` checks /telehealth, /visits, /doctor, /clinic,
-  /doctors/anil, /contact). /telehealth's button is "Book the video call"; How it works says call the clinic, no paying.
+  /doctors/anil, /contact). /telehealth's button is "Book the video call"; How it works says call the clinic, then tap
+  Online payment for a QR code on WhatsApp.
+- **Video calls are paid ONLINE, never in cash** (owner 2026-12-15, later: "he has to do an online payment, no cash ...
+  click on online payment ... WhatsApp chat on this number 9415232231 ... automatically send ... date, time of the video
+  call ... to which doctor ... can you give me the QR code"). After "I have called" (under the wait card) and on a
+  confirmed, unpaid video booking (above the call card) the page shows **"💳 Online payment"** (`qr_card`, `wants_qr`,
+  `#payqr`): the patient's WhatsApp number box (prefilled from `contact_phone`, nothing stored), 3 steps and ONE green
+  button "💳 Online payment · get the QR code on WhatsApp" → `wa.me/919415232231?text=…` (`WA_URL`). The message
+  (`qr_message`, Hindi when the app is in Hindi): "Hello Kapoor Clinic. I want to pay online for my video call. Please
+  send me the QR code for the payment." + Doctor, Date and time (India time), Fee, Patient, My number, Booking AK-000123.
+  `QR_JS` puts the typed number into the link and blocks the tap under 10 digits. **WhatsApp only lets an app type the
+  message: the patient still presses Send** (no app can send it for them). The clinic sends a UPI QR on WhatsApp; staff
+  then tap 💵 Payment received. Summary line: "💳 Pay online: ₹… Get the QR code on WhatsApp"; /manage: "💳 Pays online
+  (QR code on WhatsApp) · ₹… not paid yet". No database change.
 - **Clinic side (/manage)**: groups "To confirm" and "Waiting for the patient". A phone booking shows "📞 The patient says
   they called the clinic." and **✓ Confirm video call** (`booking_confirm`: confirmed + `pay_later`, push to the patient
   "✅ Your video call is confirmed"; any staff confirm now pushes the patient). Pay-later bookings show "💵 Pays cash at
-  the clinic · ₹… not paid yet" / "📞 Confirmed on the phone · ₹… not paid yet" and **💵 Payment received**
+  the clinic · ₹… not paid yet" / "💳 Pays online (QR code on WhatsApp) · ₹… not paid yet" and **💵 Payment received**
   (`POST /booking/<id>/money-in`, owners/staff only: sets `paid_at`), then "Paid at the clinic ✓".
 - **"Paid" now means money received**: `bookings.pay_later` (patients can't set it: `bookings_guard`; new bookings start
   false: `bookings_insert_guard`). Doctor chat (`chat_unlocked`, `chat_open`), the rating box/policy, rating asks
@@ -187,8 +201,8 @@ technical jargon in progress messages (the owner could not follow "the booking r
   Receipt "Paid by": "Paid to the clinic".
 - Wording also changed on /visits ("Book this time", "Then pay online, or choose to pay cash at the clinic."), the Fees
   card (`pay_line()`), the front page's step 3 ("Confirm") and the doctor page's "How do I book" answer.
-- Test: `tests/test_paylater.py` (116, incl. `paylater_pw.js`: the 3-minute button with Playwright's fake clock, and Hindi
-  scans of the call, wait and cash cards). The SQL was run on a local
+- Test: `tests/test_paylater.py` (131, incl. `paylater_pw.js`: the 3-minute button with Playwright's fake clock, the
+  WhatsApp message in English and Hindi, and Hindi scans of the call, wait, online-payment and cash cards). The SQL was run on a local
   Postgres copy first (guard, choose_cash ok/no/past/taken, anon refused, chat and rating rules, rate asks).
 
 ## Medicine reminders that arrive with the app closed (2026-12-02, owner's complaint "reminders are not coming")
@@ -831,7 +845,8 @@ Timezone Asia/Kolkata.
 - **Never show Dr. Siddharth's or Dr. Anil's personal phone numbers (or Dr. Siddharth's email) to patients, in the app or on
   public pages** (`PRIVATE_PHONES` replaces Call/WhatsApp buttons with in-app actions; their care-team rows have no phone) (owner's decision: patients would call him
   directly). **One exception, the owner's own request 2026-12-15:** 9415232231 with a Call button on an unconfirmed
-  video-call booking (`ak_paylater.call_card`). Public contact goes through the in-app Feedback page (`CONTACT_HOW`). If Cashfree insists on an email/phone,
+  video-call booking (`ak_paylater.call_card`), and as the WhatsApp number for the video-call QR code on that booking
+  page (`ak_paylater.qr_card`, only until it is paid). Public contact goes through the in-app Feedback page (`CONTACT_HOW`). If Cashfree insists on an email/phone,
   use a separate clinic support email/number, not his personal ones.
 - Public pages: `/about`, `/pricing`, `/contact`, `/privacy`, `/terms`, `/refunds` (refund & cancellation), `/delivery`
   (shipping & service delivery), `/help`, plus redirect aliases like `/refund-policy`, `/contact-us`. Built with `info_page()`.

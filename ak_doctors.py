@@ -238,7 +238,7 @@ def faqs(key):
         ("How do I book this doctor?", f"<span>Tap a free day and time above, then choose a video call or a clinic visit and pay in the app.</span> <span>{pay}</span>"
          if not __import__("ak_paylater").VIDEO_BY_PHONE else
          "<span>Tap a free day and time above, then choose a video call or a clinic visit.</span> "
-         "<span>Clinic visit: confirmed at once, pay in cash at the clinic when you come. Video call: after booking, call the clinic to confirm it.</span>"),
+         "<span>Clinic visit: confirmed at once, pay in cash at the clinic when you come. Video call: after booking, call the clinic to confirm it, then pay online.</span>"),
         ("How does the video call work?", "At your time, open the booking and tap Start video call. The doctor answers inside this app, "
                                           "so you don't need WhatsApp or a phone line. A consultation is 10 minutes."),
         ("Where is the clinic?", f"<span>{A.CLINIC_NAME}</span>, <span>{A.CLINIC_ADDR}</span>."),

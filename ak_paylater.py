@@ -10,10 +10,16 @@
    A.PRIVATE_PHONES everywhere else) and says: tell them the doctor, date and time and say "Please confirm my video call".
    "I have called" -> waiting for the clinic (awaiting_confirmation) and every owner gets a push. Staff confirm on
    /manage ("Confirm video call"): confirmed + pay_later, and the patient gets a push.
+3. Video calls are paid ONLINE, never in cash (owner 2026-12-15, later the same day): once the patient has called, the
+   booking page shows "💳 Online payment" (qr_card): the patient's WhatsApp number (from the booking, can be changed),
+   then one button that opens WhatsApp to the same clinic number with the message already written: doctor, date and
+   time, fee, patient, their number, booking number and "please send me the QR code". The clinic sends a UPI QR code;
+   staff tap "Payment received" on /manage. WhatsApp only lets an app type the message; the patient presses Send.
 A pay_later booking counts as paid (doctor chat, stars, receipt) only once staff tap "Payment received" (paid_at).
 DB: migration 20261215130000_pay_later_cash_and_phone (bookings.pay_later; patients can't set it; choose_cash()).
 """
 import json
+from urllib.parse import quote
 
 from flask import g
 
@@ -25,10 +31,11 @@ from ak_app import app, esc
 
 VIDEO_BY_PHONE = True  # video calls: call the clinic to confirm, no paying in the app (owner 2026-12-15)
 CLINIC_CASH_ONLY = True  # clinic visits: no online payment, cash at the clinic only (owner 2026-12-15: "Delete online payment from appointment of clinic visit")
-NO_ONLINE_MSG = "This booking is not paid in the app. Clinic visit: pay in cash at the clinic. Video call: call the clinic to confirm."
+NO_ONLINE_MSG = "This booking is not paid in the app. Clinic visit: pay in cash at the clinic. Video call: call the clinic to confirm, then tap Online payment for the QR code."
 PHONE = "9415232231"  # shown ONLY on the video-call booking page, at the owner's request
 PHONE_SHOW = "94152 32231"
 PHONE_TEL = "+91" + PHONE
+WA_URL = "https://wa.me/91" + PHONE  # the same clinic number on WhatsApp, for the video-call QR code (owner 2026-12-15)
 CALLED_LATE = "Someone else booked this time before you called. Please pick a new time under Change date or time, then call the clinic."
 
 
@@ -133,6 +140,64 @@ def wait_card(b):
     )
 
 
+def qr_message(b, phone=None, hindi=False):
+    """The WhatsApp message to the clinic, written for the patient (owner 2026-12-15: "automatically ... date, time of
+    the video call, to which doctor ... can you give me the QR code for the payment of video call")."""
+    when = short_when(b)
+    who = (b.get("patient_name") or "").strip()
+    ph = (phone if phone is not None else b.get("contact_phone")) or ""
+    no = f"AK-{int(b['id']):06d}"
+    if hindi:
+        lines = ["नमस्ते कपूर क्लिनिक। मुझे अपनी वीडियो कॉल के पैसे ऑनलाइन देने हैं। कृपया पैसे देने के लिए QR कोड भेज दीजिए।", "",
+                 f"डॉक्टर: {b['doctor']}", f"दिन और समय: {when} (भारत का समय)", f"फ़ीस: {A.rupees(b['amount'])}"]
+        lines += [f"मरीज़: {who}"] if who else []
+        lines += [f"मेरा नंबर: {ph}", f"बुकिंग: {no}"]
+    else:
+        lines = ["Hello Kapoor Clinic. I want to pay online for my video call. Please send me the QR code for the payment.", "",
+                 f"Doctor: {b['doctor']}", f"Date and time: {when} (India time)", f"Fee: {A.rupees(b['amount'])}"]
+        lines += [f"Patient: {who}"] if who else []
+        lines += [f"My number: {ph}", f"Booking: {no}"]
+    return "\n".join(lines)
+
+
+def wants_qr(b):
+    """A video call the patient has called about (or the clinic confirmed) and that is not paid yet."""
+    return by_phone(b) and (told_called(b) or owes(b))
+
+
+# Builds the WhatsApp link from the number box on the phone, so the message has the number the patient typed.
+QR_JS = r"""<script>(function(){var id="__ID__",i=document.getElementById("plqrph"+id),a=document.getElementById("plqrgo"+id),
+e=document.getElementById("plqrerr"+id),T=__MSG__,U="__URL__";if(!i||!a)return;
+function link(){var v=(i.value||"").replace(/[^\d+]/g,"");a.href=U+"?text="+encodeURIComponent(T.replace("__PH__",v));return v}
+i.addEventListener("input",function(){link();if(e)e.hidden=true});
+a.addEventListener("click",function(ev){var v=link();if(v.replace(/\D/g,"").length<10){ev.preventDefault();if(e)e.hidden=false;i.focus()}});link()})();</script>"""
+
+
+def qr_card(b):
+    """Video call: pay online. The patient's WhatsApp number first, then one button that opens WhatsApp to the clinic
+    with the message already written. Nothing is stored; the number is used only in that message."""
+    bid = int(b["id"])
+    hindi = A.cur_lang() == "hi"
+    ph = b.get("contact_phone") or ""
+    url = f"{WA_URL}?text={quote(qr_message(b, hindi=hindi), safe='')}"
+    tmpl = qr_message(b, phone="__PH__", hindi=hindi)
+    return (
+        f'<div class="card plc plqr" id="payqr"><h3>💳 Online payment</h3>'
+        f'<p class="sm"><span>Video calls are paid online, not in cash.</span> <b>{A.rupees(b["amount"])}</b></p>'
+        '<ol class="plsteps">'
+        '<li>Check your WhatsApp number.</li>'
+        '<li>Tap the green button. WhatsApp opens with your message already written. Just press Send.</li>'
+        '<li>The clinic sends you a QR code. Pay with any UPI app (Google Pay, PhonePe, Paytm).</li></ol>'
+        f'<label>Your WhatsApp number<input id="plqrph{bid}" inputmode="tel" maxlength="20" value="{esc(ph)}" '
+        'placeholder="10 digit number" autocomplete="tel"></label>'
+        f'<p class="sp-err sm" id="plqrerr{bid}" role="alert" hidden>Please write your WhatsApp number first.</p>'
+        f'<a class="btn plwa" id="plqrgo{bid}" href="{esc(url)}" target="_blank" rel="noopener">'
+        '<span aria-hidden="true">💳</span>&nbsp;<span>Online payment · get the QR code on WhatsApp</span></a>'
+        '<p class="muted sm">When the clinic gets your payment, this page shows “Paid”.</p></div>'
+        + QR_JS.replace("__ID__", str(bid)).replace("__MSG__", json.dumps(tmpl)).replace("__URL__", WA_URL)
+    )
+
+
 def cash_card(b):
     """Clinic visit, not confirmed yet (normally a clinic visit is confirmed the moment it is booked: auto_cash)."""
     if cash_only(b):
@@ -157,7 +222,8 @@ def owes_line(b):
     if b.get("paid_at"):
         return '<div class="muted sm">Paid to the clinic ✓</div>'
     if b["kind"] == "video":
-        return '<div class="muted sm">You did not pay in the app. The clinic will tell you how to pay.</div>'
+        return (f'<div class="sm"><span>💳 Pay online:</span> <b>{A.rupees(b["amount"])}</b> '
+                '<a class="link" href="#payqr">Get the QR code on WhatsApp</a></div>')
     return f'<div class="sm"><span>💵 Pay in cash at the clinic reception:</span> <b>{A.rupees(b["amount"])}</b></div>'
 
 
@@ -278,7 +344,7 @@ def staff_pay_line(b):
         if b.get("paid_at"):
             return '<div class="sm muted">Paid at the clinic ✓</div>'
         if b["kind"] == "video":
-            return f'<div class="sm"><span>📞 Confirmed on the phone ·</span> <b>{A.rupees(b["amount"])}</b> <span>not paid yet</span></div>'
+            return f'<div class="sm"><span>💳 Pays online (QR code on WhatsApp) ·</span> <b>{A.rupees(b["amount"])}</b> <span>not paid yet</span></div>'
         return f'<div class="sm"><span>💵 Pays cash at the clinic ·</span> <b>{A.rupees(b["amount"])}</b> <span>not paid yet</span></div>'
     if told_called(b):
         return '<div class="sm"><b>📞 The patient says they called the clinic.</b> <span>Confirm it when you have spoken to them.</span></div>'
@@ -315,6 +381,8 @@ A.CSS_PARTS.append(
     ".pltel{display:flex;justify-content:center;align-items:center;gap:10px;width:100%;margin:12px 0 4px;"
     "font-size:1.35rem;font-weight:700;letter-spacing:.5px;padding:14px 16px}"
     ".plafter{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}"
+    ".plwa{display:flex;justify-content:center;align-items:center;width:100%;margin:10px 0 4px;background:#1F8F4E;border-color:#1F8F4E;text-align:center}"
+    ".plwa:hover{background:#18753F;border-color:#18753F}"
 )
 
 HI_PAIRS = [
@@ -347,22 +415,35 @@ HI_PAIRS = [
     ("Tap below to confirm your appointment.", "अपॉइंटमेंट पक्की करने के लिए नीचे दबाएँ।"),
     ("✓ Confirm my appointment", "✓ मेरी अपॉइंटमेंट पक्की करें"),
     ("Booking started. Please confirm it below.", "बुकिंग शुरू हो गई। नीचे दबाकर पक्की करें।"),
-    ("Clinic visit: confirmed at once, pay in cash at the clinic when you come. Video call: after booking, call the clinic to confirm it.", "क्लिनिक विज़िट: तुरंत पक्की, पैसे क्लिनिक आने पर कैश में दें। वीडियो कॉल: बुकिंग के बाद पक्का करने के लिए क्लिनिक को फ़ोन करें।"),
-    ("Clinic visit: pay in cash at the clinic. Video call: call the clinic to confirm.", "क्लिनिक विज़िट: पैसे क्लिनिक पर कैश में दें। वीडियो कॉल: पक्का करने के लिए क्लिनिक को फ़ोन करें।"),
+    ("Clinic visit: confirmed at once, pay in cash at the clinic when you come. Video call: after booking, call the clinic to confirm it, then pay online.", "क्लिनिक विज़िट: तुरंत पक्की, पैसे क्लिनिक आने पर कैश में दें। वीडियो कॉल: बुकिंग के बाद पक्का करने के लिए क्लिनिक को फ़ोन करें, फिर पैसे ऑनलाइन दें।"),
+    ("Clinic visit: pay in cash at the clinic. Video call: call the clinic to confirm, then pay online.", "क्लिनिक विज़िट: पैसे क्लिनिक पर कैश में दें। वीडियो कॉल: पक्का करने के लिए क्लिनिक को फ़ोन करें, फिर पैसे ऑनलाइन दें।"),
     ("Choose the doctor and tap a free time. Your appointment is confirmed at once. Pay in cash at the clinic when you come. You can change the time later.",
      "डॉक्टर चुनें और कोई खाली समय दबाएँ। आपकी अपॉइंटमेंट तुरंत पक्की हो जाएगी। पैसे क्लिनिक आने पर कैश में दें। समय बाद में बदल सकते हैं।"),
-    ("This booking is not paid in the app. Clinic visit: pay in cash at the clinic. Video call: call the clinic to confirm.",
-     "इस बुकिंग के पैसे ऐप में नहीं देने हैं। क्लिनिक विज़िट: पैसे क्लिनिक पर कैश में दें। वीडियो कॉल: पक्का करने के लिए क्लिनिक को फ़ोन करें।"),
+    (NO_ONLINE_MSG,
+     "इस बुकिंग के पैसे ऐप में नहीं देने हैं। क्लिनिक विज़िट: पैसे क्लिनिक पर कैश में दें। वीडियो कॉल: पक्का करने के लिए क्लिनिक को फ़ोन करें, फिर QR कोड के लिए “ऑनलाइन पेमेंट” दबाएँ।"),
     ("Book a doctor", "डॉक्टर की बुकिंग"),
     ("Book clinic visits and video calls in a few taps.", "कुछ ही टैप में क्लिनिक विज़िट और वीडियो कॉल बुक करें।"),
-    ("Open Doctor, pick a doctor and a free time. A clinic visit is confirmed at once and you pay in cash at the clinic. For a video call, call the clinic to confirm it.",
-     "डॉक्टर वाले टैब में डॉक्टर और खाली समय चुनें। क्लिनिक विज़िट तुरंत पक्की हो जाती है और पैसे क्लिनिक पर कैश में देने हैं। वीडियो कॉल के लिए क्लिनिक को फ़ोन करके पक्का कराएँ।"),
-    ("Clinic visits: pay in cash at the clinic reception when you come. Video calls: call the clinic to confirm your call, and the clinic tells you how to pay.",
-     "क्लिनिक विज़िट: क्लिनिक आने पर रिसेप्शन पर कैश में पैसे दें। वीडियो कॉल: कॉल पक्की कराने के लिए क्लिनिक को फ़ोन करें, पैसे कैसे देने हैं यह क्लिनिक बताएगा।"),
-    ("Fees are shown before you book and are listed on the Pricing page. Clinic visits are paid in cash at the clinic. For video calls, the clinic tells you how to pay when you call. Cancellations and refunds follow our Refund and Cancellation Policy. If something goes wrong with a payment, send us a message from the Feedback page with your booking number.",
-     "फ़ीस बुकिंग से पहले दिखती है और Pricing पेज पर लिखी है। क्लिनिक विज़िट के पैसे क्लिनिक पर कैश में दिए जाते हैं। वीडियो कॉल के लिए फ़ोन करने पर क्लिनिक बताएगा कि पैसे कैसे दें। बुकिंग रद्द करने और पैसे वापसी के नियम हमारी Refund and Cancellation Policy में हैं। पैसों में कोई दिक्कत हो तो Feedback पेज से अपनी बुकिंग का नंबर लिखकर मैसेज भेजें।"),
+    ("Open Doctor, pick a doctor and a free time. A clinic visit is confirmed at once and you pay in cash at the clinic. For a video call, call the clinic to confirm it, then pay online with the QR code the clinic sends you on WhatsApp.",
+     "डॉक्टर वाले टैब में डॉक्टर और खाली समय चुनें। क्लिनिक विज़िट तुरंत पक्की हो जाती है और पैसे क्लिनिक पर कैश में देने हैं। वीडियो कॉल के लिए क्लिनिक को फ़ोन करके पक्का कराएँ, फिर क्लिनिक व्हाट्सऐप पर जो QR कोड भेजेगा, उससे पैसे ऑनलाइन दें।"),
+    ("Clinic visits: pay in cash at the clinic reception when you come. Video calls: call the clinic to confirm your call, then pay online: tap Online payment on your booking and the clinic sends you a QR code on WhatsApp.",
+     "क्लिनिक विज़िट: क्लिनिक आने पर रिसेप्शन पर कैश में पैसे दें। वीडियो कॉल: कॉल पक्की कराने के लिए क्लिनिक को फ़ोन करें, फिर पैसे ऑनलाइन दें: अपनी बुकिंग पर “ऑनलाइन पेमेंट” दबाएँ, क्लिनिक व्हाट्सऐप पर QR कोड भेजेगा।"),
+    ("Fees are shown before you book and are listed on the Pricing page. Clinic visits are paid in cash at the clinic. Video calls are paid online with a QR code that the clinic sends you on WhatsApp. Cancellations and refunds follow our Refund and Cancellation Policy. If something goes wrong with a payment, send us a message from the Feedback page with your booking number.",
+     "फ़ीस बुकिंग से पहले दिखती है और Pricing पेज पर लिखी है। क्लिनिक विज़िट के पैसे क्लिनिक पर कैश में दिए जाते हैं। वीडियो कॉल के पैसे ऑनलाइन दिए जाते हैं, उस QR कोड से जो क्लिनिक आपको व्हाट्सऐप पर भेजता है। बुकिंग रद्द करने और पैसे वापसी के नियम हमारी Refund and Cancellation Policy में हैं। पैसों में कोई दिक्कत हो तो Feedback पेज से अपनी बुकिंग का नंबर लिखकर मैसेज भेजें।"),
     ("Paid to the clinic ✓", "क्लिनिक को पैसे दे दिए ✓"),
-    ("You did not pay in the app. The clinic will tell you how to pay.", "आपने ऐप में पैसे नहीं दिए। पैसे कैसे देने हैं, यह क्लिनिक बताएगा।"),
+    ("💳 Pay online:", "💳 ऑनलाइन पैसे दें:"),
+    ("Get the QR code on WhatsApp", "व्हाट्सऐप पर QR कोड लें"),
+    ("💳 Online payment", "💳 ऑनलाइन पेमेंट"),
+    ("Video calls are paid online, not in cash.", "वीडियो कॉल के पैसे ऑनलाइन देने हैं, कैश में नहीं।"),
+    ("Check your WhatsApp number.", "अपना व्हाट्सऐप नंबर देख लें।"),
+    ("Tap the green button. WhatsApp opens with your message already written. Just press Send.",
+     "हरा बटन दबाएँ। व्हाट्सऐप खुलेगा, आपका मैसेज पहले से लिखा होगा। बस भेज दें।"),
+    ("The clinic sends you a QR code. Pay with any UPI app (Google Pay, PhonePe, Paytm).",
+     "क्लिनिक आपको QR कोड भेजेगा। किसी भी UPI ऐप (Google Pay, PhonePe, Paytm) से पैसे दें।"),
+    ("Your WhatsApp number", "आपका व्हाट्सऐप नंबर"),
+    ("10 digit number", "10 अंकों का नंबर"),
+    ("Please write your WhatsApp number first.", "पहले अपना व्हाट्सऐप नंबर लिखें।"),
+    ("Online payment · get the QR code on WhatsApp", "ऑनलाइन पेमेंट · व्हाट्सऐप पर QR कोड लें"),
+    ("When the clinic gets your payment, this page shows “Paid”.", "क्लिनिक को पैसे मिलते ही इस पेज पर “पैसे दिए” दिखेगा।"),
     ("💵 Pay in cash at the clinic reception:", "💵 क्लिनिक रिसेप्शन पर कैश में दें:"),
     ("💬 Chat with the doctor opens once the clinic has your payment.", "💬 क्लिनिक को पैसे मिलने के बाद डॉक्टर से चैट खुलेगी।"),
     ("Called", "फ़ोन किया"),
@@ -382,8 +463,8 @@ HI_PAIRS = [
     ("Pay online now", "अभी ऑनलाइन पैसे दें"),
     ("Choose the doctor and tap a free time. Then pay online, or choose to pay cash at the clinic. You can change the time later.",
      "डॉक्टर चुनें और खाली समय दबाएँ। फिर ऑनलाइन पैसे दें, या क्लिनिक पर कैश देना चुनें। समय बाद में बदल सकते हैं।"),
-    ("After booking, call the clinic and ask them to confirm your video call. You do not pay in the app.",
-     "बुकिंग के बाद क्लिनिक को फ़ोन करके वीडियो कॉल पक्की करवाएँ। ऐप में पैसे नहीं देने हैं।"),
+    ("After booking, call the clinic and ask them to confirm your video call. Then tap Online payment and the clinic sends you a QR code on WhatsApp.",
+     "बुकिंग के बाद क्लिनिक को फ़ोन करके वीडियो कॉल पक्की करवाएँ। फिर “ऑनलाइन पेमेंट” दबाएँ, क्लिनिक व्हाट्सऐप पर QR कोड भेजेगा।"),
     ("The clinic confirms it, and you get a message on this phone.", "क्लिनिक कॉल पक्की करता है, और इस फ़ोन पर मैसेज आता है।"),
     ("Clinic visit: pay online, or pay cash at the clinic. Video call: after booking, call the clinic to confirm it.",
      "क्लिनिक विज़िट: ऑनलाइन पैसे दें, या क्लिनिक पर कैश दें। वीडियो कॉल: बुकिंग के बाद क्लिनिक को फ़ोन करके पक्की करवाएँ।"),
@@ -394,7 +475,7 @@ HI_PAIRS = [
     # clinic side
     ("✓ Confirm video call", "✓ वीडियो कॉल पक्की करें"),
     ("Paid at the clinic ✓", "क्लिनिक पर पैसे मिल गए ✓"),
-    ("📞 Confirmed on the phone ·", "📞 फ़ोन पर पक्की ·"),
+    ("💳 Pays online (QR code on WhatsApp) ·", "💳 ऑनलाइन देंगे (व्हाट्सऐप पर QR कोड) ·"),
     ("not paid yet", "अभी पैसे नहीं मिले"),
     ("💵 Pays cash at the clinic ·", "💵 क्लिनिक पर कैश देंगे ·"),
     ("📞 The patient says they called the clinic.", "📞 मरीज़ कहते हैं कि उन्होंने क्लिनिक को फ़ोन किया।"),

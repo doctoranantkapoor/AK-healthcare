@@ -80,6 +80,7 @@ check("tells what to say: doctor, date, time, 'Please confirm my video call.'", 
       and "Please confirm my video call." in t and 'class="plsay"><b>Dr. Anil Kapoor</b>' in t)
 check("'I have called' button", f'action="/booking/{vid}/called"' in t and "✓ I have called" in t)
 check("call within 30 minutes note", "Please call within 30 minutes" in t)
+check("no online-payment card before the patient has called", 'id="payqr"' not in t and "wa.me" not in t)
 check("no pay button on a video booking", 'id="cfbtn"' not in t and "Pay first" not in t and "Pay by UPI" not in t and "Enter your UPI reference" not in t)
 check("chip: Call to confirm", 'class="chip warn">Call to confirm' in t)
 check("steps: Booked, Called, Confirmed, Video call", re.search(r"Booked.*Called.*Confirmed.*Video call", t, re.S) is not None)
@@ -121,6 +122,37 @@ t = G(p2, f"/booking/{vid}").text
 check("wait card", "Please wait for the clinic" in t and "Call 94152 32231 again" in t and "You will get a message on this phone" in t)
 check("chip: Waiting for the clinic", 'class="chip warn">Waiting for the clinic' in t)
 check("no UPI 'Payment sent' card for a phone booking", "Payment sent" not in t)
+# owner 2026-12-15: video calls are paid ONLINE (no cash): WhatsApp the clinic for a QR code, the message written for them
+check("wait card + '💳 Online payment' card", 'id="payqr"' in t and "<h3>💳 Online payment</h3>" in t
+      and "Video calls are paid online, not in cash." in t)
+check("online payment: the patient's WhatsApp number first (from the booking)",
+      f'<input id="plqrph{vid}" inputmode="tel"' in t and 'value="9876543211"' in t and "Your WhatsApp number" in t)
+check("online payment: the three steps", "Check your WhatsApp number." in t
+      and "Tap the green button. WhatsApp opens with your message already written. Just press Send." in t
+      and "The clinic sends you a QR code. Pay with any UPI app (Google Pay, PhonePe, Paytm)." in t)
+mw = re.search(r'id="plqrgo%d" href="([^"]+)"' % vid, t)
+wa = html.unescape(mw.group(1)) if mw else ""
+from urllib.parse import unquote
+msg = unquote(wa.split("?text=", 1)[1]) if "?text=" in wa else ""
+check("online payment: one green WhatsApp button to the clinic's number", wa.startswith("https://wa.me/919415232231?text=")
+      and 'class="btn plwa"' in t and "Online payment · get the QR code on WhatsApp" in t, wa[:120])
+want = PL.short_when(bk(vid))
+check("the WhatsApp message asks for the QR code with doctor, date and time, fee, number and booking",
+      "Please send me the QR code for the payment." in msg and "I want to pay online for my video call." in msg
+      and "Doctor: Dr. Anil Kapoor" in msg and f"Date and time: {want} (India time)" in msg and "Fee: ₹1,500" in msg
+      and "My number: 9876543211" in msg and f"Booking: AK-{vid:06d}" in msg, msg)
+check("the message has the patient's name", "Patient: New Patient" in msg, msg)
+check("the page's script puts the typed number in the message", "__PH__" in t and "My number: __PH__" in t
+      and "Please write your WhatsApp number first." in t and f'id="plqrerr{vid}" role="alert" hidden' in t)
+hi = s("tok-p2"); hi.cookies.set("akl", "hi")
+th = G(hi, f"/booking/{vid}").text
+mh = re.search(r'id="plqrgo%d" href="([^"]+)"' % vid, th)
+mhi = unquote(html.unescape(mh.group(1)).split("?text=", 1)[1]) if mh else ""
+check("in Hindi the WhatsApp message is Hindi", "कृपया पैसे देने के लिए QR कोड भेज दीजिए।" in mhi and "डॉक्टर: Dr. Anil Kapoor" in mhi
+      and "मेरा नंबर: 9876543211" in mhi and f"बुकिंग: AK-{vid:06d}" in mhi, mhi)
+check("Hindi message from the script too", json.dumps("मेरा नंबर: __PH__")[1:-1] in th)
+check("message function: no name line when there is no name", "Patient:" not in PL.qr_message({**bk(vid), "patient_name": ""}))
+check("message function: the number the patient typed", "My number: +9779812345678" in PL.qr_message(bk(vid), phone="+9779812345678"))
 P(p2, f"/booking/{vid}/confirm")
 check("the patient can't confirm it themselves", bk(vid)["status"] == "awaiting_confirmation", bk(vid)["status"])
 m = G(o1, "/manage").text
@@ -139,17 +171,21 @@ check("the patient gets '✅ Your video call is confirmed'", len(pu) == 1 and pu
       and pu[0]["url"] == f"/booking/{vid}", pushes())
 t = G(p2, f"/booking/{vid}").text
 check("patient page: confirmed, the call card, no number any more", 'class="chip good">Confirmed' in t and "94152 32231" not in t)
-check("patient page: no paying in the app, the clinic says how", "You did not pay in the app. The clinic will tell you how to pay." in t)
+check("patient page: 'Pay online' line + link to the QR card", "💳 Pay online:" in t and 'href="#payqr">Get the QR code on WhatsApp' in t)
+check("patient page: online payment card above the call card", 'id="payqr"' in t and t.index('id="payqr"') < t.index("Your video call is confirmed</h3>")
+      and "wa.me/919415232231?text=" in t)
+check("no cash for a video call", "Pay in cash" not in t.split('id="payqr"')[1].split("</div>")[0])
 check("no receipt before the money is in", f"/booking/{vid}/receipt" not in t)
 m = G(o1, "/manage").text
-check("/manage: 'Confirmed on the phone · not paid yet' + Payment received",
-      "📞 Confirmed on the phone ·" in m and f'action="/booking/{vid}/money-in"' in m and "💵 Payment received" in m)
+check("/manage: 'Pays online (QR code on WhatsApp) · not paid yet' + Payment received",
+      "💳 Pays online (QR code on WhatsApp) ·" in m and f'action="/booking/{vid}/money-in"' in m and "💵 Payment received" in m)
 P(p2, f"/booking/{vid}/money-in")
 check("the patient can't mark it paid", not bk(vid).get("paid_at"))
 r = P(s1, f"/booking/{vid}/money-in")
 check("reception: Payment received", "Payment saved" in toast(s1, r) and bk(vid).get("paid_at"), bk(vid))
 t = G(p2, f"/booking/{vid}").text
 check("patient page: paid to the clinic + receipt", "Paid to the clinic ✓" in t and f"/booking/{vid}/receipt" in t)
+check("paid: the online payment card is gone", 'id="payqr"' not in t and "wa.me" not in t)
 rc = G(p2, f"/booking/{vid}/receipt").text
 check("receipt: paid to the clinic", "Paid to the clinic" in rc and "Online payment" not in rc)
 check("payments list has it", f"/booking/{vid}/receipt" in G(p2, "/payments").text)
@@ -248,17 +284,24 @@ check("confirm for a time that has passed: refused", "This time has passed." in 
 t = G(p1, "/telehealth").text
 check("/telehealth: 'Book the video call' (not 'Continue to payment')", "Book the video call" in t and "Continue to payment" not in t)
 check("/telehealth: how it works says call the clinic, no paying in the app",
-      "After booking, call the clinic and ask them to confirm your video call. You do not pay in the app." in t)
+      "After booking, call the clinic and ask them to confirm your video call. Then tap Online payment and the clinic sends you a QR code on WhatsApp." in t)
 t = G(p1, "/visits").text
 check("/visits: 'Book this time', confirmed at once, cash at the clinic", "Book this time" in t
-      and "Your appointment is confirmed at once. Pay in cash at the clinic when you come." in t and "pay online" not in t.lower())
-check("/visits fees card", "Clinic visit: pay in cash at the clinic. Video call: call the clinic to confirm." in t)
-CT = "Clinic visit: confirmed at once, pay in cash at the clinic when you come. Video call: after booking, call the clinic to confirm it."
+      and "Your appointment is confirmed at once. Pay in cash at the clinic when you come." in t
+      and "pay online" not in t.lower().replace("video call: call the clinic to confirm, then pay online.", ""))
+check("/visits fees card", "Clinic visit: pay in cash at the clinic. Video call: call the clinic to confirm, then pay online." in t)
+CT = "Clinic visit: confirmed at once, pay in cash at the clinic when you come. Video call: after booking, call the clinic to confirm it, then pay online."
 check("doctor page answer", CT in G(s(), "/doctors/anil").text)
 check("front page step", CT in G(s(), "/").text)
-check("/pricing: how to pay", "Clinic visits: pay in cash at the clinic reception when you come." in G(s(), "/pricing").text)
-check("/help: how do I book", "A clinic visit is confirmed at once and you pay in cash at the clinic." in G(p1, "/help").text)
-check("/terms: payments", "Clinic visits are paid in cash at the clinic." in G(s(), "/terms").text)
+t = G(s(), "/pricing").text
+check("/pricing: how to pay", "Clinic visits: pay in cash at the clinic reception when you come." in t
+      and "then pay online: tap Online payment on your booking and the clinic sends you a QR code on WhatsApp." in t)
+t = G(p1, "/help").text
+check("/help: how do I book", "A clinic visit is confirmed at once and you pay in cash at the clinic." in t
+      and "then pay online with the QR code the clinic sends you on WhatsApp." in t)
+t = G(s(), "/terms").text
+check("/terms: payments", "Clinic visits are paid in cash at the clinic." in t
+      and "Video calls are paid online with a QR code that the clinic sends you on WhatsApp." in t)
 check("/about: no 'pay online'", "and pay online" not in G(s(), "/about").text)
 
 # ---------------------------------------------------------------- Hindi
@@ -291,8 +334,8 @@ P(p2, f"/booking/{v3}/called")
 out = subprocess.run(["node", js], capture_output=True, text=True, timeout=120,
                      env=dict(os.environ, HI_PAGES=json.dumps([[f"/booking/{v3}", "tok-p2"]]))).stdout.strip()
 page, _, left = out.partition(" ")
-rest = json.loads(left.strip() or "[]") if out else ["(no output)"]
-check("Hindi wait card: no English left", not rest, rest)
+rest = [w for w in json.loads(left.strip() or "[]") if not skip(w)] if out else ["(no output)"]  # skip: UPI app names
+check("Hindi wait card and online payment card: no English left", not rest, rest)
 
 print(f"\n{ok} passed, {fail} failed")
 sys.exit(1 if fail else 0)
