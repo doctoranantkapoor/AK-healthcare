@@ -124,6 +124,9 @@ technical jargon in progress messages (the owner could not follow "the booking r
   need the owner's Meta WhatsApp Business Platform account (per-message fees): suggested, not built.
 - **ABHA Scan and Share: not built.** It needs ABDM sandbox keys for the clinic (HFR IN0911572051 and both HPR IDs exist)
   and then ABDM certification, or a ready ABDM HMIS such as C-DAC eSushrut@Clinic. Told the owner the steps.
+  **Owner 2026-12-15: "We will not use ABDM or ABHA."** The clinic has no ABDM keys: don't build or suggest ABDM
+  linking, Scan and Share or ABHA features any more (improvement runs too). The existing optional "My ABHA number"
+  box (/abha) stays as it is unless the owner asks to remove it.
 - Test: `tests/test_scans.py` (81, incl. a Hindi scan of /scans, /clinic and /clinic/settings). Harness fakes
   `scan_bookings` (RLS + trigger rules), `scan_busy` and the clinic settings row. The SQL was tried on a local Postgres first.
 
@@ -399,7 +402,8 @@ Migration `20261203140000_abha_insurance_articles_mind_food` (applied). Every ne
 - **ABHA** `/abha`: number (14 digits, shown 91-1234-5678-9012) and address (`@abdm`) on `profiles`; shown on the emergency
   card, the report for my doctor and claim papers; explainer + link to abha.abdm.gov.in. Real ABDM linking needs HFR (clinic),
   HPR (both doctors) and ABDM sandbox keys (owner pastes them into Vercel), not built yet. HFR and HPR IDs now exist
-  (see "The clinic" under App stores); only the ABDM sandbox keys are missing.
+  (see "The clinic" under App stores); only the ABDM sandbox keys are missing. **Dropped by the owner 2026-12-15 ("We
+  will not use ABDM or ABHA"): no ABDM linking will be built.**
 - **Insurance** `/insurance` (`insurance_policies`, max 10): records only, **the app never sells insurance** (IRDAI).
   On the emergency card. `/insurance/claim` = printable claim papers (paid bookings, receipt numbers, diagnosis, medicines,
   tests, total, ABHA, policy). Sums use Indian grouping (`inr()`: ₹5,00,000).
