@@ -1073,6 +1073,8 @@ def upcoming_card(mine):
   act = (f'<a class="btn" href="/booking/{b["id"]}#callnow">📞 Call to confirm</a>' if ak_paylater.by_phone(b)
          else f'<a class="btn" href="/booking/{b["id"]}#cash">✓ Confirm my appointment</a>' if ak_paylater.cash_only(b)
          else f'<a class="btn" href="/booking/{b["id"]}">Pay now</a>')
+ elif ak_paylater.told_called(b) and not ak_paylater.said_paid(b):
+  act = f'<a class="btn" href="/booking/{b["id"]}#payqr">💳 Pay online</a>'
  elif b["status"] == "confirmed" and b["kind"] == "video":
   opens, closes = ak_calls.call_window(b)
   if opens <= now() <= closes and not ak_calls.booking_done(b["id"]):
@@ -1593,7 +1595,7 @@ def telehealth_page():
  "<li>The call happens inside this app, not on your phone line.</li>"
  "<li>Tap a free day and time.</li>"
  + (("<li>After booking, call the clinic and ask them to confirm your video call. Then tap Online payment and the clinic sends you a QR code on WhatsApp.</li>"
-     "<li>The clinic confirms it, and you get a message on this phone.</li>") if ak_paylater.VIDEO_BY_PHONE else
+     "<li>The reception checks your payment and confirms your call. You get a message on this phone.</li>") if ak_paylater.VIDEO_BY_PHONE else
     ("<li>Pay online with UPI, card or net banking.</li>" if (ONLINE or CF_ON) else "<li>Pay the fixed amount by UPI (scan the QR code or use a UPI app).</li>")
     + ("<li>Your call is confirmed as soon as the payment goes through.</li>" if (ONLINE or CF_ON) else "<li>The clinic checks your payment and confirms the call.</li>"))
  + "<li>At your time, open the booking and tap <b>Start video call</b>. The doctor answers inside the app.</li></ol>"
@@ -1664,7 +1666,8 @@ def booking_page(bid):
   if b["kind"] == "appointment":
    main += ak_paylater.cash_card(b)  # owner 2026-12-15: "cash on clinic visit"
  elif ak_paylater.told_called(b):
-  main = ak_paylater.wait_card(b) + ak_paylater.qr_card(b)  # owner 2026-12-15: video calls are paid online (QR on WhatsApp)
+  # owner 2026-12-15: video calls are paid online (QR code on WhatsApp), then "I have paid", then wait for the reception
+  main = ak_paylater.wait_card(b) if ak_paylater.said_paid(b) else ak_paylater.qr_card(b)
  elif st == "awaiting_confirmation":
   main = (
  '<div class="card"><h3>Payment sent</h3>'
@@ -1830,7 +1833,7 @@ def razorpay_webhook():
 @authed
 def booking_paid(bid):
  bk = own_booking(bid)
- if bk and bk["status"] == "awaiting_payment" and ak_paylater.no_online(bk):
+ if bk and ak_paylater.no_online(bk) and (bk["status"] == "awaiting_payment" or ak_paylater.told_called(bk)):
   return go(f"/booking/{bid}", ak_paylater.NO_ONLINE_MSG, True)
  utr = re.sub(r"[^A-Za-z0-9]", "", request.form.get("utr", ""))[:40]
  if len(utr) < 6:
@@ -1879,6 +1882,8 @@ def booking_confirm(bid):
  b = rows[0] if rows else None
  if not b:
   return go("/manage", "Booking not found.", True)
+ if ak_paylater.confirm_paid_video(b):  # video call: the reception got the payment, so the call is confirmed (owner 2026-12-15)
+  return go("/manage", "Payment saved. Video call confirmed")
  later = ak_paylater.no_online(b) and not b.get("utr") and not b.get("paid_at")  # confirmed on the phone / cash at the clinic: paid later
  was = b["status"]
  db_update("bookings", bid, {"status": "confirmed", **({"pay_later": True} if later else {})})
@@ -1889,7 +1894,8 @@ def staff_card(b, bits=None):
  s = svc_of(b)
  confirm = ""
  if b["status"] in ("awaiting_confirmation", "awaiting_payment"):
-  confirm = f'<form class="inline" method="post" action="/booking/{b["id"]}/confirm"><button class="btn sm">{ak_paylater.staff_confirm_label(b)}</button></form>'
+  ask = " onsubmit=\"return confirm('Has the patient paid?')\"" if ak_paylater.by_phone(b) and not b.get("paid_at") else ""
+  confirm = f'<form class="inline" method="post" action="/booking/{b["id"]}/confirm"{ask}><button class="btn sm">{ak_paylater.staff_confirm_label(b)}</button></form>'
  confirm += ak_paylater.staff_money_btn(b)  # "Payment received" for cash at the clinic / video calls confirmed on the phone
  join = ""
  if b["kind"] == "video" and b["status"] == "confirmed":
@@ -2050,7 +2056,8 @@ def manage():
  )
  pay_how = "Online payments are confirmed automatically." if CF_ON else "Check each payment in GPay, then confirm."
  if ak_paylater.VIDEO_BY_PHONE:
-  pay_how += " When a patient calls about a video call, tap Confirm video call. When a patient pays at the clinic, tap Payment received."
+  pay_how += ("</span> <span>Video calls: when the patient's payment comes in (QR code on WhatsApp), tap Payment received · confirm video call."
+              "</span> <span>When a patient pays at the clinic, tap Payment received.")
  body = (
  "<h2>Clinic dashboard</h2>"
  + strip
@@ -3985,7 +3992,7 @@ details.card[open]{border-color:#E2A6BA}
 .bk-t small{display:block;font-size:11px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.06em}
 .bk-t b{font-size:15px;white-space:nowrap}
 .soon{display:flex;align-items:center;gap:7px;background:#FCF1F3;color:#6E1534;border-radius:12px;padding:9px 12px;font-size:14px}.soon svg{width:18px;height:18px;flex:none}
-.steps4{list-style:none;margin:2px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.steps4{list-style:none;margin:2px 0 0;padding:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
 .steps4 li{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#AC959D;position:relative;text-align:center}
 .steps4 li::before{content:"";position:absolute;top:9px;right:50%;width:100%;height:3px;background:#ECDDDE}
 .steps4 li:first-child::before{display:none}

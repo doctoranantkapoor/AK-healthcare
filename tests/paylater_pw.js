@@ -6,6 +6,32 @@ const out = {};
 (async () => {
   const b = await chromium.launch();
   const ck = [{ name: 'who', value: WHO, url: BASE }, { name: 'at', value: 'x', url: BASE }, { name: 'aklq', value: '1', url: BASE }];
+  if (process.env.MODE === 'paid') {
+    // MODE=paid: after "I have called", "✓ I have paid" stays hidden until the green WhatsApp button is tapped (no wait)
+    const c = await b.newContext({ viewport: { width: 390, height: 844 }, timezoneId: 'Asia/Kolkata' });
+    await c.addCookies(ck);
+    const pg = await c.newPage();
+    await pg.goto(BASE + '/booking/' + BID, { waitUntil: 'networkidle' });
+    const vis = (id) => pg.evaluate((x) => { const e = document.getElementById(x); return !!e && !e.hidden && e.offsetParent !== null; }, id);
+    // count real openings of WhatsApp without leaving the test server (the page's own click handler runs first)
+    await pg.evaluate((id) => { window.__opened = 0; document.getElementById('plqrgo' + id).addEventListener('click', (e) => {
+      if (!e.defaultPrevented) window.__opened++; e.preventDefault(); }); }, BID);
+    out.start = await vis('plpaid' + BID);
+    await pg.fill('#plqrph' + BID, '');
+    await pg.click('#plqrgo' + BID);
+    out.empty = await vis('plpaid' + BID);
+    out.err = await vis('plqrerr' + BID);
+    out.opened0 = await pg.evaluate(() => window.__opened);
+    await pg.fill('#plqrph' + BID, '98765 43211');
+    await pg.click('#plqrgo' + BID);
+    out.tapped = await vis('plpaid' + BID);
+    out.opened = await pg.evaluate(() => window.__opened);
+    await pg.reload({ waitUntil: 'networkidle' });
+    out.reload = await vis('plpaid' + BID);
+    await c.close(); await b.close();
+    console.log(JSON.stringify(out));
+    return;
+  }
   const state = async (pg) => pg.evaluate((id) => {
     const vis = (e) => !!e && !e.hidden && getComputedStyle(e).display !== 'none' && e.offsetParent !== null;
     return { after: vis(document.getElementById('plafter' + id)), hint: vis(document.getElementById('plhint' + id)),

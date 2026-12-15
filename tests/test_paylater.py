@@ -1,7 +1,8 @@
 """Pay later (owner 2026-12-15): cash at the clinic for clinic visits, and video calls confirmed on the phone.
 Video call: booked -> NOT sent to pay; the page shows 94152 32231 with a Call button and what to say; "I have called" ->
-waiting for the clinic (+ push to the owners); the clinic taps "Confirm video call" on /manage (+ push to the patient);
-"Payment received" later opens the receipt, stars and chat. Clinic visit: never paid online; confirmed the moment it is
+"💳 Online payment" (WhatsApp for the QR code; "✓ I have paid" shows once WhatsApp is tapped) (+ push to the owners);
+"I have paid" -> wait for the reception; the reception taps "💵 Payment received · confirm video call" on /manage
+(confirmed + paid, + push to the patient), which opens the receipt, stars and chat. Clinic visit: never paid online; confirmed the moment it is
 booked (choose_cash), paid in cash at reception. The database rules are in the migration (checked here as
 text; they were run on a local Postgres copy before going live). Hindi for every new line.
 Run with NEWF=1 (EXTRA bookings: 2 = Test Patient's unpaid clinic visit with Dr. Siddharth tomorrow)."""
@@ -112,24 +113,33 @@ for pg in ("/telehealth", "/visits", "/doctor", "/clinic", "/doctors/anil", "/co
 check("someone else can't say they called", "Booking not found." in toast(p1, P(p1, f"/booking/{vid}/called")))
 clear_pushes()
 r = P(p2, f"/booking/{vid}/called")
-check("'I have called' -> wait for the clinic", "Please wait until the clinic confirms your video call." in toast(p2, r))
+check("'I have called' -> now pay online", PL.CALLED_MSG in toast(p2, r) and r.headers.get("Location", "").endswith("#payqr"), r.headers.get("Location"))
 check("status: waiting for the clinic", bk(vid)["status"] == "awaiting_confirmation", bk(vid)["status"])
-pu = [x for x in pushes() if x.get("who") == "owners" and "Video call to confirm" in x.get("title", "")]
-check("every owner gets 'Video call to confirm'", len(pu) == 1 and "New Patient" in pu[0]["body"] and pu[0]["url"] == "/manage#m-confirm", pushes())
+pu = [x for x in pushes() if x.get("who") == "owners" and "Video call booked" in x.get("title", "")]
+check("every owner gets 'Video call booked' (they will ask for the QR code)", len(pu) == 1 and "New Patient" in pu[0]["body"]
+      and "QR code on WhatsApp" in pu[0]["body"] and pu[0]["url"] == "/manage#m-confirm", pushes())
 r = P(p2, f"/booking/{vid}/called")
-check("pressing again sends no second push", len([x for x in pushes() if "Video call to confirm" in x.get("title", "")]) == 1)
+check("pressing again sends no second push", len([x for x in pushes() if "Video call booked" in x.get("title", "")]) == 1)
 t = G(p2, f"/booking/{vid}").text
-check("wait card", "Please wait for the clinic" in t and "Call 94152 32231 again" in t and "You will get a message on this phone" in t)
-check("chip: Waiting for the clinic", 'class="chip warn">Waiting for the clinic' in t)
+check("chip: Pay online", 'class="chip warn">Pay online' in t)
 check("no UPI 'Payment sent' card for a phone booking", "Payment sent" not in t)
+check("no 'wait' card yet: the next step is paying", 'id="paidwait"' not in t and "Please wait for the reception" not in t)
+home = G(p2, "/").text
+check("home: upcoming card says Pay online", f'href="/booking/{vid}#payqr">💳 Pay online' in home)
 # owner 2026-12-15: video calls are paid ONLINE (no cash): WhatsApp the clinic for a QR code, the message written for them
-check("wait card + '💳 Online payment' card", 'id="payqr"' in t and "<h3>💳 Online payment</h3>" in t
+check("'💳 Online payment' card", 'id="payqr"' in t and "<h3>💳 Online payment</h3>" in t
       and "Video calls are paid online, not in cash." in t)
+check("online payment: thanks for calling, confirmed once the reception gets the money",
+      "Thank you for calling the clinic. Now pay online. Your video call is confirmed once the reception gets your payment." in t)
 check("online payment: the patient's WhatsApp number first (from the booking)",
       f'<input id="plqrph{vid}" inputmode="tel"' in t and 'value="9876543211"' in t and "Your WhatsApp number" in t)
-check("online payment: the three steps", "Check your WhatsApp number." in t
+check("online payment: the steps", "Check your WhatsApp number." in t
       and "Tap the green button. WhatsApp opens with your message already written. Just press Send." in t
-      and "The clinic sends you a QR code. Pay with any UPI app (Google Pay, PhonePe, Paytm)." in t)
+      and "The clinic sends you a QR code. Pay with any UPI app (Google Pay, PhonePe, Paytm)." in t
+      and "Then come back here and tap “I have paid”." in t)
+check("'I have paid' button (shown by the page's script once WhatsApp is opened)", f'<div class="plafter" id="plpaid{vid}">' in t
+      and f'action="/booking/{vid}/i-paid"><button class="btn">✓ I have paid</button>' in t and "Have you paid?" in t
+      and '"akwa-"+id' in t and "p.hidden=true" in t)
 mw = re.search(r'id="plqrgo%d" href="([^"]+)"' % vid, t)
 wa = html.unescape(mw.group(1)) if mw else ""
 from urllib.parse import unquote
@@ -153,44 +163,101 @@ check("in Hindi the WhatsApp message is Hindi", "कृपया पैसे �
 check("Hindi message from the script too", json.dumps("मेरा नंबर: __PH__")[1:-1] in th)
 check("message function: no name line when there is no name", "Patient:" not in PL.qr_message({**bk(vid), "patient_name": ""}))
 check("message function: the number the patient typed", "My number: +9779812345678" in PL.qr_message(bk(vid), phone="+9779812345678"))
+pw = subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "paylater_pw.js")], capture_output=True,
+                    text=True, timeout=120, env=dict(os.environ, BID=str(vid), WHO="tok-p2", MODE="paid"))
+try:
+    sp = json.loads(pw.stdout.strip().splitlines()[-1])
+except Exception:
+    sp = {}
+check("browser: 'I have paid' hidden until WhatsApp is opened", sp.get("start") is False, (sp, pw.stderr[-400:]))
+check("browser: no number -> WhatsApp does not open, the note shows, still hidden", sp.get("empty") is False and sp.get("err") is True
+      and sp.get("opened0") == 0, sp)
+check("browser: 'I have paid' shows the moment the green button is tapped (no wait)", sp.get("tapped") is True and sp.get("opened") == 1, sp)
+check("browser: still there after reloading the page", sp.get("reload") is True, sp)
 P(p2, f"/booking/{vid}/confirm")
 check("the patient can't confirm it themselves", bk(vid)["status"] == "awaiting_confirmation", bk(vid)["status"])
 m = G(o1, "/manage").text
 part = m.split('id="m-confirm"')[1].split('id="m-waiting"')[0] if 'id="m-confirm"' in m else ""
-check("/manage: in 'To confirm' with 'Confirm video call'", f'/booking/{vid}/confirm"><button class="btn sm">✓ Confirm video call' in part, part[:300])
-check("/manage: says the patient called", "📞 The patient says they called the clinic." in part)
+ASK = "onsubmit=\"return confirm('Has the patient paid?')\""
+check("/manage: in 'To confirm' with one button 'Payment received · confirm video call' (asks first)",
+      f'/booking/{vid}/confirm" {ASK}><button class="btn sm">💵 Payment received · confirm video call' in part, part[:400])
+check("/manage: says the patient called and will pay on WhatsApp", "📞 The patient says they called the clinic." in part
+      and "They will ask for the QR code on WhatsApp and pay online. When the money comes, tap Payment received." in part)
 check("/manage group names", ">To confirm</span>" in m and ">Waiting for the patient</span>" in m and "Payment to confirm" not in m)
-check("/manage: how-to line for staff", "tap Confirm video call" in m and "tap Payment received" in m)
+check("/manage: how-to line for staff", "tap Payment received · confirm video call." in m and "When a patient pays at the clinic, tap Payment received." in m)
+# "I have paid" (owner 2026-12-15: "after he says I have paid ... wait ... when the reception will confirm ... then only
+# your video call will be confirmed")
+check("someone else can't say they paid", "Booking not found." in toast(p1, P(p1, f"/booking/{vid}/i-paid")))
+clear_pushes()
+r = P(p2, f"/booking/{vid}/i-paid")
+check("'I have paid' -> wait for the reception", PL.PAID_MSG in toast(p2, r))
+b = bk(vid)
+check("saved on the booking, still waiting for the reception", b["utr"] == f"WAQRPAID{vid}" and b["status"] == "awaiting_confirmation"
+      and not b.get("paid_at"), b)
+pu = [x for x in pushes() if x.get("who") == "owners" and "Video call payment to check" in x.get("title", "")]
+check("every owner gets 'Video call payment to check'", len(pu) == 1 and "₹1,500" in pu[0]["body"] and "Payment received" in pu[0]["body"]
+      and pu[0]["url"] == "/manage#m-confirm", pushes())
+P(p2, f"/booking/{vid}/i-paid")
+check("pressing again sends no second push", len([x for x in pushes() if "Video call payment to check" in x.get("title", "")]) == 1)
+t = G(p2, f"/booking/{vid}").text
+check("wait card: the reception checks, then the call is confirmed", 'id="paidwait"' in t and "⏳ Please wait for the reception" in t
+      and "Thank you. The reception will check your payment. Your video call is confirmed once the reception confirms that you have paid." in t
+      and "You will get a message on this phone when it is confirmed." in t and "Call 94152 32231 again" in t)
+check("no payment card any more, no 'I have paid'", 'id="payqr"' not in t and "✓ I have paid" not in t)
+check("chip: Waiting for the reception", 'class="chip warn">Waiting for the reception' in t)
+check("steps: Booked, Called, Paid, Confirmed, Video call", re.search(r"Booked.*Called.*Paid.*Confirmed.*Video call", t, re.S) is not None)
+r = P(p2, f"/booking/{vid}/paid", {"utr": "123456789012"})
+check("the old UPI form can't overwrite it", PL.NO_ONLINE_MSG in toast(p2, r) and bk(vid)["utr"] == f"WAQRPAID{vid}", bk(vid).get("utr"))
+m = G(o1, "/manage").text
+part = m.split('id="m-confirm"')[1].split('id="m-waiting"')[0] if 'id="m-confirm"' in m else ""
+check("/manage: 'The patient says they paid on WhatsApp'", "💳 The patient says they paid on WhatsApp." in part
+      and "Check the payment, then tap Payment received." in part and "💵 Payment received · confirm video call" in part
+      and f"WAQRPAID{vid}" not in m, part[:400])
 clear_pushes()
 r = P(o1, f"/booking/{vid}/confirm")
-check("clinic confirms: 'Video call confirmed'", "Video call confirmed" in toast(o1, r))
+check("reception confirms: 'Payment saved. Video call confirmed'", "Payment saved. Video call confirmed" in toast(o1, r))
 b = bk(vid)
-check("confirmed and marked pay later", b["status"] == "confirmed" and b.get("pay_later") is True and not b.get("paid_at"), b)
+check("confirmed AND paid in one step", b["status"] == "confirmed" and b.get("pay_later") is True and b.get("paid_at"), b)
 pu = [x for x in pushes() if x.get("who") == P2]
-check("the patient gets '✅ Your video call is confirmed'", len(pu) == 1 and pu[0]["title"] == "✅ Your video call is confirmed"
+check("the patient gets '✅ Your video call is confirmed' + 'We got your payment.'", len(pu) == 1
+      and pu[0]["title"] == "✅ Your video call is confirmed" and pu[0]["body"].startswith("We got your payment. Dr. Anil Kapoor")
       and pu[0]["url"] == f"/booking/{vid}", pushes())
 t = G(p2, f"/booking/{vid}").text
-check("patient page: confirmed, the call card, no number any more", 'class="chip good">Confirmed' in t and "94152 32231" not in t)
-check("patient page: 'Pay online' line + link to the QR card", "💳 Pay online:" in t and 'href="#payqr">Get the QR code on WhatsApp' in t)
-check("patient page: online payment card above the call card", 'id="payqr"' in t and t.index('id="payqr"') < t.index("Your video call is confirmed</h3>")
-      and "wa.me/919415232231?text=" in t)
-check("no cash for a video call", "Pay in cash" not in t.split('id="payqr"')[1].split("</div>")[0])
-check("no receipt before the money is in", f"/booking/{vid}/receipt" not in t)
-m = G(o1, "/manage").text
-check("/manage: 'Pays online (QR code on WhatsApp) · not paid yet' + Payment received",
-      "💳 Pays online (QR code on WhatsApp) ·" in m and f'action="/booking/{vid}/money-in"' in m and "💵 Payment received" in m)
-P(p2, f"/booking/{vid}/money-in")
-check("the patient can't mark it paid", not bk(vid).get("paid_at"))
-r = P(s1, f"/booking/{vid}/money-in")
-check("reception: Payment received", "Payment saved" in toast(s1, r) and bk(vid).get("paid_at"), bk(vid))
-t = G(p2, f"/booking/{vid}").text
+check("patient page: confirmed, the call card, no number, no WhatsApp", 'class="chip good">Confirmed' in t and "94152 32231" not in t
+      and "Your video call is confirmed</h3>" in t and 'id="payqr"' not in t and "wa.me" not in t)
 check("patient page: paid to the clinic + receipt", "Paid to the clinic ✓" in t and f"/booking/{vid}/receipt" in t)
-check("paid: the online payment card is gone", 'id="payqr"' not in t and "wa.me" not in t)
 rc = G(p2, f"/booking/{vid}/receipt").text
-check("receipt: paid to the clinic", "Paid to the clinic" in rc and "Online payment" not in rc)
+check("receipt: paid to the clinic, no marker shown", "Paid to the clinic" in rc and "Online payment" not in rc and "WAQRPAID" not in rc)
 check("payments list has it", f"/booking/{vid}/receipt" in G(p2, "/payments").text)
 m = G(o1, "/manage").text
-check("/manage: 'Paid at the clinic', no button any more", "Paid at the clinic ✓" in m and f'/booking/{vid}/money-in' not in m)
+check("/manage: 'Paid online (QR code on WhatsApp) ✓', no buttons any more", "Paid online (QR code on WhatsApp) ✓" in m
+      and f'/booking/{vid}/money-in' not in m and f'/booking/{vid}/confirm"' not in m)
+r = P(p2, f"/booking/{vid}/i-paid")
+check("'I have paid' after it is confirmed changes nothing", PL.PAID_MSG in toast(p2, r) and bk(vid)["utr"] == f"WAQRPAID{vid}")
+
+# an older video call the clinic confirmed before it was paid: the QR card stays above the call card until "Payment received"
+r = P(p2, "/book", {"service": "video", "phone": "9876543211", "slot": f"{tom}T16:30"})
+v4 = int(re.search(r"/booking/(\d+)", r.headers["Location"]).group(1))
+setb(v4, status="confirmed", pay_later=True)
+t = G(p2, f"/booking/{v4}").text
+check("older confirmed, unpaid call: 'Pay online' line + link to the QR card", "💳 Pay online:" in t and 'href="#payqr">Get the QR code on WhatsApp' in t)
+check("older confirmed, unpaid call: QR card above the call card, no 'I have paid' (the reception checks)", 'id="payqr"' in t
+      and t.index('id="payqr"') < t.index("Your video call is confirmed</h3>") and "wa.me/919415232231?text=" in t
+      and "✓ I have paid" not in t and "When the clinic gets your payment, this page shows “Paid”." in t)
+check("no cash for a video call", "Pay in cash" not in t.split('id="payqr"')[1].split("</div>")[0])
+check("no receipt before the money is in", f"/booking/{v4}/receipt" not in t)
+r = P(p2, f"/booking/{v4}/i-paid")
+check("'I have paid' can't change a confirmed booking", bk(v4).get("utr") in (None, ""), bk(v4))
+m = G(o1, "/manage").text
+check("/manage: 'Pays online (QR code on WhatsApp) · not paid yet' + Payment received",
+      "💳 Pays online (QR code on WhatsApp) ·" in m and f'action="/booking/{v4}/money-in"' in m and "💵 Payment received" in m)
+P(p2, f"/booking/{v4}/money-in")
+check("the patient can't mark it paid", not bk(v4).get("paid_at"))
+r = P(s1, f"/booking/{v4}/money-in")
+check("reception: Payment received", "Payment saved" in toast(s1, r) and bk(v4).get("paid_at"), bk(v4))
+t = G(p2, f"/booking/{v4}").text
+check("paid: the online payment card is gone, receipt there", 'id="payqr"' not in t and "wa.me" not in t and f"/booking/{v4}/receipt" in t)
+P(p2, f"/booking/{v4}/cancel")
 
 # someone else took the time before the patient called
 r = P(p2, "/book", {"service": "video", "phone": "9876543211", "slot": f"{tom}T15:00"})
@@ -330,12 +397,13 @@ for line in lines:
     page, _, left = line.partition(" ")
     rest = [w for w in json.loads(left.strip() or "[]") if not skip(w)]
     check(f"Hindi page {page}: no English left", not rest, rest)
-P(p2, f"/booking/{v3}/called")
-out = subprocess.run(["node", js], capture_output=True, text=True, timeout=120,
-                     env=dict(os.environ, HI_PAGES=json.dumps([[f"/booking/{v3}", "tok-p2"]]))).stdout.strip()
-page, _, left = out.partition(" ")
-rest = [w for w in json.loads(left.strip() or "[]") if not skip(w)] if out else ["(no output)"]  # skip: UPI app names
-check("Hindi wait card and online payment card: no English left", not rest, rest)
+for step, name in (("called", "online payment card"), ("i-paid", "wait-for-the-reception card")):
+    P(p2, f"/booking/{v3}/{step}")
+    out = subprocess.run(["node", js], capture_output=True, text=True, timeout=120,
+                         env=dict(os.environ, HI_PAGES=json.dumps([[f"/booking/{v3}", "tok-p2"]]))).stdout.strip()
+    page, _, left = out.partition(" ")
+    rest = [w for w in json.loads(left.strip() or "[]") if not skip(w)] if out else ["(no output)"]  # skip: UPI app names
+    check(f"Hindi {name}: no English left", not rest, rest)
 
 print(f"\n{ok} passed, {fail} failed")
 sys.exit(1 if fail else 0)
