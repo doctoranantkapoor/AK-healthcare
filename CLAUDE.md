@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`) and `crawl.js` (every page in Chromium; ~2,670 pages, about 10 minutes, limit 900 s since 15 Dec) → "ALL PASSED".
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans` and `crawl.js` (every page in Chromium; ~2,670 pages, about 10 minutes, limit 900 s since 15 Dec) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
@@ -88,7 +88,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
   (public; Doctor tab): what the clinic has (`services()`: Doctor's check-up with Dr. Anil, Teeth with Dr. Siddharth,
   X-ray, Ultrasound; facts only from the registration board), "Ask about X-ray and ultrasound at the clinic. Your doctor
   may also ask for one at your visit.", Book a clinic visit, address + Google Maps + Share, booking times, Add a report,
-  registration/HFR, Call 112. **No prices and no booking of scans** (owner's decision; suggested in the report).
+  registration/HFR, Call 112. (Prices and scan booking came the same day, see the next section.)
 - Linked from: the front page ("At Kapoor Clinic" section after the doctors, `front_section()`), the /doctor hub row
   "Our clinic" (`HUB_ROW`, right after My bookings), /about and /contact (`ABOUT_CLINIC`), the doctor page's clinic
   card, and **Directions to the clinic** (`DIRECTIONS_BTN`) on a confirmed, upcoming clinic-visit booking (not on an
@@ -97,6 +97,35 @@ technical jargon in progress messages (the owner could not follow "the booking r
   13 Dec): fixed. /contact got Hindi; two half-English booking-page lines were split for Hindi ("Please arrive a little
   early.", "💬 <doctor>: chat opens after your appointment."; the `💬 Chat with …` rule in `HI_RULES_JS` used to garble it).
 - Test: `tests/test_clinic.py` (58, incl. a Hindi scan of 7 pages with `clinic_hi.js`).
+
+## X-ray / ultrasound booking, clinic WhatsApp, ABHA Scan and Share (owner 2026-12-15: "Add these in the app", "not in the video") — `ak_scans.py`, `ak_clinic.py`, migration `20261215090000_scan_bookings_clinic_settings`
+- **`/scans`** (Doctor tab; row "X-ray and ultrasound" on the /doctor hub after "Our clinic"; tiles + button on /clinic;
+  `/scans?kind=ultrasound#book` preselects): the patient asks for a time at Kapoor Clinic: X-ray or ultrasound, who it is
+  for (`who_field`), body part, "I am pregnant" (ultrasound only), who asked for it (Dr. Anil / Dr. Siddharth / another
+  doctor / nobody), the same 10 times and 3 days as doctor bookings (`ak_slots.picker(..., busy_rows=)`), phone, note.
+  **Paid at the clinic, never in the app.** Status: requested → confirmed / done / cancelled (the clinic confirms).
+  "Before you come" card: photo ID, doctor's slip, tell staff if pregnant before an X-ray, the government form for
+  pregnancy ultrasounds, and **"We never tell whether an unborn baby is a boy or a girl. That is a crime under Indian law."**
+  (`NO_SEX`, PCPNDT Act; also on /clinic and the staff card: "Pregnancy ultrasound: fill in Form F. Never tell the sex").
+- DB `scan_bookings`: own rows or `is_staff()`; patient inserts only the form columns; trigger `scan_bookings_guard`
+  (SECURITY DEFINER so the clash check sees other patients' rows) stamps user/status, refuses times beyond the day after
+  tomorrow, off the 10-time grid or <10 min away, more than 3 waiting, and a second booking of the same kind at the same
+  time ('That time is already taken…'; X-ray and ultrasound at the same time are fine); a patient may only cancel.
+  `scan_busy()` (anon) gives only kind + time. Staff can confirm, mark done, cancel, add a note and move to any time.
+- Clinic side: Home Clinic list row "X-ray and ultrasound" (owners + reception, "N to confirm" chip) → `/manage#m-scans`
+  (`manage_section()`); pushes: new/cancelled request → owners "🩻 …"; confirmed/moved/cancelled → the patient.
+- **Clinic settings** `/clinic/settings` (owners; first row of *Clinic · Settings*): X-ray and ultrasound prices (₹50–50,000,
+  or empty = "ask at the clinic"; shown on /clinic and /scans as "about ₹…, pay at the clinic") and the clinic's WhatsApp
+  number. Stored in `app_settings` key `clinic` (public read; trigger validates). **A number in `PRIVATE_PHONES` is refused
+  and never shown** (`wa_number()`): the owner must give a separate clinic number. Nothing set on 2026-12-15.
+- **WhatsApp without an account**: "Send on WhatsApp" (`wa_share`, `wa.me/?text=`) on a confirmed clinic visit's booking
+  page and on each scan time (the patient sends the time + address + map to family); "Message the clinic on WhatsApp"
+  (`wa_button`) on /clinic, /scans and /contact only once a clinic number is saved. Automatic WhatsApp booking/reminders
+  need the owner's Meta WhatsApp Business Platform account (per-message fees): suggested, not built.
+- **ABHA Scan and Share: not built.** It needs ABDM sandbox keys for the clinic (HFR IN0911572051 and both HPR IDs exist)
+  and then ABDM certification, or a ready ABDM HMIS such as C-DAC eSushrut@Clinic. Told the owner the steps.
+- Test: `tests/test_scans.py` (81, incl. a Hindi scan of /scans, /clinic and /clinic/settings). Harness fakes
+  `scan_bookings` (RLS + trigger rules), `scan_busy` and the clinic settings row. The SQL was tried on a local Postgres first.
 
 ## Medicine reminders that arrive with the app closed (2026-12-02, owner's complaint "reminders are not coming")
 - Before this, dose reminders only showed while the app was open, and "Turn on reminders" asked for permission but never
@@ -698,7 +727,7 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   20261207120000_delete_my_account, 20261207140000_feedback_to_chandni, 20261208060000_visit_notes_care,
   20261208100000_patient_time_zone, 20261208120000_patient_place_languages, 20261213150000_new_fees,
   20261214090000_booking_slots_no_clash, 20261214140000_doctor_stars, 20261214160000_rate_asks_public_reviews,
-  20261214170000_medicine_alarm_name.
+  20261214170000_medicine_alarm_name, 20261215090000_scan_bookings_clinic_settings.
 - **Feedback goes to Chandni Kapoor (owner 2026-12-07: "all the feedbacks and all the problems")**: every message on
   /feedback (problems, ideas, praise, contact and payment questions) pushes "📝 <kind>" + sender + first 110 characters
   to `A.FEEDBACK_TO` = chandnikapoor.mbd@gmail.com (`fb_alert()`; arrives only on phones where she turned on

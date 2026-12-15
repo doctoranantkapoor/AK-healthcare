@@ -645,7 +645,7 @@ _SAFE = ["/", "/doctor", "/health", "/health/:key", "/helper", "/account", "/med
          "/insurance", "/family", "/emergency-card", "/report", "/bmi", "/risk", "/cycle", "/vaccines", "/buddies", "/notes",
          "/notes/:id", "/checks", "/checks/:id", "/teeth", "/bodymap", "/check", "/pulse", "/plans", "/insights", "/journey",
          "/care", "/payments", "/booking/:id", "/manage", "/about", "/pricing", "/help", "/privacy", "/terms", "/contact",
-         "/refunds", "/delivery", "/feedback", "/call-test", "/share", "/login", "/recordings", "/sleep", "/move", "/breathe", "/refs", "/install", "/aftercare", "/aftercare/:key", "/abroad", "/clinic"]
+         "/refunds", "/delivery", "/feedback", "/call-test", "/share", "/login", "/recordings", "/sleep", "/move", "/breathe", "/refs", "/install", "/aftercare", "/aftercare/:key", "/abroad", "/clinic", "/scans"]
 SPEC_RULES = ('<script type="speculationrules">'
               + json.dumps({"prefetch": [{"where": {"href_matches": _SAFE}, "eagerness": "moderate"}]}, separators=(",", ":"))
               + "</script>")
@@ -2016,6 +2016,7 @@ def manage():
  + ak_visit.ratings_summary(bits)
  + ak_visit.reviews_manage()
  + sections
+ + ak_scans.manage_section()  # X-ray and ultrasound times patients asked for (2026-12-15)
  + f'<div class="card"><h3>Clinic staff</h3>{people}<div class="muted sm">People listed here can confirm payments and change any booking. They must sign in with this email.</div>{add}</div>'
  )
  resp = make_response(page(body, None, True, ak_calls.push_script()))
@@ -3550,7 +3551,8 @@ def contact_page():
  return info_page("Contact us", "We are happy to help.", [
   ("Business", f"AK Healthcare is operated by <b>{LEGAL_NAME}</b>."),
   ("Our clinic", ak_clinic.ABOUT_CLINIC),
-  ("Send us a message", f"{CONTACT_HOW[0].upper() + CONTACT_HOW[1:]}. Only the clinic reads these messages, and we usually reply within 1 to 2 working days."),
+  ("Send us a message", f"{CONTACT_HOW[0].upper() + CONTACT_HOW[1:]}. Only the clinic reads these messages, and we usually reply within 1 to 2 working days."
+   + (f'<br>{ak_clinic.wa_button()}' if ak_clinic.wa_number() else "")),
   ("Talk to your doctor", "After you book and pay for a consultation, you can chat with your doctor inside the app, or join your video call from your booking page."),
   ("Doctors", "Dr. Anil Kapoor: appointments and video calls.<br>Dr. Siddharth Kapoor (dentist): appointments and video calls."),
   ("Bookings, payments and refunds", 'Send us a message from the Feedback page with your booking number. See our <a class="link" href="/refunds">Refund and Cancellation Policy</a>.'),
@@ -3629,7 +3631,7 @@ if(!localStorage.getItem(dk)){navigator.serviceWorker.register('/sw.js').then(fu
 .then(function(s){return fetch('/api/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(s.toJSON())});}).then(function(r){if(r.ok)localStorage.setItem(dk,'1');}).catch(function(){});}}}catch(e){}
 /* Saving a medicine or booking a visit asks once for notifications (the tap counts as permission to ask), so
 reminders reach the phone without hunting for a "Turn on reminders" button. The form is always sent afterwards. */
-var OK=!!(K&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window),RX=/^\\/(meds\\/(add|\\d+\\/edit)|notes\\/\\d+\\/to-meds|book|booking\\/\\d+\\/(cf-start|intake))$/;
+var OK=!!(K&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window),RX=/^\\/(meds\\/(add|\\d+\\/edit)|notes\\/\\d+\\/to-meds|book|scans|booking\\/\\d+\\/(cf-start|intake))$/;
 function sub(){return navigator.serviceWorker.register('/sw.js').then(function(){return navigator.serviceWorker.ready;}).then(function(r){return r.pushManager.getSubscription().then(function(s){return s||r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(K)});});})
 .then(function(s){return fetch('/api/push/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(s.toJSON())});});}
 document.addEventListener('submit',function(e){var f=e.target,a;if(e.defaultPrevented)return;try{if(!OK||Notification.permission!=='default'||f.getAttribute('data-asked'))return;a=new URL(f.getAttribute('action')||location.pathname,location.href).pathname;}catch(x){return;}
@@ -4341,3 +4343,4 @@ import ak_lang  # noqa: E402  the app in each country's and Indian state's main 
 import ak_slots  # noqa: E402  tap-a-time booking: day row, free times, taken times greyed, no double booking, next free
 import ak_shops  # noqa: E402  find a medicine shop anywhere: Google map, the way there, open or closed, minutes by car/bike/walk/run
 import ak_clinic  # noqa: E402  /clinic: what Kapoor Clinic has (check-ups, teeth, X-ray, ultrasound) and the way there
+import ak_scans  # noqa: E402  /scans: book an X-ray or ultrasound time at the clinic, pay there; the clinic confirms on /manage

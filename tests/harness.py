@@ -224,8 +224,50 @@ def _far(at):  # mirrors bookings_no_clash: later than the day after tomorrow (I
     ist = timezone(timedelta(hours=5, minutes=30)); t = datetime.fromisoformat(at).astimezone(ist)
     if t.date() > NOW().astimezone(ist).date() + timedelta(days=2): return FAR
     if t.strftime("%H:%M") not in SLOT_TIMES: return OFFSLOT
+SCAN_TAKEN = "That time is already taken. Please pick another time."
+def fake_scans(method, params, body, u):
+    """mirrors scan_bookings: own rows or clinic staff; scan_bookings_guard (days, the 10 times, one per time and kind,
+    3 waiting at most, a patient may only cancel); column grants"""
+    rows = S.setdefault("scans", [])
+    if not u: return R({"message": "permission denied"}, 401)
+    staff = OWN(u) or u["email"] == "reception@example.com"
+    live = lambda r: r["status"] in ("requested", "confirmed")
+    if method == "GET":
+        return R(_match([dict(r) for r in rows if r["user_id"] == u["id"] or staff], params))
+    if method == "POST":
+        if set(body) - {"patient_name", "kind", "part", "pregnancy", "asked_by", "note", "contact_phone", "starts_at"}:
+            return R({"message": "permission denied for table scan_bookings"}, 403)
+        if body.get("kind") not in ("xray", "ultrasound"): return R({"message": "violates check constraint"}, 400)
+        msg = _far(body["starts_at"])
+        if msg or datetime.fromisoformat(body["starts_at"]) < NOW() + timedelta(minutes=10): return R({"message": msg or OFFSLOT}, 400)
+        if any(live(r) and r["kind"] == body["kind"] and datetime.fromisoformat(r["starts_at"]) == datetime.fromisoformat(body["starts_at"]) for r in rows):
+            return R({"message": SCAN_TAKEN}, 400)
+        if sum(1 for r in rows if r["user_id"] == u["id"] and r["status"] == "requested" and datetime.fromisoformat(r["starts_at"]) > NOW()) >= 3:
+            return R({"message": "You already have 3 times waiting for the clinic. Please wait until the clinic confirms them."}, 400)
+        r = dict({"part": None, "pregnancy": False, "asked_by": "none", "note": None, "contact_phone": None}, **body)
+        r.update(id=len(rows) + 1, user_id=u["id"], status="requested", clinic_note=None, created_at=NOW().isoformat())
+        if r["kind"] != "ultrasound": r["pregnancy"] = False
+        rows.append(r); return R([dict(r)], 201)
+    if method == "PATCH":
+        if set(body) - {"status", "clinic_note", "starts_at"}: return R({"message": "permission denied for table scan_bookings"}, 403)
+        out = []
+        for r in _match([r for r in rows if r["user_id"] == u["id"] or staff], params):
+            if not staff:
+                if body.get("status") != "cancelled" or not live(r) or set(body) - {"status"}: return R({"message": "Only the clinic can change this."}, 400)
+            new = dict(r, **body)
+            if live(new) and any(x is not r and live(x) and x["kind"] == new["kind"] and datetime.fromisoformat(x["starts_at"]) == datetime.fromisoformat(new["starts_at"]) for x in rows):
+                return R({"message": SCAN_TAKEN}, 400)
+            r.update(body); out.append(dict(r))
+        return R(out)
+    return R({"message": "permission denied"}, 403)
+
+
 def rpc(fn, a, u):
     tidy()
+    if fn == "scan_busy":  # only the kind and the time, never who (like the SQL)
+        n_ = NOW()
+        return [{"kind": r["kind"], "starts_at": r["starts_at"]} for r in sorted(S.setdefault("scans", []), key=lambda r: r["starts_at"])
+                if r["status"] in ("requested", "confirmed") and n_ - timedelta(minutes=15) < datetime.fromisoformat(r["starts_at"]) < n_ + timedelta(days=4)]
     if fn == "busy_times":  # only the doctor and the time, like the SQL
         n_ = NOW()
         S.setdefault("busy_calls", []).append(a.get("p_except"))
@@ -621,6 +663,18 @@ def fake_http(method, path, token=None, **kw):
     if path.startswith("/rest/v1/owner_locks"):
         if method != "GET" or not u: return R({"message": "permission denied"}, 403)
         return R(_match([dict(r) for r in S.setdefault("locks", []) if r["user_id"] == u["id"]], kw.get("params") or {}))
+    if path.startswith("/rest/v1/app_settings") and str((kw.get("params") or {}).get("key", "")) == "eq.clinic":
+        cs = S.setdefault("csettings", {"xray": None, "ultrasound": None, "whatsapp": None})  # mirrors app_settings_check 'clinic'
+        if method == "GET": return R([{"value": dict(cs)}])
+        if method == "PATCH":
+            if not OWN(u): return R([])
+            v = json.loads(body)["value"]
+            bad = any(v.get(k) is not None and not (isinstance(v[k], int) and 50 <= v[k] <= 50000) for k in ("xray", "ultrasound"))
+            if bad or (v.get("whatsapp") is not None and not (str(v["whatsapp"]).isdigit() and 10 <= len(str(v["whatsapp"])) <= 15)):
+                return R({"message": "Please check the clinic settings: prices 50 to 50000, WhatsApp number 10 to 15 digits."}, 400)
+            cs.update({k: v.get(k) for k in ("xray", "ultrasound", "whatsapp")}); return R([{"key": "clinic", "value": dict(cs)}])
+    if path.startswith("/rest/v1/scan_bookings"):
+        return fake_scans(method, kw.get("params") or {}, json.loads(body) if body else None, u)
     if path.startswith("/rest/v1/app_settings"):
         st = S.setdefault("msettings", {"on": False, "price": 1999, "discount": 15, "chat_days": 30})
         if method == "GET": return R([{"value": dict(st)}])
@@ -984,6 +1038,11 @@ def fake_sign():
 @A.app.get("/fake/writes")
 def fake_writes():
     return json.dumps(S.get("writes", []), default=str)
+
+
+@A.app.get("/fake/scans")
+def fake_scans_list():
+    return json.dumps(S.setdefault("scans", []), default=str)
 
 
 @A.app.get("/fake/bookings")

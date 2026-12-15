@@ -154,7 +154,10 @@ def booking_extras(b, finished):
     if paid(b):
         acts.append(f'<a class="btn ghost sm" href="/booking/{bid}/receipt">Receipt</a>')
     if clinic and future:  # the way to Kapoor Clinic on a confirmed clinic visit (Doctolib/Zocdoc "Get directions")
-        acts.append(__import__("ak_clinic").DIRECTIONS_BTN)
+        C = __import__("ak_clinic")
+        acts.append(C.DIRECTIONS_BTN)
+        acts.append(C.wa_share(f"My visit with {b['doctor']} at {A.CLINIC_NAME}: {__import__('ak_scans').when_txt(b['starts_at'])}. "
+                               f"{A.CLINIC_ADDR}. Map: {C.MAP_URL}"))
     if live and b["kind"] == "video" and not finished:
         acts.append('<a class="btn ghost sm" href="/call-test">Test camera and microphone</a>')
     if finished or not live:

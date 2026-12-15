@@ -28,7 +28,7 @@ r = G(anon, "/clinic")
 t = r.text
 check("/clinic opens without signing in", r.status_code == 200, r.status_code)
 check("title is the clinic's registered name", "<title>Kapoor Clinic" in t, re.findall(r"<title>[^<]*", t))
-for w in ("Doctor's check-up", "Teeth", "X-ray", "Ultrasound", "At the clinic", "Dr. Anil Kapoor", "Dr. Siddharth Kapoor"):
+for w in ("Doctor's check-up", "Teeth", "X-ray", "Ultrasound", "Book a time at the clinic", "Dr. Anil Kapoor", "Dr. Siddharth Kapoor"):
     check(f"lists {w}", w in t)
 check("address and Google Maps link", "Nighasan Road, opposite Kamal Cinema" in t and "google.com/maps/search/?api=1" in t and "query=Kapoor+Clinic" in t)
 check("Google Maps opens in a new tab safely", 'target="_blank" rel="noopener"' in t)
@@ -36,7 +36,7 @@ check("share button (shown by script)", 'id="dshare" hidden' in t and "Share the
 check("booking times line", "11:00 AM to 1:00 PM and 3:00 to 5:00 PM" in t)
 check("registration and HFR shown", "RMEE2108430" in t and "IN0911572051" in t)
 check("emergency 112 in danger red", 'class="btn emergency" href="tel:112"' in t)
-check("no price on the page (scan prices are the owner's decision)", "₹" not in t.split("<main")[1].split("</main>")[0], "₹ found")
+check("no price on the page until an owner sets scan prices (Clinic settings, test_scans)", "₹" not in t.split("<main")[1].split("</main>")[0], "₹ found")
 check("no doctor's phone number anywhere", not re.search(r"94152|\b[6-9]\d{9}\b", t))
 check("signed out: Book goes to sign-up", 'href="/login?mode=up">Book a clinic visit' in t)
 check("doctor tiles open the doctor pages", 'href="/doctors/anil"' in t and 'href="/doctors/sid"' in t)
