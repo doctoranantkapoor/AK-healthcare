@@ -165,13 +165,14 @@ def _when():
     return d
 
 
-def picker(doctors, current=None, except_id=None, docsel=None, go=None):
+def picker(doctors, current=None, except_id=None, docsel=None, go=None, busy_rows=None):
     """The day row and time buttons. `doctors` = {form value: doctor name}; with `docsel` (the name of the doctor
     select on the form) the times follow that select, otherwise the first doctor is used. `current` = the booking's own
     time when moving it (shown as "Booked now"). `go` = [(label, fee text, address)]: no form, a tapped time shows one
     button per way to see the doctor (the doctor's page), each opening that booking form with the time already picked.
-    A time in the address (`?slot=`) is picked already. Drawn by SLOT_JS; hidden until the script runs."""
-    b = busy(except_id=except_id)
+    A time in the address (`?slot=`) is picked already. Drawn by SLOT_JS; hidden until the script runs.
+    `busy_rows` = {name: [taken times]} instead of the doctors' bookings (X-ray and ultrasound use their own, ak_scans)."""
+    b = busy_rows if busy_rows is not None else busy(except_id=except_id)
     lo = earliest()
     ds = days()
     pre = (request.args.get("slot") or "")[:16]

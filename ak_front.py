@@ -151,6 +151,8 @@ def landing3():
                     '<a class="link" href="/articles">All articles →</a></section>')
     pay = ("<li><div><b>Pay online</b><small>UPI, card or net banking. Your booking is confirmed at once.</small></div></li>" if A.CF_ON
            else "<li><div><b>Pay</b><small>Pay by UPI. The clinic confirms your booking.</small></div></li>")
+    if __import__("ak_paylater").VIDEO_BY_PHONE:  # owner 2026-12-15: cash at the clinic; video calls confirmed on the phone
+        pay = ("<li><div><b>Confirm</b><small>Clinic visit: confirmed at once, pay in cash at the clinic when you come. Video call: after booking, call the clinic to confirm it.</small></div></li>")
     body = (
         '<div class="fr">'
         '<section class="fr-hero"><span class="fr-eye">Your clinic, online</span>'

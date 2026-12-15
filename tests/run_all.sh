@@ -30,6 +30,9 @@ run "NEWF=1" test_stars.py
 run "NEWF=1" test_alarm.py
 run "NEWF=1" test_colours.py
 run "NEWF=1" test_clinic.py
+run "NEWF=1" test_scans.py
+run "NEWF=1" test_come.py
+run "NEWF=1" test_paylater.py
 if [ "$1" != "--no-crawl" ]; then
   NEWF=1 ./start_more.sh > /dev/null
   # 2,668 pages took ~610 s on 15 Dec, so the limit is 900 s

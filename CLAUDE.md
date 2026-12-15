@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`) and `crawl.js` (every page in Chromium; ~2,670 pages, about 10 minutes, limit 900 s since 15 Dec) → "ALL PASSED".
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater` and `crawl.js` (every page in Chromium; ~2,670 pages, about 10 minutes, limit 900 s since 15 Dec) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
@@ -88,7 +88,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
   (public; Doctor tab): what the clinic has (`services()`: Doctor's check-up with Dr. Anil, Teeth with Dr. Siddharth,
   X-ray, Ultrasound; facts only from the registration board), "Ask about X-ray and ultrasound at the clinic. Your doctor
   may also ask for one at your visit.", Book a clinic visit, address + Google Maps + Share, booking times, Add a report,
-  registration/HFR, Call 112. **No prices and no booking of scans** (owner's decision; suggested in the report).
+  registration/HFR, Call 112. (Prices and scan booking came the same day, see the next section.)
 - Linked from: the front page ("At Kapoor Clinic" section after the doctors, `front_section()`), the /doctor hub row
   "Our clinic" (`HUB_ROW`, right after My bookings), /about and /contact (`ABOUT_CLINIC`), the doctor page's clinic
   card, and **Directions to the clinic** (`DIRECTIONS_BTN`) on a confirmed, upcoming clinic-visit booking (not on an
@@ -97,6 +97,92 @@ technical jargon in progress messages (the owner could not follow "the booking r
   13 Dec): fixed. /contact got Hindi; two half-English booking-page lines were split for Hindi ("Please arrive a little
   early.", "💬 <doctor>: chat opens after your appointment."; the `💬 Chat with …` rule in `HI_RULES_JS` used to garble it).
 - Test: `tests/test_clinic.py` (58, incl. a Hindi scan of 7 pages with `clinic_hi.js`).
+
+## X-ray / ultrasound booking, clinic WhatsApp, ABHA Scan and Share (owner 2026-12-15: "Add these in the app", "not in the video") — `ak_scans.py`, `ak_clinic.py`, migration `20261215090000_scan_bookings_clinic_settings`
+- **`/scans`** (Doctor tab; row "X-ray and ultrasound" on the /doctor hub after "Our clinic"; tiles + button on /clinic;
+  `/scans?kind=ultrasound#book` preselects): the patient asks for a time at Kapoor Clinic: X-ray or ultrasound, who it is
+  for (`who_field`), body part, "I am pregnant" (ultrasound only), who asked for it (Dr. Anil / Dr. Siddharth / another
+  doctor / nobody), the same 10 times and 3 days as doctor bookings (`ak_slots.picker(..., busy_rows=)`), phone, note.
+  **Paid at the clinic, never in the app.** Status: requested → confirmed / done / cancelled (the clinic confirms).
+  "Before you come" card: photo ID, doctor's slip, tell staff if pregnant before an X-ray, the government form for
+  pregnancy ultrasounds, and **"We never tell whether an unborn baby is a boy or a girl. That is a crime under Indian law."**
+  (`NO_SEX`, PCPNDT Act; also on /clinic and the staff card: "Pregnancy ultrasound: fill in Form F. Never tell the sex").
+- DB `scan_bookings`: own rows or `is_staff()`; patient inserts only the form columns; trigger `scan_bookings_guard`
+  (SECURITY DEFINER so the clash check sees other patients' rows) stamps user/status, refuses times beyond the day after
+  tomorrow, off the 10-time grid or <10 min away, more than 3 waiting, and a second booking of the same kind at the same
+  time ('That time is already taken…'; X-ray and ultrasound at the same time are fine); a patient may only cancel.
+  `scan_busy()` (anon) gives only kind + time. Staff can confirm, mark done, cancel, add a note and move to any time.
+- Clinic side: Home Clinic list row "X-ray and ultrasound" (owners + reception, "N to confirm" chip) → `/manage#m-scans`
+  (`manage_section()`); pushes: new/cancelled request → owners "🩻 …"; confirmed/moved/cancelled → the patient.
+- **Clinic settings** `/clinic/settings` (owners; first row of *Clinic · Settings*): X-ray and ultrasound prices (₹50–50,000,
+  or empty = "ask at the clinic"; shown on /clinic and /scans as "about ₹…, pay at the clinic") and the clinic's WhatsApp
+  number. Stored in `app_settings` key `clinic` (public read; trigger validates). **A number in `PRIVATE_PHONES` is refused
+  and never shown** (`wa_number()`): the owner must give a separate clinic number. Nothing set on 2026-12-15.
+- **WhatsApp without an account**: "Send on WhatsApp" (`wa_share`, `wa.me/?text=`) on a confirmed clinic visit's booking
+  page and on each scan time (the patient sends the time + address + map to family); "Message the clinic on WhatsApp"
+  (`wa_button`) on /clinic, /scans and /contact only once a clinic number is saved. Automatic WhatsApp booking/reminders
+  need the owner's Meta WhatsApp Business Platform account (per-message fees): suggested, not built.
+- **ABHA Scan and Share: not built.** It needs ABDM sandbox keys for the clinic (HFR IN0911572051 and both HPR IDs exist)
+  and then ABDM certification, or a ready ABDM HMIS such as C-DAC eSushrut@Clinic. Told the owner the steps.
+- Test: `tests/test_scans.py` (81, incl. a Hindi scan of /scans, /clinic and /clinic/settings). Harness fakes
+  `scan_bookings` (RLS + trigger rules), `scan_busy` and the clinic settings row. The SQL was tried on a local Postgres first.
+
+## "Will you come?" before a clinic visit (improvement run 2026-12-15 10:43, idea from Saudi Arabia's Sehhaty) — `ak_come.py`, migration `20261215110000_visit_will_come`
+- From 2 days before a confirmed clinic visit until its time, the booking page asks **Will you come?** ("✓ Yes, I will
+  come" / "I can't come"; changeable until the visit). "I can't come" (and changing back) pushes every owner at once
+  ("📅 Patient can't come"); the patient is pointed to Change date or time and the refund rules (nothing is cancelled for
+  them). /manage shows "Will come" / "Can't come" (`staff_line`). The day-before reminder asks for the answer
+  (`/booking/<id>#coming`). Hidden after "I have arrived", on video calls, unpaid/cancelled bookings and further ahead.
+- DB `visit_confirms` (one row per booking): own rows or `is_staff()`; insert/update only for an own confirmed clinic
+  visit in the next 48 hours; trigger stamps user and time; `delete_my_account()` deletes these rows too.
+- Test: `tests/test_come.py` (38).
+
+## Pay later: cash at the clinic, video calls confirmed on the phone (owner 2026-12-15) — `ak_paylater.py`, migration `20261215130000_pay_later_cash_and_phone`
+- Owner: "in appointments there should be cash on clinic visit", and for video calls: "they will not pay ... you should
+  not go to pay ... tell him a phone number, 9415232231, and there should be a call option ... ask, can I do video call to
+  you at this time and this date ... when he touches 'I have called', say wait till he confirms". Owner said "not in the
+  video" for the app additions of this day: the Hindi guide videos still show the old pay screen (ask before remaking).
+- **Clinic visit: NO online payment** (owner, same day: "Delete online payment from appointment of clinic visit";
+  `CLINIC_CASH_ONLY = True`). Booking a clinic visit calls RPC `choose_cash()` at once (`auto_cash` in `book()`;
+  SECURITY DEFINER: own unpaid clinic visit, in the future, the same 30-minute-hold/15-minute clash check as
+  `bookings_no_clash` → 'taken' → `LATE_MSG`; then confirmed + `pay_later`): "Your appointment is confirmed. Pay in cash
+  at the clinic reception." Owners get "📅 New clinic visit … Will pay ₹… in cash at reception." The page says "💵 Pay in
+  cash at the clinic reception: ₹…"; steps Booked → Confirmed → Visit → Paid. An older or failed one that is still
+  unconfirmed shows only **"💵 Pay at the clinic" + ✓ Confirm my appointment** (`cash_card` → `POST /booking/<id>/cash`,
+  push "💵 Cash at the clinic"; Home's upcoming card links to it). `cf-start`, the old Razorpay `checkout` and the UPI
+  `paid` routes refuse clinic visits and phone-confirmed video calls (`no_online`, `NO_ONLINE_MSG`). Staff confirming an
+  unconfirmed clinic visit on /manage ("✓ Confirm appointment") also marks it pay-later. /pricing "How to pay", /terms,
+  /help, /about, /visits, the Fees card, the front page step and the doctor page say: clinic visit confirmed at once, pay
+  in cash at the clinic; video call: call the clinic to confirm. Cashfree stays set up (membership, if ever switched on).
+- **Video call**: `/book` for a video call no longer sends the patient to pay (`VIDEO_BY_PHONE = True`). The booking page
+  shows **"📞 Call the clinic to confirm"** (`call_card`): tap the number, tell them the doctor, date and time, say
+  "Please confirm my video call." (Hindi: "आप मेरी वीडियो कॉल कंफर्म कर लीजिए।"). **Only ONE thing to tap at first: the
+  big number button 📞 94152 32231** (tel:+919415232231; +91 line for patients abroad; no WhatsApp on this card).
+  Owner 2026-12-15: "there should be only one option when you are giving the number ... after the 3 to 5 minutes, that
+  button should come": **✓ I have called** shows only 3 minutes (`AFTER_S = 180`) after the number was tapped on this
+  phone (`AFTER_JS`, localStorage `akcall-<id>`, survives the trip to the phone app and a reload; without scripts it
+  just shows). It does `POST /booking/<id>/called` → awaiting_confirmation, push to owners "📹 Video call to confirm" →
+  `/manage#m-confirm`; refused with `CALLED_LATE` if someone took the time after the 30-minute hold.
+  Then "⏳ Please wait for the clinic".
+  **The owner asked for 9415232231 on this card (2026-12-15): it is the only place in the app that shows a number from
+  `PRIVATE_PHONES`; keep it off every other page** (`test_paylater` checks /telehealth, /visits, /doctor, /clinic,
+  /doctors/anil, /contact). /telehealth's button is "Book the video call"; How it works says call the clinic, no paying.
+- **Clinic side (/manage)**: groups "To confirm" and "Waiting for the patient". A phone booking shows "📞 The patient says
+  they called the clinic." and **✓ Confirm video call** (`booking_confirm`: confirmed + `pay_later`, push to the patient
+  "✅ Your video call is confirmed"; any staff confirm now pushes the patient). Pay-later bookings show "💵 Pays cash at
+  the clinic · ₹… not paid yet" / "📞 Confirmed on the phone · ₹… not paid yet" and **💵 Payment received**
+  (`POST /booking/<id>/money-in`, owners/staff only: sets `paid_at`), then "Paid at the clinic ✓".
+- **"Paid" now means money received**: `bookings.pay_later` (patients can't set it: `bookings_guard`; new bookings start
+  false: `bookings_insert_guard`). Doctor chat (`chat_unlocked`, `chat_open`), the rating box/policy, rating asks
+  (`due_rate_asks`), receipts and /payments count a pay-later booking only after "Payment received" (`ak_visit.paid`,
+  `ak_chat.paid`, mirrors the SQL); until then the booking page says "💬 Chat with the doctor opens once the clinic has
+  your payment." Reminders, calls, arrivals, "Will you come?" and visit notes (`ak_visit.booked`) only need confirmed.
+  Receipt "Paid by": "Paid to the clinic".
+- Wording also changed on /visits ("Book this time", "Then pay online, or choose to pay cash at the clinic."), the Fees
+  card (`pay_line()`), the front page's step 3 ("Confirm") and the doctor page's "How do I book" answer.
+- Test: `tests/test_paylater.py` (116, incl. `paylater_pw.js`: the 3-minute button with Playwright's fake clock, and Hindi
+  scans of the call, wait and cash cards). The SQL was run on a local
+  Postgres copy first (guard, choose_cash ok/no/past/taken, anon refused, chat and rating rules, rate asks).
 
 ## Medicine reminders that arrive with the app closed (2026-12-02, owner's complaint "reminders are not coming")
 - Before this, dose reminders only showed while the app was open, and "Turn on reminders" asked for permission but never
@@ -238,8 +324,9 @@ and joins). The MP4, English .srt, caption and thumbnail were sent to the owner;
   photos small next to the phone number on the end screen. Owner 2026-12-13: "you can also book from the app, and by calling 9415232231"
   and "add the photos I sent". New step 4 "फ़ोन से भी बुकिंग" (screen `callbook`: both doctors with photos and the new
   fees, then "📞 फ़ोन करके अपॉइंटमेंट 94152 32231"), the number also on the end screen, and step 3 shows the two
-  doctors' photos as big cards. **That number (one of the two in `PRIVATE_PHONES`) appears ONLY in the video, at the
-  owner's request; the app and website still never show it.** All screens recaptured with the photos and the new fees.
+  doctors' photos as big cards. **That number (one of the two in `PRIVATE_PHONES`) appears in the video, at the
+  owner's request, and since 2026-12-15 also on the "Call the clinic to confirm" card of an unconfirmed video-call
+  booking (owner's request, see "Pay later"); nowhere else in the app or website.** All screens recaptured with the photos and the new fees.
 - **Videos follow the app (owner 2026-12-14: "If you are making any changes in the app, then add these changes in the
   video")**: whenever a patient-visible screen changes (booking, paying, calls, medicines …), recapture that step and remake
   BOTH Hindi videos (phone 1080×1920 + TV/laptop 1920×1080) and send them to the owner; the improvement runs do this too.
@@ -698,7 +785,9 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   20261207120000_delete_my_account, 20261207140000_feedback_to_chandni, 20261208060000_visit_notes_care,
   20261208100000_patient_time_zone, 20261208120000_patient_place_languages, 20261213150000_new_fees,
   20261214090000_booking_slots_no_clash, 20261214140000_doctor_stars, 20261214160000_rate_asks_public_reviews,
-  20261214170000_medicine_alarm_name.
+  20261214170000_medicine_alarm_name, 20261215090000_scan_bookings_clinic_settings, 20261215110000_visit_will_come,
+  20261215130000_pay_later_cash_and_phone (in Supabase the last two, plus the `scan_bookings_guard()` revoke from
+  20261215090000, were applied together on 2026-12-15 as one migration `will_come_pay_later_cash`).
 - **Feedback goes to Chandni Kapoor (owner 2026-12-07: "all the feedbacks and all the problems")**: every message on
   /feedback (problems, ideas, praise, contact and payment questions) pushes "📝 <kind>" + sender + first 110 characters
   to `A.FEEDBACK_TO` = chandnikapoor.mbd@gmail.com (`fb_alert()`; arrives only on phones where she turned on
@@ -733,7 +822,8 @@ Timezone Asia/Kolkata.
   `LEGAL_NAME = "SIDDHARTH KAPOOR"` (constant above `page()` in `ak_app.py`), in every page footer and on `/contact`.
 - **Never show Dr. Siddharth's or Dr. Anil's personal phone numbers (or Dr. Siddharth's email) to patients, in the app or on
   public pages** (`PRIVATE_PHONES` replaces Call/WhatsApp buttons with in-app actions; their care-team rows have no phone) (owner's decision: patients would call him
-  directly). Public contact goes through the in-app Feedback page (`CONTACT_HOW`). If Cashfree insists on an email/phone,
+  directly). **One exception, the owner's own request 2026-12-15:** 9415232231 with a Call button on an unconfirmed
+  video-call booking (`ak_paylater.call_card`). Public contact goes through the in-app Feedback page (`CONTACT_HOW`). If Cashfree insists on an email/phone,
   use a separate clinic support email/number, not his personal ones.
 - Public pages: `/about`, `/pricing`, `/contact`, `/privacy`, `/terms`, `/refunds` (refund & cancellation), `/delivery`
   (shipping & service delivery), `/help`, plus redirect aliases like `/refund-policy`, `/contact-us`. Built with `info_page()`.

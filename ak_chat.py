@@ -69,7 +69,9 @@ def doc_of(b):
 
 
 def paid(b):
-    return b.get("kind") in ("appointment", "video") and b.get("status") != "cancelled" and (b.get("paid_at") or b.get("status") == "confirmed")
+    """Money received (mirrors chat_unlocked): paid online/at the clinic, or confirmed without a pay-later promise."""
+    return b.get("kind") in ("appointment", "video") and b.get("status") != "cancelled" and bool(
+        b.get("paid_at") or (b.get("status") == "confirmed" and not b.get("pay_later")))
 
 
 def counts(b):

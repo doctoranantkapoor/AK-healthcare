@@ -168,17 +168,19 @@ r = P(s("tok-s1"), f"/booking/{bid}/move", {"when": f"{tom}T11:00", "next": "/ma
 
 # ---------------------------------------------------------------- an unpaid booking holds its time for 30 minutes
 r = P(p1, "/book", {"service": "video_sid", "phone": "9876543210", "slot": f"{tom}T15:00"})
-old = int(r.headers["Location"].rsplit("/", 1)[1])
+old = int(r.headers["Location"].rsplit("/", 1)[1].split("#")[0])
 requests.post(B + f"/fake/booking/{old}", json={"created_at": (datetime.now(IST) - timedelta(minutes=40)).isoformat()})
 d = sp(G(p2, "/telehealth?doc=sid").text)
 check("after 30 unpaid minutes the time is free for others", f"{tom}T15:00" not in d["taken"]["Dr. Siddharth Kapoor"], d["taken"])
 r = P(p2, "/book", {"service": "video_sid", "phone": "9876543211", "slot": f"{tom}T15:00"})
 check("someone else books it", "/booking/" in r.headers.get("Location", ""), flash(r))
-r = P(p1, f"/booking/{old}/cf-start", {})
-check("paying the old booking now asks for a new time", r.status_code == 409 and "pick a new time" in r.json().get("error", ""), r.text[:200])
+# video calls are confirmed on the phone since 2026-12-15 ("I have called"), not paid in the app
+r = P(p1, f"/booking/{old}/called", {})
+check("saying 'I have called' for the old booking now asks for a new time", "pick a new time" in flash(r), flash(r))
 r = P(p1, f"/booking/{old}/move", {"slot": f"{tom}T16:00"})
-r = P(p1, f"/booking/{old}/cf-start", {})
-check("after moving, it can be paid", r.status_code == 200 and r.json().get("session"), r.text[:200])
+r = P(p1, f"/booking/{old}/called", {})
+check("after moving, 'I have called' works", "Please wait until the clinic confirms" in flash(r)
+      and requests.get(B + "/fake/bookings").json() and [x for x in requests.get(B + "/fake/bookings").json() if x["id"] == old][0]["status"] == "awaiting_confirmation", flash(r))
 
 # ---------------------------------------------------------------- next free, doctor cards, the doctor's page
 nf = ak_slots.next_free("Dr. Anil Kapoor", {})

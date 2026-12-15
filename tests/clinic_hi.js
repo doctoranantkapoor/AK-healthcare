@@ -1,7 +1,7 @@
-// Hindi scan for test_clinic.py: open each page in Hindi and list text that is still English (prints "page [..]").
+// Hindi scan for test_clinic.py (and test_scans.py, with HI_PAGES='[["/page", "tok-…" or null], …]'): open each page in Hindi and list text that is still English (prints "page [..]").
 const { chromium } = require('playwright');
 const BASE = 'http://localhost:5056';
-const P = [['/clinic', null], ['/clinic', 'tok-p1'], ['/about', null], ['/contact', null], ['/doctors/anil', null], ['/doctor', 'tok-p1'], ['/booking/3', 'tok-p1']];
+const P = process.env.HI_PAGES ? JSON.parse(process.env.HI_PAGES) : [['/clinic', null], ['/clinic', 'tok-p1'], ['/about', null], ['/contact', null], ['/doctors/anil', null], ['/doctor', 'tok-p1'], ['/booking/3', 'tok-p1']];
 const SKIP = /^(AK Healthcare|SIDDHARTH KAPOOR|RMEE|IN09|ABDM|HFR|UPI|PM|AM|ID|HbA1c|ABHA)/;
 (async () => {
   const b = await chromium.launch();

@@ -100,6 +100,13 @@ def book_again_url(b):
 
 
 def paid(b):
+    """Money received: online, by UPI or at the clinic (cash at the clinic and phone-confirmed video calls count only once
+    staff tap "Payment received"). Receipts, stars and the doctor chat use this."""
+    return b["status"] != "cancelled" and bool(b.get("paid_at") or (b["status"] == "confirmed" and not b.get("pay_later")))
+
+
+def booked(b):
+    """The consultation is on: confirmed, or paid. The doctor may write visit notes."""
     return b["status"] != "cancelled" and bool(b.get("paid_at") or b["status"] == "confirmed")
 
 
@@ -137,7 +144,7 @@ def booking_extras(b, finished):
     """Patient's booking page: (actions under the summary, cards below the main card)."""
     bid = b["id"]
     clinic = b["kind"] == "appointment" and b["status"] == "confirmed"
-    notes, intake, rating, prof, meds, arrived, shared = A.par(
+    notes, intake, rating, prof, meds, arrived, shared, conf = A.par(
         lambda: one("visit_notes", booking_id=f"eq.{bid}"),
         lambda: one("visit_intake", booking_id=f"eq.{bid}"),
         lambda: one("visit_ratings", booking_id=f"eq.{bid}"),
@@ -145,6 +152,7 @@ def booking_extras(b, finished):
         lambda: A.db_get("medicines", user_id=f"eq.{g.user['id']}", active="is.true", select="name,dose", limit="30"),
         lambda: one("visit_arrivals", booking_id=f"eq.{bid}") if clinic else None,
         lambda: A.db_get("reports", user_id=f"eq.{g.user['id']}", shared="eq.true", select="id", limit="50"),
+        lambda: one("visit_confirms", booking_id=f"eq.{bid}") if clinic else None,
     )
     live = b["status"] != "cancelled"
     future = A.parse_ts(b["starts_at"]) > A.now()
@@ -154,14 +162,18 @@ def booking_extras(b, finished):
     if paid(b):
         acts.append(f'<a class="btn ghost sm" href="/booking/{bid}/receipt">Receipt</a>')
     if clinic and future:  # the way to Kapoor Clinic on a confirmed clinic visit (Doctolib/Zocdoc "Get directions")
-        acts.append(__import__("ak_clinic").DIRECTIONS_BTN)
+        C = __import__("ak_clinic")
+        acts.append(C.DIRECTIONS_BTN)
+        acts.append(C.wa_share(f"My visit with {b['doctor']} at {A.CLINIC_NAME}: {__import__('ak_scans').when_txt(b['starts_at'])}. "
+                               f"{A.CLINIC_ADDR}. Map: {C.MAP_URL}"))
     if live and b["kind"] == "video" and not finished:
         acts.append('<a class="btn ghost sm" href="/call-test">Test camera and microphone</a>')
     if finished or not live:
         acts.append(f'<a class="btn ghost sm" href="{book_again_url(b)}">Book again</a>')
     top = f'<div class="acts noprint">{"".join(acts)}</div>' if acts else ""
     import ak_more  # noqa: PLC0415  (ak_more imports this module)
-    cards = ak_more.arrival_card(b, arrived) if clinic else ""  # "I've arrived" on the day of a clinic visit
+    cards = (__import__("ak_come").card(b, conf, arrived)  # "Will you come?" in the 2 days before a clinic visit
+             + ak_more.arrival_card(b, arrived)) if clinic else ""  # "I've arrived" on the day of a clinic visit
     if notes:
         cards += notes_card(notes)
     elif finished:
@@ -282,13 +294,16 @@ def staff_bits(bookings):
         return {}
     flt = f"in.({ids})"
     arr = lambda: A.db_get("visit_arrivals", booking_id=flt)  # every clinic staff member sees who has arrived
+    come = lambda: A.db_get("visit_confirms", booking_id=flt)  # ... and who said they will come or can't come
     if not is_owner():
-        return {"arrived": {r["booking_id"]: r for r in arr()}}
-    it, nt, rt, ar = A.par(lambda: A.db_get("visit_intake", booking_id=flt),
-                           lambda: A.db_get("visit_notes", booking_id=flt, select="booking_id,doctor,follow_up"),
-                           lambda: A.db_get("visit_ratings", booking_id=flt), arr)
+        ar, cm = A.par(arr, come)
+        return {"arrived": {r["booking_id"]: r for r in ar}, "come": {r["booking_id"]: r for r in cm}}
+    it, nt, rt, ar, cm = A.par(lambda: A.db_get("visit_intake", booking_id=flt),
+                               lambda: A.db_get("visit_notes", booking_id=flt, select="booking_id,doctor,follow_up"),
+                               lambda: A.db_get("visit_ratings", booking_id=flt), arr, come)
     return {"intake": {r["booking_id"]: r for r in it}, "notes": {r["booking_id"]: r for r in nt},
-            "ratings": {r["booking_id"]: r for r in rt}, "arrived": {r["booking_id"]: r for r in ar}}
+            "ratings": {r["booking_id"]: r for r in rt}, "arrived": {r["booking_id"]: r for r in ar},
+            "come": {r["booking_id"]: r for r in cm}}
 
 
 def staff_extra(b, bits):
@@ -300,6 +315,8 @@ def staff_extra(b, bits):
     if ar and b["status"] != "cancelled":
         out += (f'<div class="sm"><span class="chip warn">At the clinic</span> <span>Arrived</span> '
                 f'{A.parse_ts(ar["arrived_at"]).strftime("%I:%M %p").lstrip("0")}</div>')
+    elif b["kind"] == "appointment":
+        out += __import__("ak_come").staff_line(b, bits.get("come", {}).get(b["id"]))
     if "intake" not in bits:
         return out
     it = bits["intake"].get(b["id"])
@@ -314,7 +331,7 @@ def staff_extra(b, bits):
         if nt:
             out += (f'<div class="row"><a class="btn ghost sm" href="/notes/{b["id"]}">Visit notes ✓</a>'
                     + (f'<span class="muted sm"><span>Follow-up</span> {date_word(nt["follow_up"])}</span>' if nt.get("follow_up") else "") + "</div>")
-        elif A.parse_ts(b["starts_at"]) <= A.now() + timedelta(hours=1) and paid(b):
+        elif A.parse_ts(b["starts_at"]) <= A.now() + timedelta(hours=1) and booked(b):
             out += f'<div class="row"><a class="btn sm" href="/notes/{b["id"]}/write">Write visit notes</a></div>'
     rt = bits["ratings"].get(b["id"])
     if rt:
@@ -447,7 +464,8 @@ def receipt(bid):
         return A.go("/visits", "There is no receipt for this booking yet.", True)
     s = A.svc_of(b)
     when_paid = b.get("paid_at") or b.get("updated_at") or b["created_at"]
-    how = ("<span>Online payment</span>" + (f' · <span class="mono">{esc(b["pay_id"])}</span>' if b.get("pay_id") else "")) if b.get("pay_id") or b.get("paid_at") else (
+    how = "<span>Paid to the clinic</span>" if b.get("pay_later") and not b.get("pay_id") else (
+        "<span>Online payment</span>" + (f' · <span class="mono">{esc(b["pay_id"])}</span>' if b.get("pay_id") else "")) if b.get("pay_id") or b.get("paid_at") else (
         f'UPI · <span class="mono">{esc(b["utr"])}</span>' if b.get("utr") else "<span>Confirmed by the clinic</span>")
     items = (
         ("Receipt number", f'<span class="mono">AK-{bid:06d}</span>'),
@@ -792,15 +810,20 @@ def send_visit_reminders():
         doc = it.get("doctor") or "the doctor"
         at = A.parse_ts(it["starts_at"]).strftime("%I:%M %p").lstrip("0")
         video = it.get("bkind") == "video"
-        if it["kind"] == "day":
-            title = "📅 Tomorrow: " + ("video call" if video else "clinic visit")
-            body = f"With {doc} at {at}." + (" Open AK Healthcare at that time to start the call." if video else " Please come a little early.")
+        url = f"/booking/{it['booking']}"
+        if it["kind"] == "day" and not video:  # ask "Will you come?" (ak_come), so a free time can go to someone else
+            title, body, url = "📅 Tomorrow: clinic visit", f"With {doc} at {at}. Will you come? Tap to tell the clinic.", url + "#coming"
+            if it.get("form") is False:
+                body += " You can also tell the doctor why you are coming."
         else:
-            title, body = "🏥 Clinic visit in 1 hour", f"With {doc} at {at}. Please come a little early."
-        if it.get("form") is False:  # the pre-visit form is not filled in yet
-            body += " Tap to tell the doctor why you are coming: it saves time in your consultation."
+            if it["kind"] == "day":
+                title, body = "📅 Tomorrow: video call", f"With {doc} at {at}. Open AK Healthcare at that time to start the call."
+            else:
+                title, body = "🏥 Clinic visit in 1 hour", f"With {doc} at {at}. Please come a little early."
+            if it.get("form") is False:  # the pre-visit form is not filled in yet
+                body += " Tap to tell the doctor why you are coming: it saves time in your consultation."
         sent += push_to(it["user"], {"t": "remind", "tag": f"visit-{it['booking']}-{it['kind']}", "title": title, "body": body,
-                                     "url": f"/booking/{it['booking']}"}, ttl=3600)
+                                     "url": url}, ttl=3600)
     return sent
 
 

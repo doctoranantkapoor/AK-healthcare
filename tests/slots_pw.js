@@ -26,7 +26,7 @@ async function ctx(b, who, tz, lang) {
   ok('the picked line shows the day and time', /You picked: \w{3} \d+ \w{3}, \d+:\d\d (AM|PM)/.test(await p.textContent('.sp-pick')), await p.textContent('.sp-pick'));
   ok('the picked button is marked', (await p.getAttribute(`.sp-t[data-k="${k}"]`, 'aria-pressed')) === 'true');
   await Promise.all([p.waitForNavigation(), p.click('form#book button.btn:not([type=button])')]);
-  ok('booking made for the tapped time', /\/booking\/\d+$/.test(p.url()), p.url());
+  ok('booking made for the tapped time', /\/booking\/\d+(#\w+)?$/.test(p.url()), p.url());
   // the booking page: change date or time
   await p.click('summary:has-text("Change date or time")');
   ok('change form shows the booking\'s own time as booked now', await p.isVisible('.sp-t.now') || (await p.$$('.sp-day')).length === 3);

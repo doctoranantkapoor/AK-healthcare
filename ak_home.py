@@ -129,14 +129,17 @@ def clinic_tools(staff_rows):
         except Exception:
             return 0
     fb = email in A.FEEDBACK_READERS  # Chandni Kapoor (and Dr. Anant): everyone's feedback and problem reports
-    pend, new, waiting, fbnew = A.par(
+    pend, new, waiting, fbnew, scans = A.par(
         lambda: len(A.db_get("bookings", status="eq.awaiting_confirmation", select="id")),
         unread,
         lambda: len(A.db_get("doctor_checks", status="eq.waiting", select="id")) if owner else 0,
         lambda: len(A.db_get("feedback", status="eq.new", select="id")) if fb else 0,
+        lambda: __import__("ak_scans").waiting_count(),
     )
     chip = lambda n, word: f'<span class="chip bad">{n} <span>{word}</span></span>' if n else ""
-    patients = [("/manage", I_CLINIC, "Bookings list", "Bookings, payments and video calls", chip(pend, "to confirm"))]
+    sc = __import__("ak_scans")
+    patients = [("/manage", I_CLINIC, "Bookings list", "Bookings, payments and video calls", chip(pend, "to confirm")),
+                ("/manage#m-scans", sc.I_SCANS, "X-ray and ultrasound", sc.CLINIC_ROW_LINE, chip(scans, "to confirm"))]
     if not owner:  # clinic staff (reception): only the bookings
         return sec("Clinic") + rows(patients)
     # every owner reads patient chats and checks; only the doctor they were sent to answers (owner's rule 2026-12-07)
@@ -150,7 +153,7 @@ def clinic_tools(staff_rows):
              __import__("ak_refs").clinic_row(),
              ("/articles", I_BOOK, "Health articles", "Write and publish articles for your patients"),
              ("/doctors", I_DOCTOR, "Doctor profiles", "Qualifications and experience that patients see")]
-    settings = [__import__("ak_member").clinic_row(), __import__("ak_lock").clinic_row()]
+    settings = [__import__("ak_clinic").settings_row(), __import__("ak_member").clinic_row(), __import__("ak_lock").clinic_row()]
     return (sec("Clinic · Patients") + rows(patients) + sec("Clinic · Doctor tools") + rows(tools)
             + sec("Clinic · Settings") + rows(settings))
 
@@ -192,6 +195,7 @@ def doctor_hub():
         + rows((
             ("/visits", I_CAL, "My bookings", "Your appointments, past and upcoming"),
             __import__("ak_clinic").HUB_ROW,  # what Kapoor Clinic has (X-ray, ultrasound ...) and the way there
+            __import__("ak_scans").HUB_ROW,  # book an X-ray or ultrasound time (2026-12-15)
             ("/notes", I_DOC, "Doctor's notes", "Notes and prescriptions from your consultations"),
             ("/aftercare", I_HEART, "Care at home after treatment", "Steps after a tooth is out, a filling, stitches and more"),
             ("/report", I_CLIP, "Report for my doctor", "Your readings and medicines on one page"),
