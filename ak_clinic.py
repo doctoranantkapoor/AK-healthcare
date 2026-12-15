@@ -5,9 +5,10 @@ Improvement run 2026-12-15 2:43 AM. The owner's Hindi guide video (14 Dec) tells
 ultrasound. Hospital apps compared the same night (Medanta, myAster, Max MyHealth, NH Care, Halodoc's hospital pages)
 all show the place's services with the address and the way there. Facts only from the clinic's registration board
 (CLAUDE.md "The clinic"): allopathic OPD (general and dental), X-ray and ultrasound.
-Owner 2026-12-15 ("Add these in the app"): X-ray and ultrasound times are booked in the app (ak_scans, /scans; pay at
-the clinic) and the clinic may have a WhatsApp number. Both come from the owners' "Clinic settings" (/clinic/settings,
-app_settings key 'clinic': X-ray price, ultrasound price, WhatsApp number; empty = "ask at the clinic" / no button).
+Owner 2026-12-15 ("Add these in the app"): X-ray and ultrasound times are booked in the app (ak_scans, /scans; cash at
+the clinic, and the doctor tells the price: no prices in the app, owner the same day) and the clinic may have a WhatsApp
+number, set in the owners' "Clinic settings" (/clinic/settings, app_settings key 'clinic'; empty = no button). The
+xray/ultrasound price keys of that row are no longer used: the app always saves them empty.
 
 Also used by: the front page section (front_section), the /doctor hub row, /about, /contact, the doctor page and the
 "Directions to the clinic" button on a confirmed clinic-visit booking (ak_visit.booking_extras).
@@ -70,7 +71,7 @@ A.PAGE_SUBS.setdefault("/clinic", "Our clinic in Palia Kalan: what we have and h
 # PCPNDT Act: telling the sex of an unborn baby is a crime; every ultrasound centre shows this (also on /scans)
 NO_SEX = "We never tell whether an unborn baby is a boy or a girl. That is a crime under Indian law."
 
-# ------------------------------------------------------------------ clinic settings: scan prices, WhatsApp number
+# ------------------------------------------------------------------ clinic settings: the clinic's WhatsApp number
 DEFAULTS = {"xray": None, "ultrasound": None, "whatsapp": None}
 _S = {"t": 0.0, "v": dict(DEFAULTS)}
 
@@ -89,12 +90,6 @@ def settings(fresh=False):
         pass
     _S.update(t=time.time(), v=v)
     return v
-
-
-def price(kind):
-    """The price an owner set for 'xray' or 'ultrasound', or None ("ask at the clinic")."""
-    p = settings().get(kind)
-    return int(p) if isinstance(p, (int, float)) and p > 0 else None
 
 
 def wa_number():
@@ -137,19 +132,9 @@ def wa_number_in(raw):
     return d, None
 
 
-def _price_in(raw):
-    v = (raw or "").strip().replace(",", "")
-    if not v:
-        return None, True
-    return (int(v), True) if v.isdigit() and 50 <= int(v) <= 50000 else (None, False)
-
-
 def settings_row():
-    s = settings()
-    bits = [k for k in ("xray", "ultrasound") if s.get(k)]
-    line = "X-ray and ultrasound prices, the clinic's WhatsApp number"
-    return ("/clinic/settings", I_HOSP, "Clinic settings", line,
-            '<span class="chip">WhatsApp on</span>' if wa_number() else ("" if bits else '<span class="chip">Not set</span>'))
+    return ("/clinic/settings", I_HOSP, "Clinic settings", "The clinic's WhatsApp number",
+            '<span class="chip">WhatsApp on</span>' if wa_number() else '<span class="chip">Not set</span>')
 
 
 @app.route("/clinic/settings", methods=["GET", "POST"])
@@ -159,15 +144,11 @@ def clinic_settings():
         return A.go("/account", "Only the clinic's owner accounts can change the clinic settings.", True)
     if request.method == "POST":
         f = request.form
-        xr, ok1 = _price_in(f.get("xray"))
-        us, ok2 = _price_in(f.get("ultrasound"))
-        if not (ok1 and ok2):
-            return A.go("/clinic/settings", "Please check the prices: 50 to 50000 rupees, or leave the box empty.", True)
         wa, err = wa_number_in(f.get("whatsapp"))
         if err:
             return A.go("/clinic/settings", err, True)
         try:
-            saved = A.db("PATCH", "app_settings", {"key": "eq.clinic"}, {"value": {"xray": xr, "ultrasound": us, "whatsapp": wa}},
+            saved = A.db("PATCH", "app_settings", {"key": "eq.clinic"}, {"value": {"xray": None, "ultrasound": None, "whatsapp": wa}},
                          "return=representation")
         except A.Fail as e:
             return A.go("/clinic/settings", e.msg, True)
@@ -176,20 +157,16 @@ def clinic_settings():
         settings(fresh=True)
         return A.go("/clinic/settings", "Saved. Patients see this now.")
     s = settings(fresh=True)
-    val = lambda k: "" if s.get(k) is None else str(s[k])
     wa = s.get("whatsapp") or ""
     show = ("+" + wa[:2] + " " + wa[2:]) if wa.startswith("91") and len(wa) == 12 else (("+" + wa) if wa else "")
     body = (
         "<h2>Clinic settings</h2>"
-        '<p class="muted">Prices for X-ray and ultrasound, and the clinic\'s WhatsApp number.</p>'
-        '<form method="post" class="card form"><h3>X-ray and ultrasound prices</h3>'
-        '<p class="muted sm">Patients pay at the clinic. Leave a box empty and patients see "Ask the clinic for the price".</p>'
-        f'<label>X-ray (₹)<input name="xray" type="number" inputmode="numeric" min="50" max="50000" value="{val("xray")}"></label>'
-        f'<label>Ultrasound (₹)<input name="ultrasound" type="number" inputmode="numeric" min="50" max="50000" value="{val("ultrasound")}"></label>'
-        '<h3>Clinic WhatsApp number</h3>'
+        '<p class="muted">The clinic\'s WhatsApp number.</p>'
+        '<form method="post" class="card form"><h3>Clinic WhatsApp number</h3>'
         '<p class="muted sm">Patients see a "Message the clinic on WhatsApp" button. Use a separate clinic number, never a doctor\'s own number. Leave it empty and there is no button.</p>'
         f'<label>WhatsApp number<input name="whatsapp" inputmode="tel" maxlength="20" value="{A.esc(show)}" placeholder="10 digit number"></label>'
         '<button class="btn">Save</button></form>'
+        '<p class="muted sm">X-ray and ultrasound have no prices in the app. Patients pay in cash at the clinic and the doctor tells them the price.</p>'
         '<p class="muted sm"><a class="link" href="/scans">See the X-ray and ultrasound page as patients see it</a></p>'
     )
     return A.page(body, "/account", True)
@@ -204,7 +181,7 @@ def clinic_page():
         f"<h2>{A.CLINIC_NAME}</h2>"
         '<p class="muted">Our clinic in Palia Kalan: what we have and how to get there.</p>'
         '<div class="card"><h3>What we have at the clinic</h3>' + tiles()
-        + '<p class="muted sm" style="margin-top:12px">Book a time for an X-ray or ultrasound in the app. Pay at the clinic.</p>'
+        + '<p class="muted sm" style="margin-top:12px">Book a time for an X-ray or ultrasound in the app. Pay in cash at the clinic. The doctor will tell you the price.</p>'
         f'<div class="row"><a class="btn" href="{book}">Book a clinic visit</a>'
         '<a class="btn ghost" href="/scans#book">Book an X-ray or ultrasound</a></div>'
         f'<p class="muted sm">{NO_SEX}</p></div>'
@@ -249,28 +226,24 @@ HI_PAIRS = (
     ("X-ray", "एक्स-रे"),
     ("Ultrasound", "अल्ट्रासाउंड"),
     ("At the clinic", "क्लिनिक में"),
-    ("Book a time for an X-ray or ultrasound in the app. Pay at the clinic.",
-     "एक्स-रे या अल्ट्रासाउंड का समय ऐप में बुक करें। पैसे क्लिनिक पर दें।"),
+    ("Book a time for an X-ray or ultrasound in the app. Pay in cash at the clinic. The doctor will tell you the price.",
+     "एक्स-रे या अल्ट्रासाउंड का समय ऐप में बुक करें। क्लिनिक पर कैश में पैसे दें। कितने पैसे लगेंगे, यह डॉक्टर बताएँगे।"),
     ("Book a time at the clinic", "क्लिनिक में समय बुक करें"),
     ("Book an X-ray or ultrasound", "एक्स-रे या अल्ट्रासाउंड बुक करें"),
     # Clinic settings (owners)
     ("Clinic settings", "क्लिनिक की सेटिंग"),
-    ("Prices for X-ray and ultrasound, and the clinic's WhatsApp number.", "एक्स-रे और अल्ट्रासाउंड के दाम, और क्लिनिक का व्हाट्सऐप नंबर।"),
-    ("X-ray and ultrasound prices", "एक्स-रे और अल्ट्रासाउंड के दाम"),
-    ('Patients pay at the clinic. Leave a box empty and patients see "Ask the clinic for the price".',
-     'मरीज़ पैसे क्लिनिक पर देते हैं। खाना खाली छोड़ें तो मरीज़ों को दिखेगा "दाम क्लिनिक पर पूछें"।'),
-    ("X-ray (₹)", "एक्स-रे (₹)"),
-    ("Ultrasound (₹)", "अल्ट्रासाउंड (₹)"),
+    ("The clinic's WhatsApp number.", "क्लिनिक का व्हाट्सऐप नंबर।"),
+    ("X-ray and ultrasound have no prices in the app. Patients pay in cash at the clinic and the doctor tells them the price.",
+     "एक्स-रे और अल्ट्रासाउंड के दाम ऐप में नहीं हैं। मरीज़ क्लिनिक पर कैश देते हैं और डॉक्टर दाम बताते हैं।"),
     ("Clinic WhatsApp number", "क्लिनिक का व्हाट्सऐप नंबर"),
     ("Patients see a \"Message the clinic on WhatsApp\" button. Use a separate clinic number, never a doctor's own number. Leave it empty and there is no button.",
      "मरीज़ों को \"क्लिनिक को व्हाट्सऐप पर मैसेज करें\" बटन दिखेगा। क्लिनिक का अलग नंबर डालें, किसी डॉक्टर का अपना नंबर नहीं। खाली छोड़ें तो बटन नहीं दिखेगा।"),
     ("WhatsApp number", "व्हाट्सऐप नंबर"),
     ("See the X-ray and ultrasound page as patients see it", "एक्स-रे और अल्ट्रासाउंड पेज वैसे देखें जैसे मरीज़ देखते हैं"),
-    ("X-ray and ultrasound prices, the clinic's WhatsApp number", "एक्स-रे और अल्ट्रासाउंड के दाम, क्लिनिक का व्हाट्सऐप नंबर"),
+    ("The clinic's WhatsApp number", "क्लिनिक का व्हाट्सऐप नंबर"),
     ("WhatsApp on", "व्हाट्सऐप चालू"),
     ("Not set", "अभी नहीं भरा"),
     ("Saved. Patients see this now.", "सेव हो गया। मरीज़ों को अब यह दिखेगा।"),
-    ("Please check the prices: 50 to 50000 rupees, or leave the box empty.", "दाम जाँचें: 50 से 50000 रुपये, या खाना खाली छोड़ें।"),
     ("Enter the clinic's WhatsApp number: 10 digits, or + and the country code.", "क्लिनिक का व्हाट्सऐप नंबर लिखें: 10 अंक, या + और देश का कोड।"),
     ("That is a doctor's own number. Please use a separate clinic number: patients will message it.",
      "यह किसी डॉक्टर का अपना नंबर है। क्लिनिक का अलग नंबर डालें: मरीज़ इसी पर मैसेज करेंगे।"),
