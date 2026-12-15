@@ -786,7 +786,8 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   20261208100000_patient_time_zone, 20261208120000_patient_place_languages, 20261213150000_new_fees,
   20261214090000_booking_slots_no_clash, 20261214140000_doctor_stars, 20261214160000_rate_asks_public_reviews,
   20261214170000_medicine_alarm_name, 20261215090000_scan_bookings_clinic_settings, 20261215110000_visit_will_come,
-  20261215130000_pay_later_cash_and_phone.
+  20261215130000_pay_later_cash_and_phone (in Supabase the last two, plus the `scan_bookings_guard()` revoke from
+  20261215090000, were applied together on 2026-12-15 as one migration `will_come_pay_later_cash`).
 - **Feedback goes to Chandni Kapoor (owner 2026-12-07: "all the feedbacks and all the problems")**: every message on
   /feedback (problems, ideas, praise, contact and payment questions) pushes "📝 <kind>" + sender + first 110 characters
   to `A.FEEDBACK_TO` = chandnikapoor.mbd@gmail.com (`fb_alert()`; arrives only on phones where she turned on
