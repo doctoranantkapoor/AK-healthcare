@@ -179,6 +179,7 @@ def booking_extras(b, finished):
     elif finished:
         cards += ('<div class="card"><h3>Doctor\'s notes</h3><p class="muted sm">If the doctor writes notes or a prescription '
                   'for this consultation, they appear here and on the Doctor\'s notes page.</p></div>')
+    cards += __import__("ak_ready").card(b, finished)  # "Get ready for your video call" checklist (ticks stay on the phone)
     if live and not finished:
         cards += intake_card(b, intake, prof, meds, len(shared))
     if finished and paid(b):
@@ -242,10 +243,10 @@ def intake_card(b, it, prof, meds, nrep=0):
     )
     if it:
         since_w = dict(SINCE).get(it.get("since") or "", "")
-        return ('<div class="card"><h3>Before your visit ✓</h3>'
+        return ('<div class="card" id="intake"><h3>Before your visit ✓</h3>'
                 f'<p class="sm"><span>You told the doctor:</span> <b>{esc(it["reason"])}</b>' + (f' · <span>{since_w}</span>' if since_w else "") + '</p>'
                 f'<details><summary class="link">Change what you sent</summary>{form}</details>{reports_line(nrep)}</div>')
-    return ('<div class="card"><h3>Before your visit</h3><p class="muted sm">Tell the doctor why you are coming. '
+    return ('<div class="card" id="intake"><h3>Before your visit</h3><p class="muted sm">Tell the doctor why you are coming. '
             'It takes a minute and saves time in your consultation.</p>' + form + reports_line(nrep) + '</div>')
 
 

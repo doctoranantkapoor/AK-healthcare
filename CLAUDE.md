@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater` and `crawl.js` (every page in Chromium; ~2,670 pages, about 10 minutes, limit 900 s since 15 Dec) → "ALL PASSED".
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`) and `crawl.js` (every page in Chromium; ~2,670 pages, about 10 minutes, limit 900 s since 15 Dec) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
@@ -80,8 +80,12 @@ technical jargon in progress messages (the owner could not follow "the booking r
   Zocdoc, MyChart, Medisafe, plus 48 apps for colours; 15 Dec 2:43 run: Halodoc (Indonesia: WhatsApp access, Family
   Care), Vezeeta (Egypt/Gulf: e-pharmacy, home visits, family plans), myAster (UAE/India: family profiles, lab/scan
   reports), Medanta (India: scan booking with results in the app, one-tap ambulance), Carbon Health (USA: plain-words
-  visit summary, self check-in). Design compared so far: Doctolib, One Medical, Clove Dental, Practo, Apollo, Halodoc,
-  Oscar Health (built for people who open a health app rarely: the same main actions in several places), Carbon Health.
+  visit summary, self check-in); 15 Dec 6:43 run: Docplanner/ZnanyLekarz (Poland: booking, reminders, messages),
+  Alodokter (Indonesia: 24-hour doctor chat, hospital booking, medicine delivery), MDLIVE (USA: "prepare for your
+  virtual visit" steps), Doxy.me (virtual waiting room), Sugar.fit (India: diabetes programme with a sugar sensor).
+  Design compared so far: Doctolib, One Medical, Clove Dental, Practo, Apollo, Halodoc,
+  Oscar Health (built for people who open a health app rarely: the same main actions in several places), Carbon Health,
+  Ada (calm, one question at a time), NHS App (WCAG 2.2 AA, booking one step per page, clear add-to-calendar).
 
 ## Kapoor Clinic page (improvement run 2026-12-15) — `ak_clinic.py`
 - The owner's Hindi video says the clinic has X-ray and ultrasound, but the app said nothing about them. `/clinic`
@@ -219,6 +223,17 @@ technical jargon in progress messages (the owner could not follow "the booking r
   WhatsApp message in English and Hindi, "I have paid" showing only after the WhatsApp tap (`MODE=paid`), the
   reception's one-tap confirm, and Hindi scans of the call, online-payment, wait and cash cards). The SQL was run on a local
   Postgres copy first (guard, choose_cash ok/no/past/taken, anon refused, chat and rating rules, rate asks).
+
+## "Get ready for your video call" (improvement run 2026-12-15 6:43 PM; idea from MDLIVE/Cigna, telehealth.hhs.gov and the American Heart Association) — `ak_ready.py`
+- On a CONFIRMED video-call booking, until the call is finished or its window (start + 60 min) has passed, the booking
+  page shows a checklist card (`#ready`, after the call card, before the pre-visit form) with 8 things to tick (`ITEMS`):
+  quiet place with good light, phone charged, Wi-Fi or good signal, medicines and reports near you (link /reports),
+  what to ask the doctor (link `#intake`: the pre-visit form card now has `id="intake"`), test camera and microphone
+  (link /call-test), tap Allow, open the page 10 minutes early. "Ready: 3/8"; all ticked → "✓ You are ready for your call."
+- Ticks stay on this phone only (localStorage `akrd-<booking id>`): no server call, **no database change**. Not shown on
+  clinic visits, unconfirmed video calls (that page's one job is "call the clinic" / pay), cancelled or past calls.
+- Test: `tests/test_ready.py` (47, incl. `ready_pw.js`: ticks, reload, per booking, all 8, the #intake link, Hindi scan).
+  Browser tests must scroll a row to the middle before tapping: the fixed bottom menu otherwise catches the tap.
 
 ## Medicine reminders that arrive with the app closed (2026-12-02, owner's complaint "reminders are not coming")
 - Before this, dose reminders only showed while the app was open, and "Turn on reminders" asked for permission but never

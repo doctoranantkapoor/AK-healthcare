@@ -4399,3 +4399,4 @@ import ak_clinic  # noqa: E402  /clinic: what Kapoor Clinic has (check-ups, teet
 import ak_scans  # noqa: E402  /scans: book an X-ray or ultrasound time at the clinic, pay there; the clinic confirms on /manage
 import ak_come  # noqa: E402  "Will you come?" in the 2 days before a confirmed clinic visit; the clinic sees the answer on /manage
 import ak_paylater  # noqa: E402  cash at the clinic for clinic visits; video calls confirmed on the phone (94152 32231), no paying in the app
+import ak_ready  # noqa: E402  "Get ready for your video call" checklist on a confirmed video booking (ticks stay on the phone)
