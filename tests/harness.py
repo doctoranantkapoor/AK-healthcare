@@ -315,8 +315,17 @@ def rpc(fn, a, u):
                              created=NOW(), answered_by=None, answered_at=None, ver=0, offer=None, answer=None, rec_mime=None, rec_chunks=0, rec_bytes=0, rec_secs=None)
         return {"id": i, "status": "ringing", "new": True}
     if fn == "push_save": return True
+    if fn == "choose_cash":  # mirrors the SQL: own unpaid clinic visit, still in the future, time not taken -> confirmed, pay later
+        b = S["bookings"].get(a["p_booking"])
+        if not b or b["user_id"] != uid or b["kind"] != "appointment": return "no"
+        if b["status"] == "confirmed" and b.get("pay_later"): return "ok"
+        if b["status"] != "awaiting_payment": return "no"
+        if datetime.fromisoformat(b["starts_at"]) <= NOW(): return "past"
+        if _clash(b["doctor"], b["starts_at"], b["id"]): return "taken"
+        b.update(status="confirmed", pay_later=True); return "ok"
     if fn in ("chat_unlocked", "chat_open"):
-        ok = [b for b in S["bookings"].values() if b["user_id"] == a["p"] and b["status"] != "cancelled" and (b.get("paid_at") or b["status"] == "confirmed")
+        ok = [b for b in S["bookings"].values() if b["user_id"] == a["p"] and b["status"] != "cancelled"
+              and (b.get("paid_at") or (b["status"] == "confirmed" and not b.get("pay_later")))
               and (("siddharth" in b["doctor"].lower()) if a["d"] == "sid" else ("anil" in b["doctor"].lower()))]
         if fn == "chat_open":
             md = max([m["chat_days"] for m in S.get("members", []) if m["user_id"] == a["p"] and m["status"] == "active"
@@ -516,6 +525,24 @@ def fake_table(T, method, params, body, u):
             if not (st - timedelta(hours=3) <= NOW() <= st + timedelta(hours=2)): return deny
             if any(r["booking_id"] == b["id"] for r in rows): return R({"message": "duplicate key"}, 409)
             rows.append(dict(booking_id=b["id"], user_id=uid, arrived_at=now)); return R([], 201)
+    if T == "visit_confirms":  # "Will you come?": like the SQL policies (own confirmed clinic visit in the next 48 hours)
+        staffish = own or u["email"] == "reception@example.com"
+        def ok_b(bid_):
+            b = S["bookings"].get(int(bid_ or 0))
+            if not b or b["user_id"] != uid or b["kind"] != "appointment" or b["status"] != "confirmed": return False
+            st = datetime.fromisoformat(b["starts_at"])
+            return st - timedelta(hours=48) <= NOW() <= st
+        if method == "GET": return R(_match([r for r in rows if r["user_id"] == uid or staffish], params))
+        if method == "POST":
+            if set(body) - {"booking_id", "coming"} or not ok_b(body.get("booking_id")): return deny
+            if any(r["booking_id"] == body["booking_id"] for r in rows): return R({"message": "duplicate key"}, 409)
+            rows.append(dict(booking_id=body["booking_id"], user_id=uid, coming=bool(body["coming"]), answered_at=now)); return R([], 201)
+        if method == "PATCH":
+            if set(body) - {"coming"}: return deny
+            hit = [r for r in _match(rows, params) if r["user_id"] == uid]
+            if any(not ok_b(r["booking_id"]) for r in hit): return deny
+            for r in hit: r.update(coming=bool(body["coming"]), answered_at=now)
+            return R([])
     if T in ("water_logs", "cycle_logs", "vaccinations"):
         mine = [r for r in rows if r["user_id"] == uid]
         cols = {"water_logs": {"day", "glasses"}, "cycle_logs": {"start_date", "end_date"}, "vaccinations": {"person", "vaccine", "dose", "given_on", "note"}}[T]
@@ -596,7 +623,7 @@ def fake_table(T, method, params, body, u):
     if T == "visit_ratings":
         if method == "POST":
             b = S["bookings"].get(body.get("booking_id"))
-            ok = b and b["user_id"] == uid and b["status"] != "cancelled" and (b.get("paid_at") or b["status"] == "confirmed") and b["starts_at"] <= now
+            ok = b and b["user_id"] == uid and b["status"] != "cancelled" and (b.get("paid_at") or (b["status"] == "confirmed" and not b.get("pay_later"))) and b["starts_at"] <= now
             if not ok: return deny
             if any(r["booking_id"] == b["id"] for r in rows): return R({"message": "duplicate key"}, 409)
             if set(body) - {"booking_id", "stars", "comment", "public_ok", "public_name"}: return deny  # column grants: never "shown"
@@ -766,19 +793,31 @@ def fake_http(method, path, token=None, **kw):
             return R({"message": CLASH}, 400)  # mirrors bookings_no_clash
         S.setdefault("booked_rows", []).append(dict(row))
         bid = max(S["bookings"]) + 1
-        row.update(id=bid, user_id=u["id"], status="awaiting_payment", utr=None, pay_id=None, paid_at=None, created_at=NOW().isoformat())
+        row.update(id=bid, user_id=u["id"], status="awaiting_payment", utr=None, pay_id=None, paid_at=None, pay_later=False, created_at=NOW().isoformat())
         S["bookings"][bid] = row; return R([row], 201)
     if path.startswith("/rest/v1/bookings") and method == "PATCH":  # move, cancel, confirm (staff) with the clash rule
         bid_ = int((kw.get("params") or {}).get("id", "eq.0")[3:]); b = S["bookings"].get(bid_); patch = json.loads(body)
         staff = OWN(u) or u["email"] == "reception@example.com"
         if not b or not (staff or b["user_id"] == u["id"]): return R([])
+        prm = kw.get("params") or {}  # extra filters (Payment received: pay_later=is.true, paid_at=is.null)
+        if prm.get("pay_later") == "is.true" and not b.get("pay_later"): return R([])
+        if prm.get("paid_at") == "is.null" and b.get("paid_at"): return R([])
+        if not staff:  # mirrors bookings_guard for patients
+            if set(patch) & {"pay_later", "paid_at", "pay_id", "amount", "kind", "doctor", "user_id", "member_discount"}:
+                return R({"message": "That change is not allowed"}, 400)
+            if patch.get("status") == "confirmed" and b["status"] != "confirmed":
+                return R({"message": "A booking is confirmed only after the payment is verified"}, 400)
+            if b["status"] == "cancelled" and patch.get("status", "cancelled") != "cancelled":
+                return R({"message": "This booking is cancelled"}, 400)
+            if patch.get("status") == "awaiting_confirmation" and b["status"] not in ("awaiting_payment", "awaiting_confirmation"):
+                return R({"message": "That change is not allowed"}, 400)
         if "starts_at" in patch and patch["starts_at"] != b["starts_at"] and b["status"] != "cancelled" and not staff \
                 and _far(patch["starts_at"]):
             return R({"message": _far(patch["starts_at"])}, 400)
         if "starts_at" in patch and patch["starts_at"] != b["starts_at"] and b["status"] != "cancelled" and not staff \
                 and _clash(b["doctor"], patch["starts_at"], b["id"]):
             return R({"message": CLASH}, 400)
-        b.update({k: v for k, v in patch.items() if k in ("starts_at", "status", "patient_tz", "utr")}); return R([])
+        b.update({k: v for k, v in patch.items() if k in ("starts_at", "status", "patient_tz", "utr", "pay_later", "paid_at")}); return R([])
     if path.startswith("/rest/v1/doctor_profiles"):
         P = S.setdefault("profiles", {k: {"doctor": k, "qualifications": "MD (Medicine)" if k == "anil" and os.environ.get("DEMO_NAME") else "", "registration": "", "experience_years": None, "languages": "", "focus": "", "about": "", "updated_at": NOW().isoformat()} for k in ("anil", "sid")})
         if method == "GET": return R(list(P.values()))
@@ -816,7 +855,7 @@ def fake_http(method, path, token=None, **kw):
                 if a["doctor"] == me_doc: AR.remove(a)
             return R([])
     T = path.split("/rest/v1/")[1].split("?")[0] if path.startswith("/rest/v1/") else ""
-    if T in ("visit_notes", "visit_intake", "visit_ratings", "family_members", "medicine_logs", "profiles", "med_buddies", "visit_arrivals",
+    if T in ("visit_notes", "visit_intake", "visit_ratings", "family_members", "medicine_logs", "profiles", "med_buddies", "visit_arrivals", "visit_confirms",
              "water_logs", "cycle_logs", "vaccinations", "feedback", "insurance_policies", "mind_checks", "food_logs", "sleep_logs", "activity_logs") or (T == "medicines" and method == "PATCH"):
         res = fake_table(T, method, kw.get("params") or {}, json.loads(body) if body else None, u)
         return res

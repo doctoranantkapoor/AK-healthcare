@@ -54,7 +54,7 @@ check("PCPNDT line: the sex of an unborn baby is never told", NO_SEX in t)
 check("before you come: photo ID, slip, pregnant before X-ray",
       all(w in t for w in ("Bring a photo ID, for example your Aadhaar card.", "slip if you have one.", "Pregnant, or might be? Tell the clinic before an X-ray.")))
 check("emergency 112 in danger red", 'class="btn emergency" href="tel:112"' in t)
-check("no doctor's phone number anywhere", not re.search(r"94152|9415147508", t))
+check("no doctor's phone number anywhere", not any(n in t or f"{n[:5]} {n[5:]}" in t for n in A.PRIVATE_PHONES))
 check("no WhatsApp button before a number is set", "wa.me/91" not in t)
 t = G(p1, "/scans").text
 check("signed in: the booking form", 'action="/scans"' in t and 'name="kind"' in t and 'class="slotpick"' in t)

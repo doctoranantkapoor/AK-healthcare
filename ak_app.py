@@ -264,7 +264,7 @@ def valid_when(v):
 TAKEN_MSG = "That time is already booked. Please pick another time."
 LATE_MSG = "Someone else booked this time while this booking was waiting for payment. Please pick a new time under Change date or time, then pay."
 def booking_chip(b):
- label, cls = BSTATUS.get(b["status"], (b["status"], ""))
+ label, cls = ak_paylater.chip(b) or BSTATUS.get(b["status"], (b["status"], ""))
  return f'<span class="chip {cls}">{label}</span>'
 def ico(d):
  return f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{d}"/></svg>'
@@ -288,11 +288,11 @@ def starts_in(b):
  if sec <= 0:
   return ""
  if sec < 3600:
-  return f"{max(1, int(sec // 60))} min"
+  return f"{max(1, int(sec // 60))} <span>min</span>"  # words in their own spans, so Hindi can swap them
  if sec < 86400:
-  return f"{int(sec // 3600)} h {int(sec % 3600 // 60)} min"
+  return f"{int(sec // 3600)} <span>h</span> {int(sec % 3600 // 60)} <span>min</span>"
  days = int(sec // 86400)
- return f"{days} day" + ("s" if days > 1 else "")
+ return f"{days} <span>{'days' if days > 1 else 'day'}</span>"
 def doc_head(b):
  ini, name, role = doc_info(b)
  key = ak_doctors.key_of(name)
@@ -303,7 +303,7 @@ def booking_steps(b, finished):
  st = b["status"]
  if st == "cancelled":
   return ""
- steps = [("Booked", True), ("Paid", bool(b.get("paid_at")) or st in ("awaiting_confirmation", "confirmed")),
+ steps = ak_paylater.steps(b, finished) or [("Booked", True), ("Paid", bool(b.get("paid_at")) or st in ("awaiting_confirmation", "confirmed")),
           ("Confirmed", st == "confirmed"), ("Video call" if b["kind"] == "video" else "Visit", finished)]
  cur = next((i for i, (_, ok) in enumerate(steps) if not ok), None)
  return '<ol class="steps4" aria-label="Booking progress">' + "".join(
@@ -315,7 +315,7 @@ def booking_summary(b, finished=False):
  soon = ""
  if b["status"] == "confirmed" and not finished and starts_in(b):
   soon = f'<div class="soon">{ico(I_CLOCK)}<span>Starts in</span> <b>{starts_in(b)}</b></div>'
- pay = f'<div class="muted sm">Paid online. Payment ID <span class="mono">{esc(b["pay_id"])}</span></div>' if b.get("pay_id") else ""
+ pay = f'<div class="muted sm">Paid online. Payment ID <span class="mono">{esc(b["pay_id"])}</span></div>' if b.get("pay_id") else ak_paylater.owes_line(b)
  if b.get("member_discount"):
   pay = f'<div class="muted sm"><span>Member price:</span> {int(b["member_discount"])}% <span>off</span></div>' + pay
  where = "" if b["kind"] == "video" else f'<div class="muted sm" style="margin-top:8px"><span>Clinic address:</span> <span>{CLINIC_NAME}</span>, <span>{CLINIC_ADDR}</span></div>'
@@ -422,6 +422,8 @@ def first_name(name):
   return p[0] + " " + p[1]
  return p[0] if p else ""
 def pay_line():
+ if ak_paylater.VIDEO_BY_PHONE:  # owner 2026-12-15: cash at the clinic, video calls confirmed on the phone
+  return "Clinic visit: pay in cash at the clinic. Video call: call the clinic to confirm."
  return "Pay first. Your booking is confirmed automatically as soon as the payment goes through." if (ONLINE or CF_ON) else "You pay first, then the clinic confirms your booking."
 def rzp(method, path, **kw):
  return requests.request(method, "https://api.razorpay.com/v1" + path, auth=(RZP_KEY, RZP_SECRET), timeout=(6, 12), **kw)
@@ -1068,7 +1070,9 @@ def upcoming_card(mine):
  date, _, time = fmt_dt(b["starts_at"]).partition(", ")
  act = f'<a class="btn ghost" href="/booking/{b["id"]}">View details</a>'
  if b["status"] == "awaiting_payment":
-  act = f'<a class="btn" href="/booking/{b["id"]}">Pay now</a>'
+  act = (f'<a class="btn" href="/booking/{b["id"]}#callnow">📞 Call to confirm</a>' if ak_paylater.by_phone(b)
+         else f'<a class="btn" href="/booking/{b["id"]}#cash">✓ Confirm my appointment</a>' if ak_paylater.cash_only(b)
+         else f'<a class="btn" href="/booking/{b["id"]}">Pay now</a>')
  elif b["status"] == "confirmed" and b["kind"] == "video":
   opens, closes = ak_calls.call_window(b)
   if opens <= now() <= closes and not ak_calls.booking_done(b["id"]):
@@ -1511,12 +1515,12 @@ def visits_page():
  opts = "".join(f'<option value="{k}"{" selected" if k == request.args.get("service") else ""}>{esc(v[2].replace("Appointment with ", ""))} · {rupees(v[3])}</option>' for k, v in SERVICES.items() if v[0] == "appointment")
  book = (
  '<form method="post" action="/book" class="card form" id="book" style="scroll-margin-top:76px"><h3>Book an appointment</h3>'
- '<div class="muted sm">Choose the doctor, tap a free time, then pay. ' + ("It is confirmed automatically once the payment goes through. " if (ONLINE or CF_ON) else "The clinic then confirms it. ") + 'You can change the time later without paying again.</div>'
+ '<div class="muted sm">Choose the doctor and tap a free time. Your appointment is confirmed at once. Pay in cash at the clinic when you come. You can change the time later.</div>'
  f'<label>Doctor<select name="service">{opts}</select></label>{ak_member.price_note()}'
  f'{ak_tools.who_field("/visits")}{phone_label()}'
  + ak_slots.picker({k: v[1] for k, v in SERVICES.items() if v[0] == "appointment"}, docsel="service")
  + ak_slots.other_box(f'<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" required></label>') +
- '<button class="btn">Continue to payment</button></form>'
+ '<button class="btn">Book this time</button></form>'
  )
  mine_card = ""
  if live or old:
@@ -1580,7 +1584,7 @@ def telehealth_page():
  + ak_slots.picker({VIDEO_KEY[dk]: name})
  + ak_slots.other_box(f'<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" data-day="{CALL_FROM}-{CALL_TO}" required></label>') +
  f'<p class="muted sm daynote">{ak_slots.TIMES_LINE}</p>'
- '<button class="btn">Continue to payment</button>' + ak_place.money_note()
+ + ('<button class="btn">Book the video call</button>' if ak_paylater.VIDEO_BY_PHONE else '<button class="btn">Continue to payment</button>') + ak_place.money_note()
  + ('<p class="muted sm">You are booking from outside India, so the international fee applies.</p>' if intl else
     f'<p class="muted sm">Calling from outside India? The international video call fee is {rupees(INTL_FEE)}.</p>')
  + '<a class="link sm" href="/abroad">Living outside India? Read this first →</a>'
@@ -1588,8 +1592,10 @@ def telehealth_page():
  + '<div class="card"><h3>How it works</h3><ol class="muted" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">'
  "<li>The call happens inside this app, not on your phone line.</li>"
  "<li>Tap a free day and time.</li>"
- + ("<li>Pay online with UPI, card or net banking.</li>" if (ONLINE or CF_ON) else "<li>Pay the fixed amount by UPI (scan the QR code or use a UPI app).</li>")
- + ("<li>Your call is confirmed as soon as the payment goes through.</li>" if (ONLINE or CF_ON) else "<li>The clinic checks your payment and confirms the call.</li>")
+ + (("<li>After booking, call the clinic and ask them to confirm your video call. You do not pay in the app.</li>"
+     "<li>The clinic confirms it, and you get a message on this phone.</li>") if ak_paylater.VIDEO_BY_PHONE else
+    ("<li>Pay online with UPI, card or net banking.</li>" if (ONLINE or CF_ON) else "<li>Pay the fixed amount by UPI (scan the QR code or use a UPI app).</li>")
+    + ("<li>Your call is confirmed as soon as the payment goes through.</li>" if (ONLINE or CF_ON) else "<li>The clinic checks your payment and confirms the call.</li>"))
  + "<li>At your time, open the booking and tap <b>Start video call</b>. The doctor answers inside the app.</li></ol>"
  '<div class="muted sm">You can move or cancel a booking from My video calls. In an emergency, call 112. Do not wait for a video call.</div></div>'
  )
@@ -1622,10 +1628,14 @@ def booking_page(bid):
  head = '<h2>Your booking</h2>' + booking_summary(b, finished) + top
  care = load_care()
  reception = person(care, "main_doctor")
- if st == "awaiting_payment":
+ if st == "awaiting_payment" and ak_paylater.by_phone(b):  # owner 2026-12-15: call the clinic to confirm, no paying in the app
+  main = ak_paylater.call_card(b)
+ elif st == "awaiting_payment" and ak_paylater.cash_only(b):  # owner 2026-12-15: no online payment for clinic visits
+  main = ak_paylater.cash_card(b)
+ elif st == "awaiting_payment":
   if CF_ON:
    main = (
- f'<div class="card"><h3>Pay first</h3><p class="muted sm"><span>Pay exactly</span> <b>{rupees(b["amount"])}</b>. <span>Your {"video call" if b["kind"] == "video" else "appointment"} is confirmed automatically as soon as the payment goes through. '
+ f'<div class="card"><h3>{"Pay online now" if b["kind"] == "appointment" else "Pay first"}</h3><p class="muted sm"><span>Pay exactly</span> <b>{rupees(b["amount"])}</b>. <span>Your {"video call" if b["kind"] == "video" else "appointment"} is confirmed automatically as soon as the payment goes through. '
  'You can pay with any UPI app (Google Pay, PhonePe, Paytm), a card or net banking.</span></p>'
  f'<button class="btn" id="cfbtn"><span>Pay</span> {rupees(b["amount"])}</button><div class="muted sm" id="paymsg"></div></div>'
  )
@@ -1651,6 +1661,10 @@ def booking_page(bid):
  + '<div class="row" style="justify-content:center">' + gpay_btn(s[4]) + '</div>'
  + paid_form(b, "I have paid")
  )
+  if b["kind"] == "appointment":
+   main += ak_paylater.cash_card(b)  # owner 2026-12-15: "cash on clinic visit"
+ elif ak_paylater.told_called(b):
+  main = ak_paylater.wait_card(b)
  elif st == "awaiting_confirmation":
   main = (
  '<div class="card"><h3>Payment sent</h3>'
@@ -1675,7 +1689,7 @@ def booking_page(bid):
  f'<div class="row">{call_btn(reception, "Call Dr. Anil")}<a class="btn ghost" href="/visits">Back to visits</a></div></div>'
  )
  if st == "confirmed" or b.get("paid_at"):
-  main += ak_chat.booking_chat_button(b)
+  main += ak_chat.booking_chat_button(b) + ak_paylater.chat_note(b)
  change = ""
  if st != "cancelled":
   change = '<div class="card"><h3>Need a different time?</h3><div class="muted sm">You can move or cancel this booking. If you have already paid, your payment moves with the booking to the new time.</div>' + change_controls(b) + "</div>"
@@ -1718,6 +1732,15 @@ def book():
   if ak_slots.FAR_NOTE in e.msg:  # later than the day after tomorrow (bookings_no_clash)
    return go(back, ak_slots.PICK_MSG, True)
   raise
+ if ak_paylater.by_phone(rows[0]):
+  return go(f"/booking/{rows[0]['id']}#callnow", "Booking started. Call the clinic to confirm it.")
+ if sv[0] == "appointment":
+  if ak_paylater.cash_only(rows[0]):  # confirmed at once, cash at the clinic (owner 2026-12-15)
+   if ak_paylater.auto_cash(rows[0]) == "ok":
+    ak_paylater.new_visit_push(rows[0])
+    return go(f"/booking/{rows[0]['id']}", "Your appointment is confirmed. Pay in cash at the clinic reception.")
+   return go(f"/booking/{rows[0]['id']}#cash", "Booking started. Please confirm it below.")
+  return go(f"/booking/{rows[0]['id']}", "Booking started. Pay online or choose cash at the clinic.")
  return go(f"/booking/{rows[0]['id']}", "Booking started. Pay to confirm it.")
 def next_url(bid):
  nx = request.form.get("next")
@@ -1752,6 +1775,8 @@ def own_booking(bid):
 @authed
 def booking_checkout(bid):
  b = own_booking(bid)
+ if b and ak_paylater.no_online(b):
+  return {"error": ak_paylater.NO_ONLINE_MSG}, 400
  if not ONLINE:
   return {"error": "Online payment is not set up yet."}, 503
  if not b or b["status"] not in ("awaiting_payment", "awaiting_confirmation"):
@@ -1802,6 +1827,9 @@ def razorpay_webhook():
 @app.post("/booking/<int:bid>/paid")
 @authed
 def booking_paid(bid):
+ bk = own_booking(bid)
+ if bk and bk["status"] == "awaiting_payment" and ak_paylater.no_online(bk):
+  return go(f"/booking/{bid}", ak_paylater.NO_ONLINE_MSG, True)
  utr = re.sub(r"[^A-Za-z0-9]", "", request.form.get("utr", ""))[:40]
  if len(utr) < 6:
   return go(f"/booking/{bid}", "Enter the UPI reference (UTR) from your payment. It is usually 12 digits.", True)
@@ -1845,18 +1873,30 @@ def booking_cancel(bid):
 @app.post("/booking/<int:bid>/confirm")
 @authed
 def booking_confirm(bid):
- db_update("bookings", bid, {"status": "confirmed"})
- return go("/manage", "Payment confirmed")
+ rows = db_get("bookings", id=f"eq.{bid}")
+ b = rows[0] if rows else None
+ if not b:
+  return go("/manage", "Booking not found.", True)
+ later = ak_paylater.no_online(b) and not b.get("utr") and not b.get("paid_at")  # confirmed on the phone / cash at the clinic: paid later
+ was = b["status"]
+ db_update("bookings", bid, {"status": "confirmed", **({"pay_later": True} if later else {})})
+ if was != "confirmed":
+  ak_paylater.confirmed_push(b)
+ return go("/manage", ("Video call confirmed" if b["kind"] == "video" else "Appointment confirmed") if later else "Payment confirmed")
 def staff_card(b, bits=None):
  s = svc_of(b)
  confirm = ""
  if b["status"] in ("awaiting_confirmation", "awaiting_payment"):
-  confirm = f'<form class="inline" method="post" action="/booking/{b["id"]}/confirm"><button class="btn sm">Confirm payment received</button></form>'
+  confirm = f'<form class="inline" method="post" action="/booking/{b["id"]}/confirm"><button class="btn sm">{ak_paylater.staff_confirm_label(b)}</button></form>'
+ confirm += ak_paylater.staff_money_btn(b)  # "Payment received" for cash at the clinic / video calls confirmed on the phone
  join = ""
  if b["kind"] == "video" and b["status"] == "confirmed":
   join = '<span class="muted sm">At this time the patient calls the owners inside the app. Keep call alerts on.</span>'
+ pl = ak_paylater.staff_pay_line(b)
  if b["status"] == "cancelled":
   utr = ""
+ elif pl:
+  utr = pl
  elif b.get("utr"):
   utr = f'<div class="sm">UPI reference: <b class="mono">{esc(b["utr"])}</b> for {rupees(b["amount"])}</div>'
  elif b.get("pay_id") or b.get("paid_at"):
@@ -1980,8 +2020,8 @@ def manage():
  n = now()
  recent = n - timedelta(hours=2)
  groups = [
- ("Payment to confirm", [b for b in rows if b["status"] == "awaiting_confirmation"]),
- ("Waiting for payment", [b for b in rows if b["status"] == "awaiting_payment"]),
+ ("To confirm", [b for b in rows if b["status"] == "awaiting_confirmation"]),
+ ("Waiting for the patient", [b for b in rows if b["status"] == "awaiting_payment"]),  # not paid yet, or has not called yet
  ("Confirmed", [b for b in rows if b["status"] == "confirmed" and parse_ts(b["starts_at"]) >= recent]),
  ("Past and cancelled", [b for b in rows if b["status"] == "cancelled" or (b["status"] == "confirmed" and parse_ts(b["starts_at"]) < recent)][::-1][:20]),
  ]
@@ -1989,7 +2029,7 @@ def manage():
  # organized (2026-12-07): a summary strip first, each group with its own anchor, past bookings folded away
  ids = ("m-confirm", "m-waiting", "m-upcoming", "m-past")
  today_n = sum(1 for b in groups[2][1] if parse_ts(b["starts_at"]).date() == n.date())
- stats = (("m-confirm", len(groups[0][1]), "To confirm"), ("m-waiting", len(groups[1][1]), "Waiting for payment"),
+ stats = (("m-confirm", len(groups[0][1]), "To confirm"), ("m-waiting", len(groups[1][1]), "Waiting for the patient"),
           ("m-upcoming", today_n, "Today"), ("m-upcoming", len(groups[2][1]), "Upcoming"))
  strip = '<div class="mstats">' + "".join(
  f'<a class="mstat{" hot" if i == "m-confirm" and c else ""}" href="#{i}"><b>{c}</b><span>{w}</span></a>' for i, c, w in stats) + "</div>"
@@ -2007,6 +2047,8 @@ def manage():
  if owner else ""
  )
  pay_how = "Online payments are confirmed automatically." if CF_ON else "Check each payment in GPay, then confirm."
+ if ak_paylater.VIDEO_BY_PHONE:
+  pay_how += " When a patient calls about a video call, tap Confirm video call. When a patient pays at the clinic, tap Payment received."
  body = (
  "<h2>Clinic dashboard</h2>"
  + strip
@@ -3170,7 +3212,7 @@ def landing2_old():
  ("📈", "Vitals and sugar", "Log blood pressure, sugar and heart rate. Connect a Bluetooth meter or type them in."),
  ("💊", "Medicine reminders", "A daily checklist of every dose."),
  ("📹", "Video call a doctor", "See Dr. Anil Kapoor from home, in one tap."),
- ("📅", "Book and pay", "Book appointments and video calls, and pay online."),
+ ("📅", "Book a doctor", "Book clinic visits and video calls in a few taps."),
  ("🗂️", "Reports", "Keep X-rays and test reports in one place, and mark them up."),
  ("📍", "Find medicine shops", "See nearby shops, whether they are open, and the way there."),
  ))
@@ -3492,7 +3534,7 @@ if(m&&h.indexOf('error=')<0){document.getElementById('rs-tok').value=decodeURICo
 HELP_FAQ = [
  ("How do I put this app on my phone?", "On Android, open the browser menu and tap Install app or Add to Home screen. On iPhone, open this site in Safari, tap Share, then Add to Home Screen."),
  ("I forgot my password.", "Go to the sign in page and tap Forgot password. We will email you a link to choose a new one."),
- ("How do I book a doctor?", "Open Book, choose a video call or an appointment, pay online and your booking is confirmed."),
+ ("How do I book a doctor?", "Open Doctor, pick a doctor and a free time. A clinic visit is confirmed at once and you pay in cash at the clinic. For a video call, call the clinic to confirm it."),
  ("Is my health data private?", "Yes. Your readings, medicines and reports are visible only to you. There are no ads and no tracking."),
  ("Can the AI replace a doctor?", "No. The AI gives general information and can be wrong. Please talk to a doctor about anything that worries you."),
  ("What if it is an emergency?", "Call 112 right away. Do not wait for the app."),
@@ -3516,7 +3558,7 @@ TERMS = [
  ("Not medical advice", "The app and its AI give general information only. They do not diagnose any illness. Always talk to a doctor about your health. In an emergency call 112."),
  ("The AI never prescribes", "Ask AI, the health check, the teeth photo check, AI insights and health plans are run by a computer, not by a doctor. They never tell you to take a medicine, and they are not a prescription. Do not take, stop or change any medicine, or give any medicine to a child, because of something the app shows. Only your doctor can decide that after checking you. Before you use the AI for the first time you agree to this, and we save the date and time. Medicines are prescribed only by a doctor during a consultation."),
  ("Your account", "You are responsible for keeping your password safe and for the information you add."),
- ("Doctor visits and payments", "Fees are shown before you pay and are listed on the Pricing page. Online payments are handled by Cashfree. Cancellations and refunds follow our Refund and Cancellation Policy. If something goes wrong with a payment, send us a message from the Feedback page with your booking number."),
+ ("Doctor visits and payments", "Fees are shown before you book and are listed on the Pricing page. Clinic visits are paid in cash at the clinic. For video calls, the clinic tells you how to pay when you call. Cancellations and refunds follow our Refund and Cancellation Policy. If something goes wrong with a payment, send us a message from the Feedback page with your booking number."),
  ("Video consultations", "Video calls take place inside this app at the booked time, and every video consultation is recorded for your medical record. Only the clinic owners can watch the recording."),
  ("Your privacy", "Your records are private to your account. Read our Privacy page to see what we keep and why."),
  ("Changes", "We may improve or change the app from time to time. If these terms change, the new version will be shown on this page."),
@@ -3581,7 +3623,7 @@ def pricing_page():
   *member,
   ("What is included", "Each fee covers one consultation with the doctor at the date and time you book. All prices are in Indian Rupees (INR) and include all charges."),
   ("Free to use", "Readings, medicine reminders, reports, health plans and the AI helper are free."),
-  ("How to pay", "Pay online with UPI, debit or credit card, or net banking. Payments are processed securely by Cashfree. Your booking is confirmed as soon as the payment goes through."),
+  ("How to pay", "Clinic visits: pay in cash at the clinic reception when you come. Video calls: call the clinic to confirm your call, and the clinic tells you how to pay."),
   ("Cancellations", 'See our <a class="link" href="/refunds">Refund and Cancellation Policy</a>.'),
  ], '<a class="btn" href="/visits">Book a consultation</a>')
 
@@ -4228,6 +4270,8 @@ def cf(method, path, **kw):
 @authed
 def cf_start(bid):
  b = own_booking(bid)
+ if b and ak_paylater.no_online(b):  # clinic visits: cash at the clinic; video calls: confirmed on the phone
+  return {"error": ak_paylater.NO_ONLINE_MSG}, 400
  if not CF_ON:
   return {"error": "Online payment is not set up yet."}, 503
  if not b or b["status"] not in ("awaiting_payment", "awaiting_confirmation"):
@@ -4344,3 +4388,5 @@ import ak_slots  # noqa: E402  tap-a-time booking: day row, free times, taken ti
 import ak_shops  # noqa: E402  find a medicine shop anywhere: Google map, the way there, open or closed, minutes by car/bike/walk/run
 import ak_clinic  # noqa: E402  /clinic: what Kapoor Clinic has (check-ups, teeth, X-ray, ultrasound) and the way there
 import ak_scans  # noqa: E402  /scans: book an X-ray or ultrasound time at the clinic, pay there; the clinic confirms on /manage
+import ak_come  # noqa: E402  "Will you come?" in the 2 days before a confirmed clinic visit; the clinic sees the answer on /manage
+import ak_paylater  # noqa: E402  cash at the clinic for clinic visits; video calls confirmed on the phone (94152 32231), no paying in the app
