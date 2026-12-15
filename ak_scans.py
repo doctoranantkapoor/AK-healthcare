@@ -4,7 +4,9 @@ Owner 2026-12-15 ("Add these in the app", after the improvement run suggested it
 book scans in their apps). Rules (database: migration 20261215090000_scan_bookings_clinic_settings):
   * the same days and times as the doctors' bookings (ak_slots: today, tomorrow or the day after; 11 AM to 1 PM and
     3 to 5 PM India time); one person per time for X-ray and one for ultrasound; at most 3 times waiting per account
-  * no online payment: "Pay at the clinic", with the price when an owner set one in Clinic settings (ak_clinic)
+  * no online payment and no price in the app (owner 2026-12-15: "the doctor will tell the payment ... just click on
+    cash on clinic visit"): every screen says "Pay in cash at the clinic. The doctor will tell you the price." and the
+    booking button is "💵 Book · cash at the clinic"
   * the clinic (owners and staff) confirms, moves, cancels or marks it done on /manage (#m-scans); the patient gets a
     notification; the patient may cancel their own time
   * PCPNDT Act: pregnancy ultrasounds are marked for the clinic (Form F), and every screen says the sex of an unborn
@@ -46,6 +48,8 @@ SCAN_CSS = """
 .sc-item{border-top:1px solid var(--line);padding:12px 0}.sc-item:first-of-type{border-top:0;padding-top:4px}
 .sc-item .acts{margin-top:8px}
 .sc-from{background:#FBEEF2;border-radius:12px;padding:8px 11px;font-size:14px;margin-top:6px}
+.sc-pay{display:flex;flex-direction:column;gap:3px;background:#FFF8F4;border:1.5px solid #E9A21E;border-radius:14px;padding:11px 13px}
+.sc-pay b{font-size:16px}.sc-pay>span{color:var(--muted);font-size:14px}
 """
 A.CSS_PARTS.append(SCAN_CSS)
 
@@ -57,9 +61,12 @@ def when_txt(t):
     return f"{t.strftime('%a')} {t.day} {t.strftime('%b')}, {t.strftime('%I:%M %p').lstrip('0')}"
 
 
-def price_txt(kind):
-    p = C.price(kind)
-    return f'<span>Pay at the clinic:</span> {A.rupees(p)}' if p else "<span>Pay at the clinic. Ask the clinic for the price.</span>"
+PAY_LINE = "Pay in cash at the clinic. The doctor will tell you the price."
+
+
+def price_txt(kind=None):
+    """No prices in the app: cash at the clinic, the doctor tells the price (owner 2026-12-15)."""
+    return f'<span aria-hidden="true">💵</span> <span>{PAY_LINE}</span>'
 
 
 def busy_rows():
@@ -129,8 +136,9 @@ def form():
         + A.phone_label()
         + '<label>Anything the clinic should know? <small class="muted">(optional)</small>'
           '<textarea name="note" maxlength="500" rows="2"></textarea></label>'
-          '<p class="muted sm">You pay at the clinic, not in the app.</p>'
-          '<button class="btn">Ask for this time</button>'
+          '<div class="sc-pay"><b><span aria-hidden="true">💵</span> <span>Cash at the clinic</span></b>'
+          '<span>The doctor will tell you the price. Nothing to pay in the app.</span></div>'
+          '<button class="btn"><span aria-hidden="true">💵</span>&nbsp;<span>Book · cash at the clinic</span></button>'
           '<p class="muted sm">The clinic will confirm your time. You will get a notification.</p>'
           '</form>' + PRICE_JS
     )
@@ -343,7 +351,7 @@ def manage_scan(sid):
     when = when_txt(r["starts_at"])
     extra = f" {note}" if note else ""
     msgs = {
-        "confirm": (f"✓ Your {k} time is confirmed", f"{when} at {A.CLINIC_NAME}. Pay at the clinic.{extra}"),
+        "confirm": (f"✓ Your {k} time is confirmed", f"{when} at {A.CLINIC_NAME}. {PAY_LINE}{extra}"),
         "move": (f"🕒 New time for your {k}", f"{when} at {A.CLINIC_NAME}.{extra}"),
         "cancel": (f"Your {k} time was cancelled by the clinic", (note or "Please pick another time in the app.")),
     }
@@ -364,8 +372,10 @@ HI_PAIRS = (
     ("My X-ray and ultrasound times", "मेरे एक्स-रे और अल्ट्रासाउंड के समय"),
     ("Earlier times", "पहले के समय"),
     ("Book a time", "समय बुक करें"),
-    ("Pay at the clinic:", "पैसे क्लिनिक पर दें:"),
-    ("Pay at the clinic. Ask the clinic for the price.", "पैसे क्लिनिक पर दें। दाम क्लिनिक पर पूछें।"),
+    (PAY_LINE, "क्लिनिक पर कैश में पैसे दें। कितने पैसे लगेंगे, यह डॉक्टर बताएँगे।"),
+    ("Cash at the clinic", "क्लिनिक पर कैश"),
+    ("The doctor will tell you the price. Nothing to pay in the app.", "कितने पैसे लगेंगे, यह डॉक्टर बताएँगे। ऐप में कुछ नहीं देना है।"),
+    ("Book · cash at the clinic", "बुक करें · क्लिनिक पर कैश"),
     ("Make a free account to book an X-ray or ultrasound time at the clinic.", "क्लिनिक में एक्स-रे या अल्ट्रासाउंड का समय बुक करने के लिए फ़्री अकाउंट बनाएँ।"),
     ("Make a free account", "फ़्री अकाउंट बनाएँ"),
     ("What do you need?", "आपको क्या चाहिए?"),
@@ -377,8 +387,6 @@ HI_PAIRS = (
     ("No one yet. I want to ask at the clinic.", "अभी किसी ने नहीं। मैं क्लिनिक पर पूछूँगा/पूछूँगी।"),
     ("Anything the clinic should know?", "क्लिनिक को कुछ बताना है?"),
     ("(optional)", "(चाहें तो)"),
-    ("Ask for this time", "यह समय माँगें"),
-    ("You pay at the clinic, not in the app.", "पैसे क्लिनिक पर देने हैं, ऐप में नहीं।"),
     ("The clinic will confirm your time. You will get a notification.", "क्लिनिक आपका समय पक्का करेगा। आपको नोटिफ़िकेशन आएगा।"),
     ("The clinic will confirm this time. You will get a notification.", "क्लिनिक यह समय पक्का करेगा। आपको नोटिफ़िकेशन आएगा।"),
     ("Before you come", "आने से पहले"),

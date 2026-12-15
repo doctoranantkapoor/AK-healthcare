@@ -1,7 +1,8 @@
 """X-ray and ultrasound booking + clinic WhatsApp (owner 2026-12-15: "Add these in the app"). Patients book a time at
-Kapoor Clinic (/scans), pay at the clinic; one person per time and kind; today, tomorrow or the day after, the 10 times;
-the clinic confirms, moves, cancels or marks done on /manage; notifications both ways; owners set prices and a clinic
-WhatsApp number (never a doctor's own) in Clinic settings; "Send on WhatsApp" for the patient's own visit. PCPNDT line
+Kapoor Clinic (/scans), cash at the clinic and the doctor tells the price (owner, same day: no prices in the app);
+one person per time and kind; today, tomorrow or the day after, the 10 times; the clinic confirms, moves, cancels or
+marks done on /manage; notifications both ways; owners set a clinic WhatsApp number (never a doctor's own) in Clinic
+settings; "Send on WhatsApp" for the patient's own visit. PCPNDT line
 everywhere ultrasound is booked. Hindi for every new line. Run with NEWF=1 (pushes are recorded)."""
 import json, os, re, subprocess, sys, requests
 from datetime import datetime, timedelta, timezone
@@ -49,7 +50,7 @@ r = G(anon, "/scans"); t = r.text
 check("/scans opens without signing in", r.status_code == 200, r.status_code)
 check("title and pay-at-the-clinic line", "<title>X-ray and ultrasound" in t and "Book a time at Kapoor Clinic. Pay at the clinic." in t)
 check("signed out: make a free account to book", "Make a free account to book an X-ray or ultrasound time at the clinic." in t and 'href="/login?mode=up"' in t)
-check("no prices until an owner sets them", "Ask the clinic for the price." in t and "₹" not in t.split("<main")[1].split("</main>")[0])
+check("cash at the clinic, the doctor tells the price; no ₹ anywhere", "Pay in cash at the clinic. The doctor will tell you the price." in t and "₹" not in t.split("<main")[1].split("</main>")[0])
 check("PCPNDT line: the sex of an unborn baby is never told", NO_SEX in t)
 check("before you come: photo ID, slip, pregnant before X-ray",
       all(w in t for w in ("Bring a photo ID, for example your Aadhaar card.", "slip if you have one.", "Pregnant, or might be? Tell the clinic before an X-ray.")))
@@ -60,7 +61,8 @@ t = G(p1, "/scans").text
 check("signed in: the booking form", 'action="/scans"' in t and 'name="kind"' in t and 'class="slotpick"' in t)
 check("form: who, part, pregnancy tick, who asked, phone (prefilled), note",
       all(w in t for w in (('name="who"' if 'name="who"' in t else "Booking for your child or parent?"), 'name="part"', 'name="pregnancy"', 'name="asked"', 'name="phone" value="9999999999"', 'name="note"')))
-check("form says you pay at the clinic", "You pay at the clinic, not in the app." in t)
+check("form: cash at the clinic box + one button", "Cash at the clinic" in t and "The doctor will tell you the price. Nothing to pay in the app." in t
+      and "Book · cash at the clinic" in t and "Ask for this time" not in t and "₹" not in t.split("<main")[1].split("</main>")[0])
 check("X-ray picked by default", '<option value="xray" selected>' in t)
 check("?kind=ultrasound picks ultrasound", '<option value="ultrasound" selected>' in G(p1, "/scans?kind=ultrasound").text)
 check("time picker follows the X-ray / ultrasound choice", 'data-docsel="kind"' in t)
@@ -69,7 +71,7 @@ check("time picker follows the X-ray / ultrasound choice", 'data-docsel="kind"' 
 cl = G(anon, "/clinic").text
 check("/clinic X-ray tile books an X-ray", 'href="/scans?kind=xray#book"' in cl)
 check("/clinic ultrasound tile books an ultrasound", 'href="/scans?kind=ultrasound#book"' in cl)
-check("/clinic has the book button and the line", "Book an X-ray or ultrasound" in cl and "Book a time for an X-ray or ultrasound in the app. Pay at the clinic." in cl)
+check("/clinic has the book button and the line", "Book an X-ray or ultrasound" in cl and "Book a time for an X-ray or ultrasound in the app. Pay in cash at the clinic. The doctor will tell you the price." in cl)
 check("/clinic has the PCPNDT line", NO_SEX in cl)
 check("front page tiles book scans too", 'href="/scans?kind=xray#book"' in G(anon, "/").text)
 check("/doctor hub has the X-ray and ultrasound row", 'href="/scans"' in G(p1, "/doctor").text)
@@ -129,6 +131,7 @@ check("row confirmed with the note", x["status"] == "confirmed" and x["clinic_no
 ps = pushes()
 check("patient gets 'confirmed' with the time and note",
       any(p["who"] == x1["user_id"] and "confirmed" in p["title"] and "Come 10 minutes early." in p["body"] and p["url"] == "/scans" for p in ps), ps)
+check("the 'confirmed' notification says cash, the doctor tells the price", any("Pay in cash at the clinic. The doctor will tell you the price." in p["body"] for p in ps if p["who"] == x1["user_id"]), ps)
 check("patient sees Confirmed and the clinic's note", "From the clinic:" in G(p1, "/scans").text and "Come 10 minutes early." in G(p1, "/scans").text)
 new_t = (datetime.now(IST) + timedelta(days=1)).strftime("%Y-%m-%d") + "T18:00"
 r = o1.post(B + f"/manage/scan/{x1['id']}", data={"act": "move", "when": new_t})
@@ -155,28 +158,28 @@ for hm in ("12:30", "13:00", "15:00"):
 r = book(p1, slot=slot(2, "15:30"))
 check("at most 3 times waiting per account", "You already have 3 times waiting for the clinic." in r.text, flash(r))
 
-# ---------------------------------------------------------------- clinic settings: prices, WhatsApp
+# ---------------------------------------------------------------- clinic settings: WhatsApp only (no prices)
 check("patients can't open Clinic settings", G(p1, "/clinic/settings").headers.get("Location", "").endswith("/account"))
 cs = G(o1, "/clinic/settings").text
-check("owners see Clinic settings", "Clinic settings" in cs and 'name="xray"' in cs and 'name="whatsapp"' in cs)
+check("owners see Clinic settings: WhatsApp only, no price boxes", "Clinic settings" in cs and 'name="whatsapp"' in cs
+      and 'name="xray"' not in cs and 'name="ultrasound"' not in cs and "the doctor tells them the price" in cs)
 r = o1.post(B + "/clinic/settings", data={"xray": "500", "ultrasound": "900", "whatsapp": "98765 43210"})
-check("prices and WhatsApp saved", "Saved. Patients see this now." in r.text, flash(r))
+check("WhatsApp saved", "Saved. Patients see this now." in r.text, flash(r))
+check("a price sent anyway is not stored", C.settings(fresh=True).get("xray") is None and C.settings().get("ultrasound") is None, C.settings())
 sp = G(anon, "/scans").text
-check("prices shown on /scans", "₹500" in sp and "₹900" in sp and "Pay at the clinic:" in sp)
+check("still no price on /scans or /clinic", "₹500" not in sp and "₹900" not in sp and "Pay in cash at the clinic. The doctor will tell you the price." in sp and "₹500" not in G(anon, "/clinic").text)
 check("clinic WhatsApp button on /scans (wa.me/91…)", "https://wa.me/919876543210?text=" in sp and "Message the clinic on WhatsApp" in sp)
 check("clinic WhatsApp button on /clinic", "https://wa.me/919876543210" in G(anon, "/clinic").text)
 check("clinic WhatsApp button on /contact", "https://wa.me/919876543210" in G(anon, "/contact").text)
 r = o1.post(B + "/clinic/settings", data={"xray": "500", "ultrasound": "900", "whatsapp": "94151 47508"})
 check("a doctor's own number is refused", "That is a doctor&#x27;s own number" in r.text or "That is a doctor's own number" in r.text, flash(r))
-r = o1.post(B + "/clinic/settings", data={"xray": "10", "ultrasound": "", "whatsapp": ""})
-check("price below 50 refused", "Please check the prices" in r.text, flash(r))
 check("settings unchanged after refusals", 'value="+91 9876543210"' in G(o1, "/clinic/settings").text)
 _real = C.settings
 C.settings = lambda fresh=False: {"xray": None, "ultrasound": None, "whatsapp": "919415147508"}
 check("never shows a doctor's number even if one was stored", C.wa_number() is None and C.wa_button() == "")
 C.settings = _real
 r = o1.post(B + "/clinic/settings", data={"xray": "", "ultrasound": "", "whatsapp": ""})
-check("cleared: no WhatsApp button, prices back to 'ask'", "wa.me/91" not in G(anon, "/scans").text and "Ask the clinic for the price." in G(anon, "/scans").text, flash(r))
+check("cleared: no WhatsApp button", "wa.me/91" not in G(anon, "/scans").text and "Pay in cash at the clinic. The doctor will tell you the price." in G(anon, "/scans").text, flash(r))
 
 # ---------------------------------------------------------------- booking page and export
 b3 = G(p1, "/booking/3").text

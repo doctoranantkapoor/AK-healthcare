@@ -103,7 +103,11 @@ technical jargon in progress messages (the owner could not follow "the booking r
   `/scans?kind=ultrasound#book` preselects): the patient asks for a time at Kapoor Clinic: X-ray or ultrasound, who it is
   for (`who_field`), body part, "I am pregnant" (ultrasound only), who asked for it (Dr. Anil / Dr. Siddharth / another
   doctor / nobody), the same 10 times and 3 days as doctor bookings (`ak_slots.picker(..., busy_rows=)`), phone, note.
-  **Paid at the clinic, never in the app.** Status: requested → confirmed / done / cancelled (the clinic confirms).
+  **Cash at the clinic, never in the app, and no price in the app** (owner 2026-12-15: "the doctor will tell the
+  payment ... just click on cash on clinic visit"): the form has a "💵 Cash at the clinic" box ("The doctor will tell you
+  the price. Nothing to pay in the app.") and one button **"💵 Book · cash at the clinic"**; tiles, the patient's times,
+  /clinic and the "confirmed" push say "Pay in cash at the clinic. The doctor will tell you the price." (`ak_scans.PAY_LINE`).
+  Status: requested → confirmed / done / cancelled (the clinic confirms).
   "Before you come" card: photo ID, doctor's slip, tell staff if pregnant before an X-ray, the government form for
   pregnancy ultrasounds, and **"We never tell whether an unborn baby is a boy or a girl. That is a crime under Indian law."**
   (`NO_SEX`, PCPNDT Act; also on /clinic and the staff card: "Pregnancy ultrasound: fill in Form F. Never tell the sex").
@@ -114,9 +118,9 @@ technical jargon in progress messages (the owner could not follow "the booking r
   `scan_busy()` (anon) gives only kind + time. Staff can confirm, mark done, cancel, add a note and move to any time.
 - Clinic side: Home Clinic list row "X-ray and ultrasound" (owners + reception, "N to confirm" chip) → `/manage#m-scans`
   (`manage_section()`); pushes: new/cancelled request → owners "🩻 …"; confirmed/moved/cancelled → the patient.
-- **Clinic settings** `/clinic/settings` (owners; first row of *Clinic · Settings*): X-ray and ultrasound prices (₹50–50,000,
-  or empty = "ask at the clinic"; shown on /clinic and /scans as "about ₹…, pay at the clinic") and the clinic's WhatsApp
-  number. Stored in `app_settings` key `clinic` (public read; trigger validates). **A number in `PRIVATE_PHONES` is refused
+- **Clinic settings** `/clinic/settings` (owners; first row of *Clinic · Settings*): only the clinic's WhatsApp number
+  (the X-ray/ultrasound price boxes were removed the same day; the app always saves the `xray`/`ultrasound` keys empty,
+  the DB still allows them). Stored in `app_settings` key `clinic` (public read; trigger validates). **A number in `PRIVATE_PHONES` is refused
   and never shown** (`wa_number()`): the owner must give a separate clinic number. Nothing set on 2026-12-15.
 - **WhatsApp without an account**: "Send on WhatsApp" (`wa_share`, `wa.me/?text=`) on a confirmed clinic visit's booking
   page and on each scan time (the patient sends the time + address + map to family); "Message the clinic on WhatsApp"
@@ -127,7 +131,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
   **Owner 2026-12-15: "We will not use ABDM or ABHA."** The clinic has no ABDM keys: don't build or suggest ABDM
   linking, Scan and Share or ABHA features any more (improvement runs too). The existing optional "My ABHA number"
   box (/abha) stays as it is unless the owner asks to remove it.
-- Test: `tests/test_scans.py` (81, incl. a Hindi scan of /scans, /clinic and /clinic/settings). Harness fakes
+- Test: `tests/test_scans.py` (82, incl. a Hindi scan of /scans, /clinic and /clinic/settings). Harness fakes
   `scan_bookings` (RLS + trigger rules), `scan_busy` and the clinic settings row. The SQL was tried on a local Postgres first.
 
 ## "Will you come?" before a clinic visit (improvement run 2026-12-15 10:43, idea from Saudi Arabia's Sehhaty) — `ak_come.py`, migration `20261215110000_visit_will_come`
