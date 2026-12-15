@@ -169,28 +169,42 @@ technical jargon in progress messages (the owner could not follow "the booking r
   Owner 2026-12-15: "there should be only one option when you are giving the number ... after the 3 to 5 minutes, that
   button should come": **✓ I have called** shows only 3 minutes (`AFTER_S = 180`) after the number was tapped on this
   phone (`AFTER_JS`, localStorage `akcall-<id>`, survives the trip to the phone app and a reload; without scripts it
-  just shows). It does `POST /booking/<id>/called` → awaiting_confirmation, push to owners "📹 Video call to confirm" →
+  just shows). It does `POST /booking/<id>/called` → awaiting_confirmation, push to owners "📹 Video call booked" →
   `/manage#m-confirm`; refused with `CALLED_LATE` if someone took the time after the 30-minute hold.
-  Then "⏳ Please wait for the clinic".
+  Then the page goes straight to "💳 Online payment" (`/booking/<id>#payqr`, `CALLED_MSG`).
   **The owner asked for 9415232231 on this card (2026-12-15): it is the only place in the app that shows a number from
   `PRIVATE_PHONES`; keep it off every other page** (`test_paylater` checks /telehealth, /visits, /doctor, /clinic,
   /doctors/anil, /contact). /telehealth's button is "Book the video call"; How it works says call the clinic, then tap
   Online payment for a QR code on WhatsApp.
 - **Video calls are paid ONLINE, never in cash** (owner 2026-12-15, later: "he has to do an online payment, no cash ...
   click on online payment ... WhatsApp chat on this number 9415232231 ... automatically send ... date, time of the video
-  call ... to which doctor ... can you give me the QR code"). After "I have called" (under the wait card) and on a
+  call ... to which doctor ... can you give me the QR code"). After "I have called" (`told_called`) and on an older
   confirmed, unpaid video booking (above the call card) the page shows **"💳 Online payment"** (`qr_card`, `wants_qr`,
   `#payqr`): the patient's WhatsApp number box (prefilled from `contact_phone`, nothing stored), 3 steps and ONE green
   button "💳 Online payment · get the QR code on WhatsApp" → `wa.me/919415232231?text=…` (`WA_URL`). The message
   (`qr_message`, Hindi when the app is in Hindi): "Hello Kapoor Clinic. I want to pay online for my video call. Please
   send me the QR code for the payment." + Doctor, Date and time (India time), Fee, Patient, My number, Booking AK-000123.
   `QR_JS` puts the typed number into the link and blocks the tap under 10 digits. **WhatsApp only lets an app type the
-  message: the patient still presses Send** (no app can send it for them). The clinic sends a UPI QR on WhatsApp; staff
-  then tap 💵 Payment received. Summary line: "💳 Pay online: ₹… Get the QR code on WhatsApp"; /manage: "💳 Pays online
-  (QR code on WhatsApp) · ₹… not paid yet". No database change.
-- **Clinic side (/manage)**: groups "To confirm" and "Waiting for the patient". A phone booking shows "📞 The patient says
-  they called the clinic." and **✓ Confirm video call** (`booking_confirm`: confirmed + `pay_later`, push to the patient
-  "✅ Your video call is confirmed"; any staff confirm now pushes the patient). Pay-later bookings show "💵 Pays cash at
+  message: the patient still presses Send** (no app can send it for them). The clinic sends a UPI QR on WhatsApp.
+  Summary line: "💳 Pay online: ₹… Get the QR code on WhatsApp"; Home's upcoming card: "💳 Pay online".
+- **"✓ I have paid", then the reception confirms** (owner 2026-12-15, later: "as soon as he clicks ... the I have paid
+  option ... then say wait ... when the reception, not the doctor, will confirm that you have paid, then the video call
+  will be confirmed"; and "the booking list ... video calls come there too ... when they confirm, it is confirmed"):
+  on the online-payment card of a called (not yet confirmed) booking, **✓ I have paid** (`#plpaid<id>`) is hidden until
+  the green WhatsApp button is tapped on this phone (`QR_JS`, localStorage `akwa-<id>`; no wait). It does `POST
+  /booking/<id>/i-paid` → stores the marker `WAQRPAID<id>` in `bookings.utr` (`PAID_MARK`, `said_paid`; patients may
+  set `utr` while a booking is not confirmed, so **no database change**), pushes every owner "💳 Video call payment to
+  check", and shows **"⏳ Please wait for the reception"** (`wait_card`, `PAID_MSG`: "The reception will check your
+  payment. Your video call is confirmed once the reception confirms that you have paid.") with a Call-again button.
+  Steps: Booked → Called → Paid → Confirmed → Video call; chips "Pay online" / "Waiting for the reception". The UPI
+  `/paid` form can't overwrite the marker.
+- **Clinic side (/manage)**: groups "To confirm" and "Waiting for the patient". A called video booking shows "📞 The
+  patient says they called the clinic. They will ask for the QR code on WhatsApp …" (or, after I have paid, "💳 The
+  patient says they paid on WhatsApp. Check the payment, then tap Payment received.") and ONE button **💵 Payment
+  received · confirm video call** (asks "Has the patient paid?"; `booking_confirm` → `confirm_paid_video`: confirmed +
+  `pay_later` + `paid_at` at once, push "✅ … We got your payment …"; /manage then says "Paid online (QR code on
+  WhatsApp) ✓"). A video call is confirmed only once it is paid. Any other staff confirm still pushes the patient.
+  Pay-later bookings show "💵 Pays cash at
   the clinic · ₹… not paid yet" / "💳 Pays online (QR code on WhatsApp) · ₹… not paid yet" and **💵 Payment received**
   (`POST /booking/<id>/money-in`, owners/staff only: sets `paid_at`), then "Paid at the clinic ✓".
 - **"Paid" now means money received**: `bookings.pay_later` (patients can't set it: `bookings_guard`; new bookings start
@@ -201,8 +215,9 @@ technical jargon in progress messages (the owner could not follow "the booking r
   Receipt "Paid by": "Paid to the clinic".
 - Wording also changed on /visits ("Book this time", "Then pay online, or choose to pay cash at the clinic."), the Fees
   card (`pay_line()`), the front page's step 3 ("Confirm") and the doctor page's "How do I book" answer.
-- Test: `tests/test_paylater.py` (131, incl. `paylater_pw.js`: the 3-minute button with Playwright's fake clock, the
-  WhatsApp message in English and Hindi, and Hindi scans of the call, wait, online-payment and cash cards). The SQL was run on a local
+- Test: `tests/test_paylater.py` (152, incl. `paylater_pw.js`: the 3-minute button with Playwright's fake clock, the
+  WhatsApp message in English and Hindi, "I have paid" showing only after the WhatsApp tap (`MODE=paid`), the
+  reception's one-tap confirm, and Hindi scans of the call, online-payment, wait and cash cards). The SQL was run on a local
   Postgres copy first (guard, choose_cash ok/no/past/taken, anon refused, chat and rating rules, rate asks).
 
 ## Medicine reminders that arrive with the app closed (2026-12-02, owner's complaint "reminders are not coming")

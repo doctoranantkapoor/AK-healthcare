@@ -832,6 +832,8 @@ def fake_http(method, path, token=None, **kw):
                 return R({"message": "This booking is cancelled"}, 400)
             if patch.get("status") == "awaiting_confirmation" and b["status"] not in ("awaiting_payment", "awaiting_confirmation"):
                 return R({"message": "That change is not allowed"}, 400)
+            if b["status"] == "confirmed" and "utr" in patch and patch["utr"] != b.get("utr"):
+                return R({"message": "That change is not allowed"}, 400)
         if "starts_at" in patch and patch["starts_at"] != b["starts_at"] and b["status"] != "cancelled" and not staff \
                 and _far(patch["starts_at"]):
             return R({"message": _far(patch["starts_at"])}, 400)

@@ -8,13 +8,19 @@
 2. Video calls confirmed on the phone: after booking a video call the patient is NOT sent to pay. The booking page shows
    the clinic's number 94152 32231 with a Call button (the owner asked for this number here, although it is one of
    A.PRIVATE_PHONES everywhere else) and says: tell them the doctor, date and time and say "Please confirm my video call".
-   "I have called" -> waiting for the clinic (awaiting_confirmation) and every owner gets a push. Staff confirm on
-   /manage ("Confirm video call"): confirmed + pay_later, and the patient gets a push.
+   "I have called" -> awaiting_confirmation, every owner gets a push, and the page goes straight to the online payment
+   card (item 3). The call is confirmed by the reception only once it is paid.
 3. Video calls are paid ONLINE, never in cash (owner 2026-12-15, later the same day): once the patient has called, the
    booking page shows "💳 Online payment" (qr_card): the patient's WhatsApp number (from the booking, can be changed),
    then one button that opens WhatsApp to the same clinic number with the message already written: doctor, date and
    time, fee, patient, their number, booking number and "please send me the QR code". The clinic sends a UPI QR code;
    staff tap "Payment received" on /manage. WhatsApp only lets an app type the message; the patient presses Send.
+   Owner, the same day: "as soon as he clicks that button ... the I have paid option ... then say wait ... when the
+   reception, not the doctor, will confirm that you have paid, then the video call will be confirmed": "✓ I have paid"
+   shows the moment the WhatsApp button is tapped (no wait). It stores a marker in bookings.utr (PAID_MARK + id: patients
+   may set utr on a booking that is not confirmed yet, so no database change) and pushes every owner. The patient then
+   waits for the reception. The reception's one button "💵 Payment received · confirm video call" confirms the call AND
+   records the money (confirmed + pay_later + paid_at): the video call is confirmed only once it is paid.
 A pay_later booking counts as paid (doctor chat, stars, receipt) only once staff tap "Payment received" (paid_at).
 DB: migration 20261215130000_pay_later_cash_and_phone (bookings.pay_later; patients can't set it; choose_cash()).
 """
@@ -36,6 +42,8 @@ PHONE = "9415232231"  # shown ONLY on the video-call booking page, at the owner'
 PHONE_SHOW = "94152 32231"
 PHONE_TEL = "+91" + PHONE
 WA_URL = "https://wa.me/91" + PHONE  # the same clinic number on WhatsApp, for the video-call QR code (owner 2026-12-15)
+CALLED_MSG = "Thank you. Now pay online for your video call."
+PAID_MSG = "Thank you. Please wait until the reception confirms your payment."
 CALLED_LATE = "Someone else booked this time before you called. Please pick a new time under Change date or time, then call the clinic."
 
 
@@ -77,9 +85,22 @@ def owes(b):
     return b.get("status") == "confirmed" and bool(b.get("pay_later")) and not b.get("paid_at")
 
 
+PAID_MARK = "WAQRPAID"  # bookings.utr = PAID_MARK + booking id: the patient tapped "I have paid" (QR code on WhatsApp)
+
+
+def paid_mark(b):
+    return f"{PAID_MARK}{int(b['id'])}"
+
+
 def told_called(b):
-    """The patient tapped "I have called" (an old UPI booking waiting for confirmation has a UTR instead)."""
-    return by_phone(b) and b.get("status") == "awaiting_confirmation" and not b.get("utr") and not b.get("paid_at")
+    """The patient tapped "I have called" (an old UPI booking waiting for confirmation has a real UTR instead)."""
+    return (by_phone(b) and b.get("status") == "awaiting_confirmation" and not b.get("paid_at")
+            and (not b.get("utr") or b.get("utr") == paid_mark(b)))
+
+
+def said_paid(b):
+    """The patient tapped "I have paid" after asking for the QR code on WhatsApp; the reception has not checked yet."""
+    return told_called(b) and b.get("utr") == paid_mark(b)
 
 
 def call_btn(label):
@@ -131,11 +152,12 @@ def call_card(b):
 
 
 def wait_card(b):
-    """Video call: the patient says they called. Wait for the clinic."""
+    """Video call: the patient says they paid. Wait for the reception to check the payment and confirm the call."""
     return (
-        '<div class="card plc"><h3>⏳ Please wait for the clinic</h3>'
-        '<p class="sm">You told us you called the clinic. Please wait until the clinic confirms your video call. '
-        'You will get a message on this phone when it is confirmed.</p>'
+        '<div class="card plc" id="paidwait"><h3>⏳ Please wait for the reception</h3>'
+        '<p class="sm">Thank you. The reception will check your payment. '
+        'Your video call is confirmed once the reception confirms that you have paid.</p>'
+        '<p class="muted sm">You will get a message on this phone when it is confirmed.</p>'
         f'<div class="row">{call_btn("📞 Call 94152 32231 again")}</div>{abroad_line()}</div>'
     )
 
@@ -161,39 +183,51 @@ def qr_message(b, phone=None, hindi=False):
 
 
 def wants_qr(b):
-    """A video call the patient has called about (or the clinic confirmed) and that is not paid yet."""
-    return by_phone(b) and (told_called(b) or owes(b))
+    """A video call the patient has called about (or that the clinic confirmed) and that is not paid yet."""
+    return by_phone(b) and ((told_called(b) and not said_paid(b)) or owes(b))
 
 
-# Builds the WhatsApp link from the number box on the phone, so the message has the number the patient typed.
+# Builds the WhatsApp link from the number box on the phone, so the message has the number the patient typed, and shows
+# "I have paid" as soon as WhatsApp is opened (remembered per booking on this phone). Without scripts it simply shows.
 QR_JS = r"""<script>(function(){var id="__ID__",i=document.getElementById("plqrph"+id),a=document.getElementById("plqrgo"+id),
-e=document.getElementById("plqrerr"+id),T=__MSG__,U="__URL__";if(!i||!a)return;
+e=document.getElementById("plqrerr"+id),p=document.getElementById("plpaid"+id),k="akwa-"+id,T=__MSG__,U="__URL__";if(!i||!a)return;
+function seen(){try{return !!localStorage.getItem(k)}catch(x){return false}}
+function show(){if(p)p.hidden=false}if(p&&!seen())p.hidden=true;
 function link(){var v=(i.value||"").replace(/[^\d+]/g,"");a.href=U+"?text="+encodeURIComponent(T.replace("__PH__",v));return v}
 i.addEventListener("input",function(){link();if(e)e.hidden=true});
-a.addEventListener("click",function(ev){var v=link();if(v.replace(/\D/g,"").length<10){ev.preventDefault();if(e)e.hidden=false;i.focus()}});link()})();</script>"""
+a.addEventListener("click",function(ev){var v=link();if(v.replace(/\D/g,"").length<10){ev.preventDefault();if(e)e.hidden=false;i.focus();return}
+try{localStorage.setItem(k,"1")}catch(x){}show()});link()})();</script>"""
 
 
 def qr_card(b):
     """Video call: pay online. The patient's WhatsApp number first, then one button that opens WhatsApp to the clinic
-    with the message already written. Nothing is stored; the number is used only in that message."""
+    with the message already written. Nothing is stored; the number is used only in that message. "✓ I have paid" comes
+    the moment WhatsApp is opened (only while the call is not confirmed yet: the database keeps a confirmed booking's utr)."""
     bid = int(b["id"])
+    ask = told_called(b)
     hindi = A.cur_lang() == "hi"
     ph = b.get("contact_phone") or ""
     url = f"{WA_URL}?text={quote(qr_message(b, hindi=hindi), safe='')}"
     tmpl = qr_message(b, phone="__PH__", hindi=hindi)
     return (
         f'<div class="card plc plqr" id="payqr"><h3>💳 Online payment</h3>'
-        f'<p class="sm"><span>Video calls are paid online, not in cash.</span> <b>{A.rupees(b["amount"])}</b></p>'
+        + ('<p class="sm">Thank you for calling the clinic. Now pay online. '
+           'Your video call is confirmed once the reception gets your payment.</p>' if ask else "")
+        + f'<p class="sm"><span>Video calls are paid online, not in cash.</span> <b>{A.rupees(b["amount"])}</b></p>'
         '<ol class="plsteps">'
         '<li>Check your WhatsApp number.</li>'
         '<li>Tap the green button. WhatsApp opens with your message already written. Just press Send.</li>'
-        '<li>The clinic sends you a QR code. Pay with any UPI app (Google Pay, PhonePe, Paytm).</li></ol>'
+        '<li>The clinic sends you a QR code. Pay with any UPI app (Google Pay, PhonePe, Paytm).</li>'
+        + ('<li>Then come back here and tap “I have paid”.</li>' if ask else "") + '</ol>'
         f'<label>Your WhatsApp number<input id="plqrph{bid}" inputmode="tel" maxlength="20" value="{esc(ph)}" '
         'placeholder="10 digit number" autocomplete="tel"></label>'
         f'<p class="sp-err sm" id="plqrerr{bid}" role="alert" hidden>Please write your WhatsApp number first.</p>'
         f'<a class="btn plwa" id="plqrgo{bid}" href="{esc(url)}" target="_blank" rel="noopener">'
         '<span aria-hidden="true">💳</span>&nbsp;<span>Online payment · get the QR code on WhatsApp</span></a>'
-        '<p class="muted sm">When the clinic gets your payment, this page shows “Paid”.</p></div>'
+        + (f'<div class="plafter" id="plpaid{bid}"><p class="sm"><b>Have you paid?</b> <span>Then tap here:</span></p>'
+           f'<form method="post" action="/booking/{bid}/i-paid"><button class="btn">✓ I have paid</button></form></div>' if ask else
+           '<p class="muted sm">When the clinic gets your payment, this page shows “Paid”.</p>')
+        + '</div>'
         + QR_JS.replace("__ID__", str(bid)).replace("__MSG__", json.dumps(tmpl)).replace("__URL__", WA_URL)
     )
 
@@ -236,8 +270,9 @@ def chat_note(b):
 def steps(b, finished):
     """Booking progress for the two pay-later ways. None = the normal Booked → Paid → Confirmed → Visit."""
     st = b["status"]
-    if by_phone(b) and not b.get("paid_at") and not b.get("utr"):
-        return [("Booked", True), ("Called", st in ("awaiting_confirmation", "confirmed")), ("Confirmed", st == "confirmed"), ("Video call", finished)]
+    if by_phone(b) and not b.get("paid_at") and (not b.get("utr") or b.get("utr") == paid_mark(b)):
+        return [("Booked", True), ("Called", st in ("awaiting_confirmation", "confirmed")), ("Paid", said_paid(b)),
+                ("Confirmed", st == "confirmed"), ("Video call", finished)]
     if b.get("pay_later") and b["kind"] != "video":
         return [("Booked", True), ("Confirmed", st == "confirmed"), ("Visit", finished), ("Paid", bool(b.get("paid_at")))]
     return None
@@ -246,8 +281,10 @@ def steps(b, finished):
 def chip(b):
     if by_phone(b) and b["status"] == "awaiting_payment":
         return ("Call to confirm", "warn")
+    if said_paid(b):
+        return ("Waiting for the reception", "warn")
     if told_called(b):
-        return ("Waiting for the clinic", "warn")
+        return ("Pay online", "warn")
     return None
 
 
@@ -269,7 +306,7 @@ def booking_called(bid):
     if not b or not by_phone(b):
         return A.go("/visits", "Booking not found.", True)
     if b["status"] == "awaiting_confirmation":
-        return A.go(f"/booking/{bid}", "Thank you. Please wait until the clinic confirms your video call.")
+        return A.go(f"/booking/{bid}#payqr", CALLED_MSG)
     if b["status"] != "awaiting_payment":
         return A.go(f"/booking/{bid}")
     if A.parse_ts(b["starts_at"]) <= A.now():
@@ -277,9 +314,27 @@ def booking_called(bid):
     if ak_slots.clash(b):
         return A.go(f"/booking/{bid}", CALLED_LATE, True)
     A.db_update("bookings", bid, {"status": "awaiting_confirmation"})
-    push_owners(b, "📹 Video call to confirm", f"{b.get('patient_name') or 'A patient'}: {b['doctor']}, {short_when(b)}. "
-                                              "They say they called the clinic. Confirm it in Bookings.")
-    return A.go(f"/booking/{bid}", "Thank you. Please wait until the clinic confirms your video call.")
+    push_owners(b, "📹 Video call booked", f"{b.get('patient_name') or 'A patient'}: {b['doctor']}, {short_when(b)}. "
+                                           "They say they called the clinic. They will ask for the QR code on WhatsApp.")
+    return A.go(f"/booking/{bid}#payqr", CALLED_MSG)
+
+
+@app.post("/booking/<int:bid>/i-paid")
+@A.authed
+def booking_i_paid(bid):
+    """The patient says they paid with the clinic's QR code (owner 2026-12-15). The reception checks and confirms."""
+    b = A.own_booking(bid)
+    if not b or not by_phone(b):
+        return A.go("/visits", "Booking not found.", True)
+    if said_paid(b) or money_in(b):
+        return A.go(f"/booking/{bid}", PAID_MSG)
+    if not told_called(b):
+        return A.go(f"/booking/{bid}")
+    A.db_update("bookings", bid, {"utr": paid_mark(b)})
+    push_owners(b, "💳 Video call payment to check", f"{b.get('patient_name') or 'A patient'}: {b['doctor']}, {short_when(b)}. "
+                                                    f"They say they paid {A.rupees(b['amount'])} with the QR code on WhatsApp. "
+                                                    "Check it, then tap Payment received in Bookings.")
+    return A.go(f"/booking/{bid}", PAID_MSG)
 
 
 @app.post("/booking/<int:bid>/cash")
@@ -331,8 +386,10 @@ def is_clinic():
 
 
 def staff_confirm_label(b):
+    if by_phone(b) and not b.get("paid_at") and (not b.get("utr") or b.get("utr") == paid_mark(b)):
+        return "💵 Payment received · confirm video call"
     if no_online(b) and not b.get("utr") and not b.get("paid_at"):
-        return "✓ Confirm video call" if by_phone(b) else "✓ Confirm appointment"
+        return "✓ Confirm appointment"
     return "Confirm payment received"
 
 
@@ -342,17 +399,32 @@ def staff_pay_line(b):
         return None
     if b.get("pay_later"):
         if b.get("paid_at"):
-            return '<div class="sm muted">Paid at the clinic ✓</div>'
+            return '<div class="sm muted">Paid online (QR code on WhatsApp) ✓</div>' if b["kind"] == "video" else '<div class="sm muted">Paid at the clinic ✓</div>'
         if b["kind"] == "video":
             return f'<div class="sm"><span>💳 Pays online (QR code on WhatsApp) ·</span> <b>{A.rupees(b["amount"])}</b> <span>not paid yet</span></div>'
         return f'<div class="sm"><span>💵 Pays cash at the clinic ·</span> <b>{A.rupees(b["amount"])}</b> <span>not paid yet</span></div>'
+    if said_paid(b):
+        return ('<div class="sm"><b>💳 The patient says they paid on WhatsApp.</b> '
+                '<span>Check the payment, then tap Payment received.</span></div>')
     if told_called(b):
-        return '<div class="sm"><b>📞 The patient says they called the clinic.</b> <span>Confirm it when you have spoken to them.</span></div>'
+        return ('<div class="sm"><b>📞 The patient says they called the clinic.</b> <span>They will ask for the QR code on '
+                'WhatsApp and pay online. When the money comes, tap Payment received.</span></div>')
     if by_phone(b) and b["status"] == "awaiting_payment" and not b.get("utr"):
         return f'<div class="sm muted"><span>Not called yet. The patient was asked to call</span> <span class="mono">{PHONE_SHOW}</span></div>'
     if cash_only(b) and b["status"] == "awaiting_payment" and not b.get("utr") and not b.get("paid_at"):
         return f'<div class="sm muted"><span>Not confirmed yet · pays cash at the clinic:</span> <b>{A.rupees(b["amount"])}</b></div>'
     return None
+
+
+def confirm_paid_video(b):
+    """Reception: the patient's payment for a phone video call came in. Confirms the call and records the money in one
+    step (owner 2026-12-15: the video call is confirmed once the reception confirms the payment). True when done here."""
+    if not (by_phone(b) and b["status"] in ("awaiting_payment", "awaiting_confirmation") and not b.get("paid_at")):
+        return False
+    A.db_update("bookings", int(b["id"]), {"status": "confirmed", "pay_later": True,
+                                           "paid_at": A.datetime.now(A.timezone.utc).isoformat()})
+    confirmed_push(b, paid=True)
+    return True
 
 
 def staff_money_btn(b):
@@ -362,12 +434,13 @@ def staff_money_btn(b):
             "onsubmit=\"return confirm('Has the patient paid?')\"><button class=\"btn sm\">💵 Payment received</button></form>")
 
 
-def confirmed_push(b, by_phone_=False):
-    """The patient's phone: the clinic confirmed the booking."""
+def confirmed_push(b, paid=False):
+    """The patient's phone: the clinic confirmed the booking (paid=True: the reception got the video call's payment)."""
     what = "video call" if b["kind"] == "video" else "appointment"
     try:
         A.push_to(b["user_id"], {"t": "remind", "tag": f"ok-{b['id']}", "title": f"✅ Your {what} is confirmed",
-                                 "body": f"{b['doctor']}, {short_when(b)}." + (" Open the app at this time." if b["kind"] == "video" else ""),
+                                 "body": ("We got your payment. " if paid else "") + f"{b['doctor']}, {short_when(b)}."
+                                         + (" Open the app at this time." if b["kind"] == "video" else ""),
                                  "url": f"/booking/{b['id']}"}, ttl=86400)
     except Exception:
         pass
@@ -401,9 +474,6 @@ HI_PAIRS = [
     ("From outside India, call", "भारत के बाहर से फ़ोन करें:"),
     ("✓ I have called", "✓ मैंने फ़ोन कर दिया"),
     ("Please call within 30 minutes, or someone else may book this time.", "30 मिनट के अंदर फ़ोन करें, नहीं तो यह समय कोई और बुक कर सकता है।"),
-    ("⏳ Please wait for the clinic", "⏳ क्लिनिक के जवाब का इंतज़ार करें"),
-    ("You told us you called the clinic. Please wait until the clinic confirms your video call. You will get a message on this phone when it is confirmed.",
-     "आपने बताया कि आपने क्लिनिक को फ़ोन कर दिया है। क्लिनिक के वीडियो कॉल पक्की करने तक इंतज़ार करें। पक्की होते ही इस फ़ोन पर मैसेज आएगा।"),
     ("💵 Or pay cash at the clinic", "💵 या क्लिनिक पर कैश दें"),
     ("Tap below and your appointment is confirmed at once.", "नीचे दबाते ही आपकी बुकिंग पक्की हो जाएगी।"),
     ("Pay in cash at the clinic reception when you come:", "क्लिनिक आने पर रिसेप्शन पर कैश में दें:"),
@@ -449,8 +519,6 @@ HI_PAIRS = [
     ("Called", "फ़ोन किया"),
     ("Paid", "पैसे दिए"),
     ("Call to confirm", "फ़ोन करके पक्का करें"),
-    ("Waiting for the clinic", "क्लिनिक के जवाब का इंतज़ार"),
-    ("Thank you. Please wait until the clinic confirms your video call.", "धन्यवाद। क्लिनिक के वीडियो कॉल पक्की करने तक इंतज़ार करें।"),
     ("This time has passed. Please pick a new time under Change date or time.", "यह समय निकल गया। “दिन या समय बदलें” में नया समय चुनें।"),
     (CALLED_LATE, "आपके फ़ोन करने से पहले यह समय किसी और ने बुक कर लिया। “दिन या समय बदलें” में नया समय चुनें, फिर क्लिनिक को फ़ोन करें।"),
     ("This booking can't be changed to cash now.", "यह बुकिंग अब कैश में नहीं बदली जा सकती।"),
@@ -465,7 +533,6 @@ HI_PAIRS = [
      "डॉक्टर चुनें और खाली समय दबाएँ। फिर ऑनलाइन पैसे दें, या क्लिनिक पर कैश देना चुनें। समय बाद में बदल सकते हैं।"),
     ("After booking, call the clinic and ask them to confirm your video call. Then tap Online payment and the clinic sends you a QR code on WhatsApp.",
      "बुकिंग के बाद क्लिनिक को फ़ोन करके वीडियो कॉल पक्की करवाएँ। फिर “ऑनलाइन पेमेंट” दबाएँ, क्लिनिक व्हाट्सऐप पर QR कोड भेजेगा।"),
-    ("The clinic confirms it, and you get a message on this phone.", "क्लिनिक कॉल पक्की करता है, और इस फ़ोन पर मैसेज आता है।"),
     ("Clinic visit: pay online, or pay cash at the clinic. Video call: after booking, call the clinic to confirm it.",
      "क्लिनिक विज़िट: ऑनलाइन पैसे दें, या क्लिनिक पर कैश दें। वीडियो कॉल: बुकिंग के बाद क्लिनिक को फ़ोन करके पक्की करवाएँ।"),
     ("Tap a free day and time above, then choose a video call or a clinic visit.", "ऊपर खाली दिन और समय दबाएँ, फिर वीडियो कॉल या क्लिनिक विज़िट चुनें।"),
@@ -473,15 +540,40 @@ HI_PAIRS = [
     ("Clinic visit: pay online or cash at the clinic. Video call: call the clinic to confirm.",
      "क्लिनिक विज़िट: ऑनलाइन या क्लिनिक पर कैश। वीडियो कॉल: क्लिनिक को फ़ोन करके पक्की करवाएँ।"),
     # clinic side
-    ("✓ Confirm video call", "✓ वीडियो कॉल पक्की करें"),
     ("Paid at the clinic ✓", "क्लिनिक पर पैसे मिल गए ✓"),
     ("💳 Pays online (QR code on WhatsApp) ·", "💳 ऑनलाइन देंगे (व्हाट्सऐप पर QR कोड) ·"),
     ("not paid yet", "अभी पैसे नहीं मिले"),
     ("💵 Pays cash at the clinic ·", "💵 क्लिनिक पर कैश देंगे ·"),
     ("📞 The patient says they called the clinic.", "📞 मरीज़ कहते हैं कि उन्होंने क्लिनिक को फ़ोन किया।"),
-    ("Confirm it when you have spoken to them.", "उनसे बात करके पक्का करें।"),
     ("Not called yet. The patient was asked to call", "अभी फ़ोन नहीं आया। मरीज़ को इस नंबर पर फ़ोन करने को कहा गया है:"),
     ("💵 Payment received", "💵 पैसे मिल गए"),
+    # "I have paid" and the reception's confirm (owner 2026-12-15)
+    ("⏳ Please wait for the reception", "⏳ रिसेप्शन के जवाब का इंतज़ार करें"),
+    ("Thank you. The reception will check your payment. Your video call is confirmed once the reception confirms that you have paid.",
+     "धन्यवाद। रिसेप्शन आपके पैसे चेक करेगा। रिसेप्शन के पैसे पक्के करते ही आपकी वीडियो कॉल पक्की हो जाएगी।"),
+    ("You will get a message on this phone when it is confirmed.", "कॉल पक्की होने पर इस फ़ोन पर मैसेज आएगा।"),
+    ("Thank you for calling the clinic. Now pay online. Your video call is confirmed once the reception gets your payment.",
+     "क्लिनिक को फ़ोन करने के लिए धन्यवाद। अब पैसे ऑनलाइन दें। रिसेप्शन को पैसे मिलते ही आपकी वीडियो कॉल पक्की हो जाएगी।"),
+    ("Then come back here and tap “I have paid”.", "फिर यहाँ वापस आकर “मैंने पैसे दे दिए” दबाएँ।"),
+    ("Have you paid?", "क्या आपने पैसे दे दिए?"),
+    ("✓ I have paid", "✓ मैंने पैसे दे दिए"),
+    ("Waiting for the reception", "रिसेप्शन के जवाब का इंतज़ार"),
+    ("Pay online", "ऑनलाइन पैसे दें"),
+    ("💳 Pay online", "💳 ऑनलाइन पैसे दें"),
+    (CALLED_MSG, "धन्यवाद। अब अपनी वीडियो कॉल के पैसे ऑनलाइन दें।"),
+    (PAID_MSG, "धन्यवाद। रिसेप्शन के पैसे पक्के करने तक इंतज़ार करें।"),
+    ("The reception checks your payment and confirms your call. You get a message on this phone.",
+     "रिसेप्शन आपके पैसे चेक करके कॉल पक्की करता है। इस फ़ोन पर मैसेज आता है।"),
+    ("💵 Payment received · confirm video call", "💵 पैसे मिल गए · वीडियो कॉल पक्की करें"),
+    ("Payment saved. Video call confirmed", "पैसे सेव हो गए। वीडियो कॉल पक्की हो गई"),
+    ("Paid online (QR code on WhatsApp) ✓", "ऑनलाइन पैसे मिल गए (व्हाट्सऐप QR कोड) ✓"),
+    ("💳 The patient says they paid on WhatsApp.", "💳 मरीज़ कहते हैं कि उन्होंने व्हाट्सऐप वाले QR कोड से पैसे दे दिए।"),
+    ("Check the payment, then tap Payment received.", "पैसे चेक करें, फिर “पैसे मिल गए” दबाएँ।"),
+    ("They will ask for the QR code on WhatsApp and pay online. When the money comes, tap Payment received.",
+     "वे व्हाट्सऐप पर QR कोड माँगकर ऑनलाइन पैसे देंगे। पैसे आते ही “पैसे मिल गए” दबाएँ।"),
+    ("Video calls: when the patient's payment comes in (QR code on WhatsApp), tap Payment received · confirm video call.",
+     "वीडियो कॉल: मरीज़ के पैसे (व्हाट्सऐप QR कोड से) आते ही “पैसे मिल गए · वीडियो कॉल पक्की करें” दबाएँ।"),
+    ("When a patient pays at the clinic, tap Payment received.", "मरीज़ क्लिनिक पर पैसे दें, तो “पैसे मिल गए” दबाएँ।"),
     ("Payment saved", "पैसे मिलना सेव हो गया"),
     ("Only clinic staff can do this.", "यह सिर्फ़ क्लिनिक स्टाफ़ कर सकता है।"),
     ("Video call confirmed", "वीडियो कॉल पक्की हो गई"),

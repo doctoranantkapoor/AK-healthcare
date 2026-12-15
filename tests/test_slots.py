@@ -179,7 +179,7 @@ r = P(p1, f"/booking/{old}/called", {})
 check("saying 'I have called' for the old booking now asks for a new time", "pick a new time" in flash(r), flash(r))
 r = P(p1, f"/booking/{old}/move", {"slot": f"{tom}T16:00"})
 r = P(p1, f"/booking/{old}/called", {})
-check("after moving, 'I have called' works", "Please wait until the clinic confirms" in flash(r)
+check("after moving, 'I have called' works (then: pay online)", "Now pay online for your video call" in flash(r)
       and requests.get(B + "/fake/bookings").json() and [x for x in requests.get(B + "/fake/bookings").json() if x["id"] == old][0]["status"] == "awaiting_confirmation", flash(r))
 
 # ---------------------------------------------------------------- next free, doctor cards, the doctor's page
