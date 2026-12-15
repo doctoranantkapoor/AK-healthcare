@@ -423,7 +423,7 @@ def first_name(name):
  return p[0] if p else ""
 def pay_line():
  if ak_paylater.VIDEO_BY_PHONE:  # owner 2026-12-15: cash at the clinic, video calls confirmed on the phone
-  return "Clinic visit: pay in cash at the clinic. Video call: call the clinic to confirm."
+  return "Clinic visit: pay in cash at the clinic. Video call: call the clinic to confirm, then pay online."
  return "Pay first. Your booking is confirmed automatically as soon as the payment goes through." if (ONLINE or CF_ON) else "You pay first, then the clinic confirms your booking."
 def rzp(method, path, **kw):
  return requests.request(method, "https://api.razorpay.com/v1" + path, auth=(RZP_KEY, RZP_SECRET), timeout=(6, 12), **kw)
@@ -1593,7 +1593,7 @@ def telehealth_page():
  + '<div class="card"><h3>How it works</h3><ol class="muted" style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px">'
  "<li>The call happens inside this app, not on your phone line.</li>"
  "<li>Tap a free day and time.</li>"
- + (("<li>After booking, call the clinic and ask them to confirm your video call. You do not pay in the app.</li>"
+ + (("<li>After booking, call the clinic and ask them to confirm your video call. Then tap Online payment and the clinic sends you a QR code on WhatsApp.</li>"
      "<li>The clinic confirms it, and you get a message on this phone.</li>") if ak_paylater.VIDEO_BY_PHONE else
     ("<li>Pay online with UPI, card or net banking.</li>" if (ONLINE or CF_ON) else "<li>Pay the fixed amount by UPI (scan the QR code or use a UPI app).</li>")
     + ("<li>Your call is confirmed as soon as the payment goes through.</li>" if (ONLINE or CF_ON) else "<li>The clinic checks your payment and confirms the call.</li>"))
@@ -1665,7 +1665,7 @@ def booking_page(bid):
   if b["kind"] == "appointment":
    main += ak_paylater.cash_card(b)  # owner 2026-12-15: "cash on clinic visit"
  elif ak_paylater.told_called(b):
-  main = ak_paylater.wait_card(b)
+  main = ak_paylater.wait_card(b) + ak_paylater.qr_card(b)  # owner 2026-12-15: video calls are paid online (QR on WhatsApp)
  elif st == "awaiting_confirmation":
   main = (
  '<div class="card"><h3>Payment sent</h3>'
@@ -1678,6 +1678,8 @@ def booking_page(bid):
  )
  elif st == "confirmed" and b["kind"] == "video":
   main, call_js = ak_calls.booking_call_card(b)
+  if ak_paylater.wants_qr(b):
+   main = ak_paylater.qr_card(b) + main
   script += call_js
  elif st == "confirmed":
   main = (
@@ -3536,7 +3538,7 @@ if(m&&h.indexOf('error=')<0){document.getElementById('rs-tok').value=decodeURICo
 HELP_FAQ = [
  ("How do I put this app on my phone?", "On Android, open the browser menu and tap Install app or Add to Home screen. On iPhone, open this site in Safari, tap Share, then Add to Home Screen."),
  ("I forgot my password.", "Go to the sign in page and tap Forgot password. We will email you a link to choose a new one."),
- ("How do I book a doctor?", "Open Doctor, pick a doctor and a free time. A clinic visit is confirmed at once and you pay in cash at the clinic. For a video call, call the clinic to confirm it."),
+ ("How do I book a doctor?", "Open Doctor, pick a doctor and a free time. A clinic visit is confirmed at once and you pay in cash at the clinic. For a video call, call the clinic to confirm it, then pay online with the QR code the clinic sends you on WhatsApp."),
  ("Is my health data private?", "Yes. Your readings, medicines and reports are visible only to you. There are no ads and no tracking."),
  ("Can the AI replace a doctor?", "No. The AI gives general information and can be wrong. Please talk to a doctor about anything that worries you."),
  ("What if it is an emergency?", "Call 112 right away. Do not wait for the app."),
@@ -3560,7 +3562,7 @@ TERMS = [
  ("Not medical advice", "The app and its AI give general information only. They do not diagnose any illness. Always talk to a doctor about your health. In an emergency call 112."),
  ("The AI never prescribes", "Ask AI, the health check, the teeth photo check, AI insights and health plans are run by a computer, not by a doctor. They never tell you to take a medicine, and they are not a prescription. Do not take, stop or change any medicine, or give any medicine to a child, because of something the app shows. Only your doctor can decide that after checking you. Before you use the AI for the first time you agree to this, and we save the date and time. Medicines are prescribed only by a doctor during a consultation."),
  ("Your account", "You are responsible for keeping your password safe and for the information you add."),
- ("Doctor visits and payments", "Fees are shown before you book and are listed on the Pricing page. Clinic visits are paid in cash at the clinic. For video calls, the clinic tells you how to pay when you call. Cancellations and refunds follow our Refund and Cancellation Policy. If something goes wrong with a payment, send us a message from the Feedback page with your booking number."),
+ ("Doctor visits and payments", "Fees are shown before you book and are listed on the Pricing page. Clinic visits are paid in cash at the clinic. Video calls are paid online with a QR code that the clinic sends you on WhatsApp. Cancellations and refunds follow our Refund and Cancellation Policy. If something goes wrong with a payment, send us a message from the Feedback page with your booking number."),
  ("Video consultations", "Video calls take place inside this app at the booked time, and every video consultation is recorded for your medical record. Only the clinic owners can watch the recording."),
  ("Your privacy", "Your records are private to your account. Read our Privacy page to see what we keep and why."),
  ("Changes", "We may improve or change the app from time to time. If these terms change, the new version will be shown on this page."),
@@ -3625,7 +3627,7 @@ def pricing_page():
   *member,
   ("What is included", "Each fee covers one consultation with the doctor at the date and time you book. All prices are in Indian Rupees (INR) and include all charges."),
   ("Free to use", "Readings, medicine reminders, reports, health plans and the AI helper are free."),
-  ("How to pay", "Clinic visits: pay in cash at the clinic reception when you come. Video calls: call the clinic to confirm your call, and the clinic tells you how to pay."),
+  ("How to pay", "Clinic visits: pay in cash at the clinic reception when you come. Video calls: call the clinic to confirm your call, then pay online: tap Online payment on your booking and the clinic sends you a QR code on WhatsApp."),
   ("Cancellations", 'See our <a class="link" href="/refunds">Refund and Cancellation Policy</a>.'),
  ], '<a class="btn" href="/visits">Book a consultation</a>')
 
