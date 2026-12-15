@@ -870,6 +870,14 @@ def fake_http(method, path, token=None, **kw):
         return R(_match([m for m in S.get("meds", []) if m["user_id"] == u["id"]], kw.get("params") or {}))
     if path.startswith("/rest/v1/chat_reads") and method == "POST":
         row = json.loads(body); S["reads"][(u["id"], row["patient_id"], row["doctor"])] = row["last_id"]; return R([], 201)
+    if path.startswith("/storage/v1/object/reports/") and method == "POST":  # a patient's report or photo (test_photo)
+        S["storage"]["reports/" + path.split("/object/reports/", 1)[1]] = body; return R({"Key": path})
+    if path.startswith("/storage/v1/object/sign/reports/"):
+        return R({"signedURL": "/object/sign/reports/" + path.split("/sign/reports/", 1)[1] + "?token=t"})
+    if path.startswith("/rest/v1/reports") and method == "POST" and u:  # mirrors the insert policy: the row is the patient's own
+        row = dict(json.loads(body), id=max([r["id"] for r in S["reports"]] + [0]) + 1, user_id=u["id"],
+                   created_at=NOW().isoformat(), doctor_notes=None)
+        S["reports"].append(row); return R([row], 201)
     if path.startswith("/storage/v1/object/list/"):
         pre = json.loads(body)["prefix"] + "/"
         return R([{"id": k, "name": k[len(pre):]} for k in sorted(S["storage"]) if k.startswith(pre)])

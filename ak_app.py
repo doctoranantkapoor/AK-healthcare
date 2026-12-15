@@ -2363,7 +2363,7 @@ def rcard(r, who=False):
  name = f'<div class="muted sm">{esc(r.get("patient_name") or "Patient")}</div>' if who else ""
  return (
  f'<a class="item rowlink" href="/reports/{r["id"]}"><div><b>{esc(r["title"])}</b>{name}'
- f'<div class="muted sm">{esc(rkind(r))}{d}{" · " + esc(r["doctor"]) if r.get("doctor") else ""}</div></div>{dn}</a>'
+ f'<div class="muted sm"><span>{esc(rkind(r))}</span>{d}{" · " + esc(r["doctor"]) if r.get("doctor") else ""}</div></div>{dn}</a>'
  )
 @app.get("/reports")
 @authed
@@ -2375,19 +2375,25 @@ def reports_page():
  f'<button type="button" class="swatch" data-color="{c}" aria-label="{n}" aria-pressed="{"true" if c == "#E53935" else "false"}" style="background:{c}"></button>'
  for c, n in (("#E53935", "Red"), ("#111111", "Black"), ("#1E88E5", "Blue"), ("#2E7D32", "Green"), ("#FDD835", "Yellow"), ("#FB8C00", "Orange"), ("#EC407A", "Pink"), ("#8E24AA", "Purple"), ("#00ACC1", "Cyan"), ("#6D4C41", "Brown"), ("#9E9E9E", "Grey"), ("#FFFFFF", "White"))
  )
+ P = __import__("ak_photo")  # /reports?photo=1&next=/booking/<id>: a photo of the problem for the doctor (ak_photo)
+ ph = request.args.get("photo") == "1"
+ nxt = P.safe_next(request.args.get("next"))
+ pw = P.kind_word() if ph else ""
  body = (
  "<style>.swatch{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);padding:0;cursor:pointer}.swatch[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:2px}"
  ".tb{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.tb .btn[aria-pressed=true]{background:var(--accent);color:#fff}</style>"
  "<h2>Reports</h2>"
+ + (P.start_card() if ph else
  '<div class="card" id="rstart"><h3>Add a report</h3>'
  '<div class="muted sm">Take a photo of your X-ray, ultrasound or test report, or choose a file from your phone.</div>'
  '<div class="row"><label class="btn" style="cursor:pointer">Take a photo<input id="rcam" type="file" accept="image/*" capture="environment" hidden></label>'
- '<label class="btn ghost" style="cursor:pointer">Choose a file<input id="rpick" type="file" accept="image/*,application/pdf" hidden></label></div></div>'
- '<form id="rform" method="post" action="/reports/add" enctype="multipart/form-data" class="card form" hidden><h3>Report details</h3>'
- f'<label>Patient name<input name="patient_name" value="{esc(g.user["name"])}" maxlength="80" required></label>'
- '<label>Title<input name="title" maxlength="120" placeholder="For example: Chest X-ray" required></label>'
- f'<label>Type<select name="kind" data-other="kind_other">{rkind_opts("xray")}</select></label>'
- + other_box("kind_other", "What kind of report?", ph="For example: MRI", sugg=REPORT_KINDS) +
+ '<label class="btn ghost" style="cursor:pointer">Choose a file<input id="rpick" type="file" accept="image/*,application/pdf" hidden></label></div></div>')
+ + '<form id="rform" method="post" action="/reports/add" enctype="multipart/form-data" class="card form" hidden><h3>Report details</h3>'
+ + (f'<input type="hidden" name="next" value="{esc(nxt)}">' if nxt else "")
+ + f'<label>Patient name<input name="patient_name" value="{esc(g.user["name"])}" maxlength="80" required></label>'
+ f'<label>Title<input name="title" maxlength="120" placeholder="For example: Chest X-ray" value="{esc(pw)}" required></label>'
+ f'<label>Type<select name="kind" data-other="kind_other">{rkind_opts("other" if ph else "xray")}</select></label>'
+ + other_box("kind_other", "What kind of report?", pw, sugg=REPORT_KINDS, ph="For example: MRI", show=ph) +
  f'<div class="two"><label>Date<input name="report_date" type="date" max="{today()}" value="{today()}"></label>'
  f'<label>From which doctor<input name="doctor" list="rdocs" maxlength="80" placeholder="Doctor\'s name"><datalist id="rdocs">{docs}</datalist></label></div>'
  '<div id="rbox" hidden><div class="lbl">Draw or write on the photo</div>'
@@ -2411,12 +2417,14 @@ def reports_page():
 @authed
 def reports_add():
  f = request.form
+ nx = __import__("ak_photo").safe_next(f.get("next"))
+ back = f"/reports?photo=1&next={nx}" if nx else "/reports"  # a photo from a booking's pre-visit card stays in photo mode
  title = f.get("title", "").strip()[:120]
  if not title:
-  return go("/reports", "Give the report a name.", True)
+  return go(back, "Give the report a name.", True)
  data, mime = read_upload()
  if not data:
-  return go("/reports", "Take a photo or choose a file first.", True)
+  return go(back, "Take a photo or choose a file first.", True)
  path = store_file(data, mime)
  d = f.get("report_date", "").strip()
  try:
@@ -2434,6 +2442,9 @@ def reports_add():
  except Fail:
   drop_file(path)
   raise
+ nxt = __import__("ak_photo").safe_next(f.get("next"))  # added from a booking's pre-visit card: back to that booking
+ if nxt:
+  return go(nxt + "#intake", __import__("ak_photo").saved_msg(row["shared"]))
  return go(f"/reports/{rows[0]['id']}", "Report saved")
 def get_report(rid):
  rows = db_get("reports", id=f"eq.{rid}")
@@ -4400,3 +4411,4 @@ import ak_scans  # noqa: E402  /scans: book an X-ray or ultrasound time at the c
 import ak_come  # noqa: E402  "Will you come?" in the 2 days before a confirmed clinic visit; the clinic sees the answer on /manage
 import ak_paylater  # noqa: E402  cash at the clinic for clinic visits; video calls confirmed on the phone (94152 32231), no paying in the app
 import ak_ready  # noqa: E402  "Get ready for your video call" checklist on a confirmed video booking (ticks stay on the phone)
+import ak_photo  # noqa: E402  "📷 Add a photo of the problem" from a booking's pre-visit card; owners see shared ones on /manage
