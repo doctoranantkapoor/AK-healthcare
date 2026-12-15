@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`) and `crawl.js` (every page in Chromium; ~2,670 pages, about 10 minutes, limit 900 s since 15 Dec) → "ALL PASSED".
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`) and `crawl.js` (every page in Chromium; ~2,670 pages, about 10 minutes, limit 900 s since 15 Dec) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
@@ -82,10 +82,16 @@ technical jargon in progress messages (the owner could not follow "the booking r
   reports), Medanta (India: scan booking with results in the app, one-tap ambulance), Carbon Health (USA: plain-words
   visit summary, self check-in); 15 Dec 6:43 run: Docplanner/ZnanyLekarz (Poland: booking, reminders, messages),
   Alodokter (Indonesia: 24-hour doctor chat, hospital booking, medicine delivery), MDLIVE (USA: "prepare for your
-  virtual visit" steps), Doxy.me (virtual waiting room), Sugar.fit (India: diabetes programme with a sugar sensor).
+  virtual visit" steps), Doxy.me (virtual waiting room), Sugar.fit (India: diabetes programme with a sugar sensor);
+  16 Dec 2:43 run: Jio Health (Vietnam: home visits, own pharmacy, SMS/push/email reminders), Phable (India: BP/sugar
+  programmes, doctor alerted when readings are off), Push Doctor (UK: photos of visible symptoms, waiting room, ID
+  check), Ping An Good Doctor (China: AI doctor, 24-hour chat, "private family doctor"), Sesame (USA: upfront cash
+  prices, cancel windows shown when booking).
   Design compared so far: Doctolib, One Medical, Clove Dental, Practo, Apollo, Halodoc,
   Oscar Health (built for people who open a health app rarely: the same main actions in several places), Carbon Health,
-  Ada (calm, one question at a time), NHS App (WCAG 2.2 AA, booking one step per page, clear add-to-calendar).
+  Ada (calm, one question at a time), NHS App (WCAG 2.2 AA, booking one step per page, clear add-to-calendar),
+  Headspace (warm, friendly, few words per screen, guidance for first-time users), Maven Clinic (price always shown
+  before booking, "Request availability" when no time is free).
 
 ## Kapoor Clinic page (improvement run 2026-12-15) — `ak_clinic.py`
 - The owner's Hindi video says the clinic has X-ray and ultrasound, but the app said nothing about them. `/clinic`
@@ -234,6 +240,22 @@ technical jargon in progress messages (the owner could not follow "the booking r
   clinic visits, unconfirmed video calls (that page's one job is "call the clinic" / pay), cancelled or past calls.
 - Test: `tests/test_ready.py` (47, incl. `ready_pw.js`: ticks, reload, per booking, all 8, the #intake link, Hindi scan).
   Browser tests must scroll a row to the middle before tapping: the fixed bottom menu otherwise catches the tap.
+
+## "📷 Add a photo of the problem" (improvement run 2026-12-16 2:43 AM; idea from Push Doctor, Halodoc, Practo) — `ak_photo.py`
+- The pre-visit card on a booking page (`ak_visit.reports_line(n, bid)`, clinic visits and video calls) has **📷 Add a
+  photo of the problem** ("A rash, a wound, a swelling, an eye or a tooth? …") → `/reports?photo=1&next=/booking/<id>`.
+- `/reports?photo=1`: the normal report page with a photo card (`start_card`: 4 tips: good light, close and sharp,
+  one close and one further away, circle the spot with the drawing tools, keep the share tick on), title and type
+  "Photo of the problem" (Hindi users: "तकलीफ़ की फ़ोटो"; type Other + `kind_other`, so **no database change**),
+  shared with the doctors ticked. Saving goes back to `/booking/<id>#intake` ("Saved. The clinic's doctors can see it
+  before your visit." / "Saved. Only you can see it."). `safe_next()` only allows `/booking/<digits>`; errors go back
+  to the photo page.
+- Owners' /manage booking cards: "📎 Shared with the doctors: …" (`staff_reports` + `staff_line`: the patient's
+  shared reports from the last 30 days, 3 links + "+N" → /reports/all; not on cancelled or past bookings; reception
+  doesn't get it, like the pre-visit form). RLS already limits staff to shared reports.
+- `rcard()` now keeps the report type in its own `<span>` so it is translated. Harness: report uploads
+  (`/storage/v1/object/reports/…`, `POST /rest/v1/reports`, signed links).
+- Test: `tests/test_photo.py` (54, incl. `photo_pw.js`: tap the button, choose a photo, save, back on the booking).
 
 ## Medicine reminders that arrive with the app closed (2026-12-02, owner's complaint "reminders are not coming")
 - Before this, dose reminders only showed while the app was open, and "Turn on reminders" asked for permission but never

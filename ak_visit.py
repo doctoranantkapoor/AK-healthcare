@@ -217,12 +217,13 @@ def notes_card(n):
             f'{"".join(bits)}{line}<div class="row"><a class="btn" href="/notes/{n["booking_id"]}">Open notes and prescription</a></div></div>')
 
 
-def reports_line(n):
-    """Pre-visit card: reports the doctors can already see, and how to add more (like Max MyHealth and NH Care)."""
+def reports_line(n, bid=None):
+    """Pre-visit card: reports the doctors can already see, and how to add more (like Max MyHealth and NH Care),
+    plus "📷 Add a photo of the problem" (ak_photo, like Push Doctor)."""
     have = (f'<b>{n}</b> <span>{"report is" if n == 1 else "reports are"} shared with the clinic\'s doctors.</span> ' if n else "")
     return (f'<div class="sm" style="margin-top:8px">{have}<span>Have reports, X-rays or old prescriptions? Add them in My reports '
             'and keep “Let my doctors at AK Healthcare see this report” ticked, so the doctor can read them before your visit.</span> '
-            '<a class="link" href="/reports">Add a report</a></div>')
+            '<a class="link" href="/reports">Add a report</a></div>' + (__import__("ak_photo").button(bid) if bid else ""))
 
 
 def intake_card(b, it, prof, meds, nrep=0):
@@ -245,9 +246,9 @@ def intake_card(b, it, prof, meds, nrep=0):
         since_w = dict(SINCE).get(it.get("since") or "", "")
         return ('<div class="card" id="intake"><h3>Before your visit ✓</h3>'
                 f'<p class="sm"><span>You told the doctor:</span> <b>{esc(it["reason"])}</b>' + (f' · <span>{since_w}</span>' if since_w else "") + '</p>'
-                f'<details><summary class="link">Change what you sent</summary>{form}</details>{reports_line(nrep)}</div>')
+                f'<details><summary class="link">Change what you sent</summary>{form}</details>{reports_line(nrep, bid)}</div>')
     return ('<div class="card" id="intake"><h3>Before your visit</h3><p class="muted sm">Tell the doctor why you are coming. '
-            'It takes a minute and saves time in your consultation.</p>' + form + reports_line(nrep) + '</div>')
+            'It takes a minute and saves time in your consultation.</p>' + form + reports_line(nrep, bid) + '</div>')
 
 
 def my_names(b):
@@ -299,12 +300,14 @@ def staff_bits(bookings):
     if not is_owner():
         ar, cm = A.par(arr, come)
         return {"arrived": {r["booking_id"]: r for r in ar}, "come": {r["booking_id"]: r for r in cm}}
-    it, nt, rt, ar, cm = A.par(lambda: A.db_get("visit_intake", booking_id=flt),
-                               lambda: A.db_get("visit_notes", booking_id=flt, select="booking_id,doctor,follow_up"),
-                               lambda: A.db_get("visit_ratings", booking_id=flt), arr, come)
+    P = __import__("ak_photo")
+    it, nt, rt, ar, cm, rp = A.par(lambda: A.db_get("visit_intake", booking_id=flt),
+                                   lambda: A.db_get("visit_notes", booking_id=flt, select="booking_id,doctor,follow_up"),
+                                   lambda: A.db_get("visit_ratings", booking_id=flt), arr, come,
+                                   lambda: P.staff_reports(bookings))  # photos and reports the patients shared (last 30 days)
     return {"intake": {r["booking_id"]: r for r in it}, "notes": {r["booking_id"]: r for r in nt},
             "ratings": {r["booking_id"]: r for r in rt}, "arrived": {r["booking_id"]: r for r in ar},
-            "come": {r["booking_id"]: r for r in cm}}
+            "come": {r["booking_id"]: r for r in cm}, "reports": rp}
 
 
 def staff_extra(b, bits):
@@ -327,6 +330,7 @@ def staff_extra(b, bits):
                        for k, lab in (("details", "More"), ("allergies", "Allergies"), ("current_meds", "Medicines now")) if it.get(k))
         out += (f'<div class="sm"><span class="muted">Reason:</span> <b>{esc(it["reason"])}</b>' + (f' · {since_w}' if since_w else "") + "</div>"
                 + (f'<details><summary class="link sm">Pre-visit form</summary>{more}</details>' if more else ""))
+    out += __import__("ak_photo").staff_line(b, bits.get("reports", {}).get(b.get("user_id")))
     if b["status"] != "cancelled":
         nt = bits["notes"].get(b["id"])
         if nt:
