@@ -336,7 +336,7 @@ def staff_extra(b, bits):
         if nt:
             out += (f'<div class="row"><a class="btn ghost sm" href="/notes/{b["id"]}">Visit notes ✓</a>'
                     + (f'<span class="muted sm"><span>Follow-up</span> {date_word(nt["follow_up"])}</span>' if nt.get("follow_up") else "") + "</div>")
-        elif A.parse_ts(b["starts_at"]) <= A.now() + timedelta(hours=1) and booked(b):
+        elif booked(b):  # owner 2026-12-20: as soon as the booking is confirmed, not only from 1 hour before
             out += f'<div class="row"><a class="btn sm" href="/notes/{b["id"]}/write">Write visit notes</a></div>'
     rt = bits["ratings"].get(b["id"])
     if rt:

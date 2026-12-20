@@ -91,6 +91,13 @@ technical jargon in progress messages (the owner could not follow "the booking r
   (Middle East: 24/7 chat and voice, lab-result questions, Arabic first), CureBay (rural India: health workers help with
   video consults, eClinics), Patient Access (UK: repeat prescriptions with order status), HealthTap (USA: the same doctor
   every time, Samsung Health link).
+  **Detail audit of EVERYTHING (owner 2026-12-20, in Hindi: "compare every small thing ... like the booking thing you
+  didn't check and I had to tell you", then "not only booking, everything ... the smallest thing, everything")**: every
+  run also walks one journey screen by screen in the fake backend and compares every small detail with 3–5 of the best
+  apps in the world; results go in "Detail audits" below so nothing is checked twice or missed.
+  **Bookings: ask first (owner 2026-12-20: "if there is any change in the booking page, tell me first ... anything in
+  bookings or appointments, tell me, then change")**: any change to a booking page, the bookings lists (/visits,
+  /telehealth, /manage) or how appointments work is described to the owner first and built only after their yes.
   **Pause 16–20 Dec**: this session was paused from 16 Dec ~10:45 AM to 20 Dec 6:43 PM IST; the 13 runs in between
   fired while it was paused and did nothing, so the app got no update on 17, 18 and 19 Dec. On 20 Dec one catch-up run
   did all the checks and shipped the 16 Dec 10:43 work.
@@ -277,7 +284,32 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - Hindi: "Past" keeps the existing "पिछली"; new: "Not confirmed yet" = "अभी पक्की नहीं", "Your doctor's notes" (the notes
   card heading, had no Hindi), and the doctor choices on /visits ("Dr. Anil Kapoor · ₹1,000" is one text node inside
   `<option>`, so `HI_PAIRS` makes them from `SERVICES`). No database change.
-- Test: `tests/test_bklist.py` (42, incl. a Hindi scan of /visits, /booking/2, /booking/5 and /health/records).
+- Test: `tests/test_bklist.py` (48, incl. "Write visit notes" once confirmed and a Hindi scan of /visits, /booking/2, /booking/5 and /health/records).
+
+## Detail audits (owner 2026-12-20: compare EVERY small thing with the world's best health apps)
+Each improvement run takes the next journey not yet done, walks every screen in the fake backend tapping every button,
+and compares each small detail with 3–5 of the best apps. Mark each detail: have it / fixed (date) / ASK (needs the
+owner; booking and appointment changes always need the owner's yes first). Journeys, in order:
+1. Changing or cancelling a booking — **done 2026-12-20 (Zocdoc, NHS App, Doctolib, MyChart, HotDoc)**:
+   - ASK: a patient cancels or moves a booking → the clinic gets no push (only "I can't come" does); the clinic cancels
+     or moves one on /manage → the patient gets no push. Sources: Zocdoc (email after every change), Practo's clinic
+     tool (SMS to patient and doctor on reschedule/cancel), HotDoc (slot re-opens and practice sees it).
+   - ASK: "Change date or time" and "Cancel booking" still show on a confirmed booking whose time has passed (Zocdoc and
+     the NHS App block changes once the appointment time arrives).
+   - ASK: the cancel question is a browser pop-up ("Cancel this booking?"), English only even in Hindi, and says nothing
+     about money. Proposed: an in-page step with the refund rule for this booking (paid online: full refund 24 h+
+     before, none later; nothing paid: nothing taken), an optional reason (NHS App Wales/hospital) and "Yes, cancel".
+   - ASK: a cancelled booking's page has no "Book a new time" button (only Back to visits).
+   - Have: add to calendar, directions, share on WhatsApp, "Will you come?" 2 days before (like Zocdoc's 48-hour
+     confirm), day-before and hour-before reminders, pre-visit form, reports and photo before the visit, receipt.
+2. Booking a clinic visit · 3. Booking, paying for and joining a video call · 4. Booking page before and after a visit
+· 5. Home · 6. Medicines, reminders and the alarm · 7. Readings and sugar · 8. Reports, records, emergency card, report
+for my doctor, download my data · 9. Doctor chat and doctor checks · 10. Ask AI, health check, body map, teeth check ·
+11. Daily trackers (water, food, sleep, walking, breathing, periods, mood) · 12. Family, vaccines, insurance ·
+13. Clinic page, X-ray and ultrasound · 14. Sign-up, sign-in, password reset, check-email page · 15. Me, settings,
+language, text size, install, help, feedback, privacy, delete account · 16. Notifications (wording, timing, quiet
+hours; HotDoc sends no reminder push after 8 PM) · 17. Hindi on every screen · 18. The clinic's side (/manage, notes
+writer, chats, recordings, settings) · 19. Front page and public pages · 20. Doctor pages and the /doctor hub.
 
 ## Medicine reminders that arrive with the app closed (2026-12-02, owner's complaint "reminders are not coming")
 - Before this, dose reminders only showed while the app was open, and "Turn on reminders" asked for permission but never
@@ -312,6 +344,8 @@ technical jargon in progress messages (the owner could not follow "the booking r
   (`/meds/<id>/edit`). Every `datetime-local` box gets a "You picked: Wed 2 Dec, 5:30 PM" line (`WHEN_JS`).
 
 ## Visit notes, prescriptions and visit extras (2026-12-02) — `ak_visit.py`, migration `20261202160000_visit_notes_family_ratings`
+- **"Write visit notes" shows on /manage as soon as a booking is confirmed** (owner 2026-12-20: "जैसे ही बुकिंग कंफर्म हो
+  जाए"; before, only from 1 hour before its time). Rule `booked(b)` in `ak_visit.staff_bits`; the DB has no time rule.
 - Doctor writes notes after a consultation at `/notes/<booking>/write` (owner accounts; from the bookings list): complaint,
   findings/diagnosis, up to 12 medicines (dose, days, morning/afternoon/evening/night/when needed, food, note), tests,
   advice, follow-up date. The patient gets a push and sees `/notes/<id>` (printable prescription with the doctor's

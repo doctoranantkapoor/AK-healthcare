@@ -57,6 +57,14 @@ check("booking 5 page (3 hours ago): Past", chips(G(p1, "/booking/5").text)[:1] 
 check("booking 3 page (upcoming): Confirmed", chips(G(p1, "/booking/3").text)[:1] == ["Confirmed"], chips(G(p1, "/booking/3").text))
 m = G(o1, "/manage").text
 check("clinic's booking list uses the same chips", "Past" in chips(m) and "Not confirmed yet" in chips(m), sorted(set(chips(m))))
+# owner 2026-12-20: "Write visit notes" as soon as a booking is confirmed (it used to wait until 1 hour before)
+check("Write visit notes: on a confirmed clinic visit 2 days away", 'href="/notes/3/write"' in m)
+check("Write visit notes: on a confirmed video call 3 hours away", 'href="/notes/4/write"' in m)
+check("Write visit notes: not on an unconfirmed booking", 'href="/notes/2/write"' not in m)
+w = G(o1, "/notes/3/write")
+check("Dr. Anil can open the notes writer for that booking now", w.status_code == 200 and 'name="diagnosis"' in w.text, w.status_code)
+check("the clinic's help line says notes can be written once confirmed", "As soon as a booking is confirmed, you can tap" in m)
+check("Hindi for the new help line", hidict().get(h("For a confirmed video call, the patient calls you inside the app at the booked time. As soon as a booking is confirmed, you can tap")) == "पक्की वीडियो कॉल में मरीज़ तय समय पर ऐप के अंदर आपको कॉल करता है। बुकिंग पक्की होते ही आप")
 check("no notes link before the doctor writes notes", 'class="bk-notes"' not in t)
 
 # ---------------------------------------------------------------- the notes link

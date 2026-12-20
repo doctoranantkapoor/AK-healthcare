@@ -2068,7 +2068,7 @@ def manage():
  + strip
  + (ak_calls.owner_panel() if owner else "")
  + ak_home.sec("Bookings") + "<div class=\"row\"><a class=\"btn ghost sm\" href=\"/reports/all\">Patient reports</a>" + ('<a class="btn ghost sm" href="/notes">Visit notes you wrote</a>' if owner else "") + "</div>"
- f'<p class="muted"><span>{pay_how}</span> <span>For a confirmed video call, the patient calls you inside the app at the booked time. After a consultation, tap</span> <b>Write visit notes</b> to send the patient your notes and prescription.</p>'
+ f'<p class="muted"><span>{pay_how}</span> <span>For a confirmed video call, the patient calls you inside the app at the booked time. As soon as a booking is confirmed, you can tap</span> <b>Write visit notes</b> to send the patient your notes and prescription.</p>'
  + ak_visit.ratings_summary(bits)
  + ak_visit.reviews_manage()
  + sections
