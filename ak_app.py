@@ -331,7 +331,7 @@ def change_controls(b, nxt=""):
  + (ak_slots.picker({"x": b["doctor"]}, current=parse_ts(b["starts_at"]), except_id=b["id"]) if nxt != "/manage" else "")
  + (ak_slots.other_box if nxt != "/manage" else (lambda x: x))(f'<label>New date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(parse_ts(b["starts_at"]))}"{f" data-day={CALL_FROM}-{CALL_TO}" if b["kind"] == "video" else ""} required></label>')
  + '<button class="btn sm">Save new time</button></form></details>'
- f'<form class="inline" method="post" action="/booking/{b["id"]}/cancel" onsubmit="return confirm(\'Cancel this booking?\')">{n}<button class="btn ghost sm">Cancel booking</button></form>'
+ + ak_bkchange.cancel_box(b, nxt)  # an in-page step with this booking's refund rule (was a browser pop-up, English only)
  )
 UPI_PA = '9415232231-1@okbizaxis'
 UPI_NAME = 'Kapoor Dental Clinic'
@@ -1694,12 +1694,12 @@ def booking_page(bid):
  else:
   main = (
  '<div class="card"><h3>This booking is cancelled</h3><p class="muted sm">If you already paid, send the clinic a message and we will sort out your payment.</p>'
- f'<div class="row">{call_btn(reception, "Call Dr. Anil")}<a class="btn ghost" href="/visits">Back to visits</a></div></div>'
+ f'<div class="row">{ak_bkchange.new_time_btn(b)}{call_btn(reception, "Call Dr. Anil")}<a class="btn ghost" href="/visits">Back to visits</a></div></div>'
  )
  if st == "confirmed" or b.get("paid_at"):
   main += ak_chat.booking_chat_button(b) + ak_paylater.chat_note(b)
  change = ""
- if st != "cancelled":
+ if st != "cancelled" and not ak_bkchange.is_past(b):  # once the time has passed it can't be moved or cancelled (Zocdoc, NHS App)
   change = '<div class="card"><h3>Need a different time?</h3><div class="muted sm">You can move or cancel this booking. If you have already paid, your payment moves with the booking to the new time.</div>' + change_controls(b) + "</div>"
  return page(head + main + extra + change, "/visits", True, script)
 @app.post("/book")
@@ -1852,11 +1852,14 @@ def booking_paid(bid):
 @authed
 def booking_move(bid):
  staff = next_url(bid) == "/manage"  # the clinic may still move a booking further ahead (the database checks who)
+ rows = db_get("bookings", id=f"eq.{bid}")
+ stop = ak_bkchange.stop_change(rows[0] if rows else None)  # gone, cancelled, or (for the patient) its time has passed
+ if stop is not None:
+  return stop
  d = ak_slots.when(staff)
  if not d:
   return go(next_url(bid), "Choose a time from 10 minutes from now up to 90 days ahead." if staff else ak_slots.PICK_MSG, True)
- rows = db_get("bookings", id=f"eq.{bid}", select="kind")
- if rows and rows[0]["kind"] == "video" and next_url(bid) != "/manage":  # staff may still move a call outside the hours
+ if rows[0]["kind"] == "video" and next_url(bid) != "/manage":  # staff may still move a call outside the hours
   late = day_hours_err(d)
   if late:
    return go(next_url(bid), late, True)
@@ -1872,12 +1875,16 @@ def booking_move(bid):
   if ak_slots.FAR_NOTE in e.msg:
    return go(next_url(bid), ak_slots.PICK_MSG, True)
   raise
- return go(next_url(bid), "New time saved")
+ return go(next_url(bid), ak_bkchange.after_move(rows[0], d))  # the clinic or the patient gets a push
 @app.post("/booking/<int:bid>/cancel")
 @authed
 def booking_cancel(bid):
+ rows = db_get("bookings", id=f"eq.{bid}")
+ stop = ak_bkchange.stop_change(rows[0] if rows else None)
+ if stop is not None:
+  return stop
  db_update("bookings", bid, {"status": "cancelled"})
- return go(next_url(bid), "Booking cancelled")
+ return go(next_url(bid), ak_bkchange.after_cancel(rows[0], request.form.get("reason", "")))
 @app.post("/booking/<int:bid>/confirm")
 @authed
 def booking_confirm(bid):
@@ -4416,4 +4423,5 @@ import ak_come  # noqa: E402  "Will you come?" in the 2 days before a confirmed 
 import ak_paylater  # noqa: E402  cash at the clinic for clinic visits; video calls confirmed on the phone (94152 32231), no paying in the app
 import ak_ready  # noqa: E402  "Get ready for your video call" checklist on a confirmed video booking (ticks stay on the phone)
 import ak_photo  # noqa: E402  "📷 Add a photo of the problem" from a booking's pre-visit card; owners see shared ones on /manage
+import ak_bkchange  # noqa: E402  moving/cancelling: pushes both ways, no changes after the time, in-page cancel step
 import ak_bklist  # noqa: E402  clearer booking chips (Past / Not confirmed yet) + "Doctor's notes" under past visits

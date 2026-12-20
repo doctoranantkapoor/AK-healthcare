@@ -168,7 +168,7 @@ def booking_extras(b, finished):
                                f"{A.CLINIC_ADDR}. Map: {C.MAP_URL}"))
     if live and b["kind"] == "video" and not finished:
         acts.append('<a class="btn ghost sm" href="/call-test">Test camera and microphone</a>')
-    if finished or not live:
+    if finished and live:  # a cancelled booking has its own big "Book a new time" button (ak_bkchange)
         acts.append(f'<a class="btn ghost sm" href="{book_again_url(b)}">Book again</a>')
     top = f'<div class="acts noprint">{"".join(acts)}</div>' if acts else ""
     import ak_more  # noqa: PLC0415  (ak_more imports this module)
