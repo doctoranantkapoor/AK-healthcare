@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist` and `crawl.js` (every page in Chromium; ~2,670 pages, about 10 minutes, limit 900 s since 15 Dec) → "ALL PASSED".
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange` and `crawl.js` (every page in Chromium; ~2,730 pages, about 10 minutes, limit 900 s since 15 Dec) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
@@ -286,20 +286,44 @@ technical jargon in progress messages (the owner could not follow "the booking r
   `<option>`, so `HI_PAIRS` makes them from `SERVICES`). No database change.
 - Test: `tests/test_bklist.py` (48, incl. "Write visit notes" once confirmed and a Hindi scan of /visits, /booking/2, /booking/5 and /health/records).
 
+## Changing or cancelling a booking (owner 2026-12-20: "आप ऐड कर दो।", the 4 changes from detail audit 1) — `ak_bkchange.py`
+- **Pushes both ways**: a patient cancels → every owner gets "❌ Patient cancelled a booking" (patient · doctor, time,
+  the reason if given, and for a paid one "Paid ₹X: full refund due (cancelled 24+ hours before)" or "no refund (less
+  than 24 hours before)") → `/manage#m-past`; a patient moves → owners "📅 Patient moved a booking" (from … to …) →
+  `/manage#m-upcoming`. The clinic cancels on /manage → the patient gets "❌ Your booking was cancelled … The clinic
+  cancelled it." (+ "You get all your money back." when paid) → `/booking/<id>`; the clinic moves → "📅 New time for
+  your booking". Messages: "Booking cancelled. The clinic has been told." / "… The patient has been told." and the same
+  for "New time saved".
+- **No changes once the time has passed** (`is_past`, `stop_change`): the booking page hides "Need a different time?"
+  and the server refuses a patient's move/cancel (`PAST_MSG`: "This time has passed … You can book a new time.").
+  Staff on /manage can still cancel or move a past booking. A cancelled one refuses both (`GONE_MSG`).
+- **In-page cancel step** (`cancel_box`, replaces the English-only browser pop-up): "Cancel booking" opens a box with
+  the doctor and time, what happens to the money for THIS booking (`money_box`: nothing paid → "you lose nothing";
+  paid 24 h+ before → "You get all of it back within 5 to 7 working days"; later → "the money is not returned. Instead,
+  you can move the booking …"; link to /refunds), an optional reason (`REASONS`, "Only the clinic sees your reason."),
+  **Yes, cancel this booking** and **No, keep this booking**. Staff see "The patient gets a message on their phone."
+  and no reason box. The reason goes only into the owners' push: **no database change**.
+- **Book a new time** (`new_time_btn` → `ak_visit.book_again_url`) on a cancelled booking's page; the small "Book
+  again" row no longer shows on cancelled bookings. The cancelled card's three lines got Hindi (they had none).
+- Test: `tests/test_bkchange.py` (53, incl. pushes, past/cancelled refusals, the staff box and Hindi scans of the
+  cancel step and the cancelled page).
+
 ## Detail audits (owner 2026-12-20: compare EVERY small thing with the world's best health apps)
 Each improvement run takes the next journey not yet done, walks every screen in the fake backend tapping every button,
 and compares each small detail with 3–5 of the best apps. Mark each detail: have it / fixed (date) / ASK (needs the
 owner; booking and appointment changes always need the owner's yes first). Journeys, in order:
 1. Changing or cancelling a booking — **done 2026-12-20 (Zocdoc, NHS App, Doctolib, MyChart, HotDoc)**:
-   - ASK: a patient cancels or moves a booking → the clinic gets no push (only "I can't come" does); the clinic cancels
+   - **All 4 below: the owner said yes ("आप ऐड कर दो।") and they were fixed 2026-12-20** (see "Changing or cancelling
+     a booking" above):
+   - Fixed: a patient cancels or moves a booking → the clinic gets no push (only "I can't come" does); the clinic cancels
      or moves one on /manage → the patient gets no push. Sources: Zocdoc (email after every change), Practo's clinic
      tool (SMS to patient and doctor on reschedule/cancel), HotDoc (slot re-opens and practice sees it).
-   - ASK: "Change date or time" and "Cancel booking" still show on a confirmed booking whose time has passed (Zocdoc and
+   - Fixed: "Change date or time" and "Cancel booking" still show on a confirmed booking whose time has passed (Zocdoc and
      the NHS App block changes once the appointment time arrives).
-   - ASK: the cancel question is a browser pop-up ("Cancel this booking?"), English only even in Hindi, and says nothing
-     about money. Proposed: an in-page step with the refund rule for this booking (paid online: full refund 24 h+
+   - Fixed: the cancel question is a browser pop-up ("Cancel this booking?"), English only even in Hindi, and says nothing
+     about money. Now: an in-page step with the refund rule for this booking (paid: full refund 24 h+
      before, none later; nothing paid: nothing taken), an optional reason (NHS App Wales/hospital) and "Yes, cancel".
-   - ASK: a cancelled booking's page has no "Book a new time" button (only Back to visits).
+   - Fixed: a cancelled booking's page has no "Book a new time" button (only Back to visits).
    - Have: add to calendar, directions, share on WhatsApp, "Will you come?" 2 days before (like Zocdoc's 48-hour
      confirm), day-before and hour-before reminders, pre-visit form, reports and photo before the visit, receipt.
 2. Booking a clinic visit · 3. Booking, paying for and joining a video call · 4. Booking page before and after a visit
