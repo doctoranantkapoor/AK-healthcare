@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal` and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
   ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
   repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
@@ -92,7 +92,11 @@ technical jargon in progress messages (the owner could not follow "the booking r
   arrival, quick requests to the clinic, reviews unsure when a booking is "submitted but not confirmed"), Altibbi
   (Middle East: 24/7 chat and voice, lab-result questions, Arabic first), CureBay (rural India: health workers help with
   video consults, eClinics), Patient Access (UK: repeat prescriptions with order status), HealthTap (USA: the same doctor
-  every time, Samsung Health link).
+  every time, Samsung Health link); 21 Dec 2:43 run: myFortis (India: booking with free times shown, family profiles,
+  alerts), Dr. Sulaiman Al Habib's new HMG app (Saudi, 2026 redesign: appointments and reminders synced into the
+  phone's calendar, voice commands), Okadoc (UAE: book in 40 s, "request an earlier time", no-show rule), PlushCare
+  (USA, bought by Fabric 4 Dec 2026: messaging, labs), Even (India: routes you to the earliest free doctor, easy
+  follow-ups); news: Aarogya Setu 2.0 with Gemma AI, 2care.ai chronic care on WhatsApp, Samsung Health "Find Care".
   **Detail audit of EVERYTHING (owner 2026-12-20, in Hindi: "compare every small thing ... like the booking thing you
   didn't check and I had to tell you", then "not only booking, everything ... the smallest thing, everything")**: every
   run also walks one journey screen by screen in the fake backend and compares every small detail with 3–5 of the best
@@ -116,7 +120,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
   may also ask for one at your visit.", Book a clinic visit, address + Google Maps + Share, booking times, Add a report,
   registration/HFR, Call 112. (Prices and scan booking came the same day, see the next section.)
 - Linked from: the front page ("At Kapoor Clinic" section after the doctors, `front_section()`), the /doctor hub row
-  "Our clinic" (`HUB_ROW`, right after My bookings), /about and /contact (`ABOUT_CLINIC`), the doctor page's clinic
+  "Our clinic" (`HUB_ROW`, first row of the "At Kapoor Clinic" group since 2026-12-20), /about and /contact (`ABOUT_CLINIC`), the doctor page's clinic
   card, and **Directions to the clinic** (`DIRECTIONS_BTN`) on a confirmed, upcoming clinic-visit booking (not on an
   unpaid one, so the video's pay screen is unchanged).
 - Same run: /about and /contact said Dr. Siddharth sees patients only in person (out of date since his video calls on
@@ -336,8 +340,23 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - To ask the owner (bookings rule): a back link on the booking pages and lists; the /visits heading says "Visits"
   while every link calls it "My bookings".
 - Test: `tests/test_find.py` (123, incl. `find_pw.js`: typing on Home, the 🔍, bp/dawa/X-RAY/two words/nothing found,
-  Hindi typing, and a Hindi scan of /find, /doctor, /health/records, /water). Older gap seen: /water's day labels
-  ("Fri 18") have no Hindi.
+  Hindi typing, and a Hindi scan of /find, /doctor, /health/records, /water). (/water's day labels got Hindi on 21 Dec.)
+
+## 📅 Medicine times in the phone's own calendar (improvement run 2026-12-21; idea from the new HMG app's calendar sync) — `ak_medcal.py`
+- For patients whose app reminders don't arrive (iPhone without the app on the Home Screen, battery savers, no
+  internet). On /meds, after the reminders card, a folded card **"📅 Medicine times in my phone's calendar"** (`card()`;
+  only when an active medicine has a time): tick box "Show the medicine names in my calendar" (on; unticked → every
+  event just says "💊 Medicine time (AK Healthcare)"), **📅 Add to my calendar** → `GET /meds/calendar.ics` (one daily
+  repeating 10-minute event per dose time with an alarm at that minute, all medicines of that time in one event, free
+  time, on the patient's own clock `A.my_tz()`, a VTIMEZONE only for zones with one offset all year, stable UIDs so
+  adding again updates instead of doubling; iPhone, Samsung Calendar, Outlook: "open the file and tap Add all"), and
+  one button per time for **Google Calendar** (`/meds/gcal?t=HH:MM`, opens Google's add page in a new tab with
+  `recur=RRULE:FREQ=DAILY` and `ctz`). The text asks the patient to tick the dose in the app (link to /meds, always
+  https on the live site). Hindi titles when the app is in Hindi. Nothing stored, nothing sent anywhere: **no database
+  change**. "Keep the app reminders on too: only the app can tick your doses."
+- Same run: an empty /meds shows a big **+ Add a medicine** button to the form (`#addmed`, like Medisafe), and /water's
+  day labels keep the day word in its own `<span>` (Hindi सोम…रवि). "calendar"/कैलेंडर finds /meds on Find anything.
+- Test: `tests/test_medcal.py` (68, incl. a Hindi scan of /meds and /water).
 
 ## Detail audits (owner 2026-12-20: compare EVERY small thing with the world's best health apps)
 Each improvement run takes the next journey not yet done, walks every screen in the fake backend tapping every button,
@@ -357,7 +376,21 @@ owner; booking and appointment changes always need the owner's yes first). Journ
    - Fixed: a cancelled booking's page has no "Book a new time" button (only Back to visits).
    - Have: add to calendar, directions, share on WhatsApp, "Will you come?" 2 days before (like Zocdoc's 48-hour
      confirm), day-before and hour-before reminders, pre-visit form, reports and photo before the visit, receipt.
-2. Booking a clinic visit · 3. Booking, paying for and joining a video call · 4. Booking page before and after a visit
+2. Booking a clinic visit — **done 2026-12-21 (Zocdoc, NHS App, Doctolib, Practo, HotDoc)**:
+   - Have: confirmed at once ("Your appointment is confirmed. Pay in cash at the clinic reception."), owners' push
+     "📅 New clinic visit … Will pay ₹… in cash at reception", booking page with tiles, steps, address, "Starts in …",
+     add to calendar, directions, send on WhatsApp, "Will you come?", pre-visit form, reports and photo, change/cancel
+     with the refund rule, day-before and hour-before reminders, "I have arrived", receipt.
+   - ASK A1: no "Check your booking" step: one tap books and confirms (Zocdoc "Review and book", NHS App "Check your
+     appointment details", Doctolib show doctor, day, time, place and price first, then "Confirm").
+   - ASK A2: three names for one thing: the list says "Appointment with Dr. …", the doctor card "Clinic visit", the
+     booking page "At the clinic".
+   - ASK A3: the owners' "New clinic visit" push opens /manage#m-confirm, which says "None." (the visit is already
+     confirmed); it should open #m-upcoming.
+   - ASK A4: no "Please arrive 10 minutes early. Bring old prescriptions and reports." on the booking page (Practo, HotDoc).
+   - Owner action: no clinic phone/WhatsApp number is saved (Clinic settings), so patients can't call the clinic about
+     a clinic visit; Zocdoc, Practo, HotDoc and the NHS App all show the practice's number.
+3. Booking, paying for and joining a video call · 4. Booking page before and after a visit
 · 5. Home · 6. Medicines, reminders and the alarm · 7. Readings and sugar · 8. Reports, records, emergency card, report
 for my doctor, download my data · 9. Doctor chat and doctor checks · 10. Ask AI, health check, body map, teeth check ·
 11. Daily trackers (water, food, sleep, walking, breathing, periods, mood) · 12. Family, vaccines, insurance ·

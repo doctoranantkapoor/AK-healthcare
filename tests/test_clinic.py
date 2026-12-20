@@ -52,7 +52,9 @@ check("front page has the clinic section", "At Kapoor Clinic" in front and 'href
 check("front page clinic section comes after the doctors", front.find("Meet your doctors") < front.find("At Kapoor Clinic") < front.find("See a doctor in 4 steps"))
 hub = G(p1, "/doctor").text
 check("/doctor hub row 'Our clinic'", 'href="/clinic"' in hub and "X-ray, ultrasound, teeth, check-ups and the way there" in hub)
-check("hub row is right after My bookings", hub.find('href="/visits"') < hub.find('href="/clinic"') < hub.find('href="/notes"'))
+rows = hub[hub.find("At Kapoor Clinic"):]  # since 2026-12-20 the hub rows are in labelled groups (ak_home.doctor_groups)
+check("hub row is the first row of 'At Kapoor Clinic', before X-ray and ultrasound",
+      "At Kapoor Clinic" in hub and -1 < rows.find('href="/clinic"') < rows.find('href="/scans"'))
 ab = G(anon, "/about").text
 check("/about lists the clinic's services and links /clinic",
       "At the clinic: doctor's check-ups, teeth, X-ray and ultrasound." in ab and 'href="/clinic"' in ab)

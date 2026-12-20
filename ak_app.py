@@ -1318,7 +1318,8 @@ def meds_page():
  f'<button class="tick{" on" if on else ""}" aria-label="{"Mark not taken" if on else "Mark taken"}: {esc(m["name"])} {t12(t)}">{"✓" if on else ""}</button></form>'
  f'<span class="time">{t12(t)}</span><div style="min-width:0"><b>{esc(m["name"])}</b><div class="muted sm">{esc(m["dose"] or "")}</div></div></div>'
  )
- rows = rows or '<p class="muted">Add a medicine below and its doses appear here each day.</p>'
+ rows = rows or ('<p class="muted">Add a medicine below and its doses appear here each day.</p>'
+                 '<a class="btn sm" href="#addmed">+ <span>Add a medicine</span></a>')  # Medisafe-style empty state
  allm = ""
  for m in meds:
   paused = "" if m["active"] else '<span class="chip warn">Paused</span>'
@@ -1338,6 +1339,7 @@ def meds_page():
  f'<div class="card"><h3>Today</h3>{rows}</div>'
  + ak_rx.meds_card(meds)
  + reminder_card("Medicine reminders", "Your phone gets a reminder at each dose time, even when the app is closed. If you have not ticked the dose, it reminds you again 30 minutes later.")
+ + __import__("ak_medcal").card(meds)
  + ak_home.rows((("/buddies", ak_home.I_TEAM, "Family alerts", "A family member is told if you miss a dose"),))
  + f'<details class="card" id="addmed"{"" if meds else " open"}><summary><h3>Add a medicine</h3></summary>{med_form()}</details>'
  + all_card
@@ -4443,3 +4445,4 @@ import ak_photo  # noqa: E402  "📷 Add a photo of the problem" from a booking'
 import ak_bkchange  # noqa: E402  moving/cancelling: pushes both ways, no changes after the time, in-page cancel step
 import ak_bklist  # noqa: E402  clearer booking chips (Past / Not confirmed yet) + "Doctor's notes" under past visits
 import ak_find  # noqa: E402  🔍 Find anything (/find: the whole app in groups, with search) + "← <parent>" on inner pages
+import ak_medcal  # noqa: E402  📅 medicine times in the phone's own calendar (.ics + Google Calendar), on /meds
