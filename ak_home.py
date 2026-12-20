@@ -250,6 +250,7 @@ def group_rows(key):
         "records": (
             ("/report", I_CLIP, "Report for my doctor", "Your readings and medicines on one page"),
             ("/reports", I_DOC, "My reports", "X-rays, scans and test reports"),
+            ("/notes", I_DOC, "Doctor's notes", "Notes and prescriptions from your consultations"),  # also on the Doctor tab (2026-12-16)
             ("/vaccines", I_SYRINGE, "Vaccines", "Vaccines you and your family have had"),
             ("/abha", I_ID, "ABHA health ID", "Your national health ID, kept ready"),
             ("/insurance", I_UMBRELLA, "My insurance", "Policy details and claim papers"),
@@ -995,8 +996,8 @@ HI_PAIRS = (
     ("Paid online", "ऑनलाइन भुगतान हो गया"),
     ("Online payments are confirmed automatically.", "ऑनलाइन भुगतान अपने-आप पक्के हो जाते हैं।"),
     ("Check each payment in GPay, then confirm.", "हर भुगतान GPay में देखें, फिर पक्का करें।"),
-    ("For a confirmed video call, the patient calls you inside the app at the booked time. After a consultation, tap",
-     "पक्की वीडियो कॉल में मरीज़ तय समय पर ऐप के अंदर आपको कॉल करता है। सलाह के बाद, टैप करें"),
+    ("For a confirmed video call, the patient calls you inside the app at the booked time. As soon as a booking is confirmed, you can tap",
+     "पक्की वीडियो कॉल में मरीज़ तय समय पर ऐप के अंदर आपको कॉल करता है। बुकिंग पक्की होते ही आप"),
     ("At the booked time the patient calls you inside the app and your phone rings. Every call is recorded automatically. Only owner accounts can watch or delete recordings.",
      "तय समय पर मरीज़ ऐप के अंदर आपको कॉल करता है और आपका फ़ोन बजता है। हर कॉल अपने-आप रिकॉर्ड होती है। सिर्फ़ मालिक खाते रिकॉर्डिंग देख या मिटा सकते हैं।"),
     ("Only owner accounts can see this page. Recordings are kept until you delete them. Storage used:",

@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`) and `crawl.js` (every page in Chromium; ~2,670 pages, about 10 minutes, limit 900 s since 15 Dec) → "ALL PASSED".
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist` and `crawl.js` (every page in Chromium; ~2,670 pages, about 10 minutes, limit 900 s since 15 Dec) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
@@ -86,8 +86,22 @@ technical jargon in progress messages (the owner could not follow "the booking r
   16 Dec 2:43 run: Jio Health (Vietnam: home visits, own pharmacy, SMS/push/email reminders), Phable (India: BP/sugar
   programmes, doctor alerted when readings are off), Push Doctor (UK: photos of visible symptoms, waiting room, ID
   check), Ping An Good Doctor (China: AI doctor, 24-hour chat, "private family doctor"), Sesame (USA: upfront cash
-  prices, cancel windows shown when booking).
-  Design compared so far: Doctolib, One Medical, Clove Dental, Practo, Apollo, Halodoc,
+  prices, cancel windows shown when booking); 16 Dec 10:43 run (shipped 20 Dec): HotDoc (Australia: queue position after
+  arrival, quick requests to the clinic, reviews unsure when a booking is "submitted but not confirmed"), Altibbi
+  (Middle East: 24/7 chat and voice, lab-result questions, Arabic first), CureBay (rural India: health workers help with
+  video consults, eClinics), Patient Access (UK: repeat prescriptions with order status), HealthTap (USA: the same doctor
+  every time, Samsung Health link).
+  **Detail audit of EVERYTHING (owner 2026-12-20, in Hindi: "compare every small thing ... like the booking thing you
+  didn't check and I had to tell you", then "not only booking, everything ... the smallest thing, everything")**: every
+  run also walks one journey screen by screen in the fake backend and compares every small detail with 3–5 of the best
+  apps in the world; results go in "Detail audits" below so nothing is checked twice or missed.
+  **Bookings: ask first (owner 2026-12-20: "if there is any change in the booking page, tell me first ... anything in
+  bookings or appointments, tell me, then change")**: any change to a booking page, the bookings lists (/visits,
+  /telehealth, /manage) or how appointments work is described to the owner first and built only after their yes.
+  **Pause 16–20 Dec**: this session was paused from 16 Dec ~10:45 AM to 20 Dec 6:43 PM IST; the 13 runs in between
+  fired while it was paused and did nothing, so the app got no update on 17, 18 and 19 Dec. On 20 Dec one catch-up run
+  did all the checks and shipped the 16 Dec 10:43 work.
+  Design compared so far: Flo (16 Dec: one clear main card, stories) and HotDoc's booking list, Doctolib, One Medical, Clove Dental, Practo, Apollo, Halodoc,
   Oscar Health (built for people who open a health app rarely: the same main actions in several places), Carbon Health,
   Ada (calm, one question at a time), NHS App (WCAG 2.2 AA, booking one step per page, clear add-to-calendar),
   Headspace (warm, friendly, few words per screen, guidance for first-time users), Maven Clinic (price always shown
@@ -257,6 +271,46 @@ technical jargon in progress messages (the owner could not follow "the booking r
   (`/storage/v1/object/reports/…`, `POST /rest/v1/reports`, signed links).
 - Test: `tests/test_photo.py` (54, incl. `photo_pw.js`: tap the button, choose a photo, save, back on the booking).
 
+## Clearer booking list (improvement run 2026-12-16 10:43, shipped 2026-12-20; ideas from HotDoc, Patient Access, MyChart) — `ak_bklist.py`
+- Booking chips (`booking_chip()`: booking page, /visits, /telehealth list, /manage) now say what is true now
+  (`ak_bklist.chip()`, checked before `ak_paylater.chip` and `BSTATUS`): a confirmed booking more than 2 hours past its
+  time (`PAST_AFTER`) says **Past** (it said "Confirmed" for ever); an unconfirmed one whose time passed says **Not
+  confirmed**; an unconfirmed clinic visit says **Not confirmed yet** (it said "Pay to confirm", but clinic visits are
+  never paid in the app). Video calls keep the call-the-clinic chips from `ak_paylater`.
+- My bookings (/visits): a booking with the doctor's notes gets **📝 Doctor's notes** under its row (`note_ids()`,
+  `notes_link()`, one extra query in the same `par()`).
+- **Doctor's notes** row also under My records (My health → My records, right after My reports; Me → My records):
+  `NOTES_ROW`. /health/records now has 27 rows in all (`test_organized`).
+- Hindi: "Past" keeps the existing "पिछली"; new: "Not confirmed yet" = "अभी पक्की नहीं", "Your doctor's notes" (the notes
+  card heading, had no Hindi), and the doctor choices on /visits ("Dr. Anil Kapoor · ₹1,000" is one text node inside
+  `<option>`, so `HI_PAIRS` makes them from `SERVICES`). No database change.
+- Test: `tests/test_bklist.py` (48, incl. "Write visit notes" once confirmed and a Hindi scan of /visits, /booking/2, /booking/5 and /health/records).
+
+## Detail audits (owner 2026-12-20: compare EVERY small thing with the world's best health apps)
+Each improvement run takes the next journey not yet done, walks every screen in the fake backend tapping every button,
+and compares each small detail with 3–5 of the best apps. Mark each detail: have it / fixed (date) / ASK (needs the
+owner; booking and appointment changes always need the owner's yes first). Journeys, in order:
+1. Changing or cancelling a booking — **done 2026-12-20 (Zocdoc, NHS App, Doctolib, MyChart, HotDoc)**:
+   - ASK: a patient cancels or moves a booking → the clinic gets no push (only "I can't come" does); the clinic cancels
+     or moves one on /manage → the patient gets no push. Sources: Zocdoc (email after every change), Practo's clinic
+     tool (SMS to patient and doctor on reschedule/cancel), HotDoc (slot re-opens and practice sees it).
+   - ASK: "Change date or time" and "Cancel booking" still show on a confirmed booking whose time has passed (Zocdoc and
+     the NHS App block changes once the appointment time arrives).
+   - ASK: the cancel question is a browser pop-up ("Cancel this booking?"), English only even in Hindi, and says nothing
+     about money. Proposed: an in-page step with the refund rule for this booking (paid online: full refund 24 h+
+     before, none later; nothing paid: nothing taken), an optional reason (NHS App Wales/hospital) and "Yes, cancel".
+   - ASK: a cancelled booking's page has no "Book a new time" button (only Back to visits).
+   - Have: add to calendar, directions, share on WhatsApp, "Will you come?" 2 days before (like Zocdoc's 48-hour
+     confirm), day-before and hour-before reminders, pre-visit form, reports and photo before the visit, receipt.
+2. Booking a clinic visit · 3. Booking, paying for and joining a video call · 4. Booking page before and after a visit
+· 5. Home · 6. Medicines, reminders and the alarm · 7. Readings and sugar · 8. Reports, records, emergency card, report
+for my doctor, download my data · 9. Doctor chat and doctor checks · 10. Ask AI, health check, body map, teeth check ·
+11. Daily trackers (water, food, sleep, walking, breathing, periods, mood) · 12. Family, vaccines, insurance ·
+13. Clinic page, X-ray and ultrasound · 14. Sign-up, sign-in, password reset, check-email page · 15. Me, settings,
+language, text size, install, help, feedback, privacy, delete account · 16. Notifications (wording, timing, quiet
+hours; HotDoc sends no reminder push after 8 PM) · 17. Hindi on every screen · 18. The clinic's side (/manage, notes
+writer, chats, recordings, settings) · 19. Front page and public pages · 20. Doctor pages and the /doctor hub.
+
 ## Medicine reminders that arrive with the app closed (2026-12-02, owner's complaint "reminders are not coming")
 - Before this, dose reminders only showed while the app was open, and "Turn on reminders" asked for permission but never
   subscribed the phone to push. Now: `due_doses(p_secret)` (migration `20261202170000_medicine_push_reminders`, table
@@ -290,6 +344,8 @@ technical jargon in progress messages (the owner could not follow "the booking r
   (`/meds/<id>/edit`). Every `datetime-local` box gets a "You picked: Wed 2 Dec, 5:30 PM" line (`WHEN_JS`).
 
 ## Visit notes, prescriptions and visit extras (2026-12-02) — `ak_visit.py`, migration `20261202160000_visit_notes_family_ratings`
+- **"Write visit notes" shows on /manage as soon as a booking is confirmed** (owner 2026-12-20: "जैसे ही बुकिंग कंफर्म हो
+  जाए"; before, only from 1 hour before its time). Rule `booked(b)` in `ak_visit.staff_bits`; the DB has no time rule.
 - Doctor writes notes after a consultation at `/notes/<booking>/write` (owner accounts; from the bookings list): complaint,
   findings/diagnosis, up to 12 medicines (dose, days, morning/afternoon/evening/night/when needed, food, note), tests,
   advice, follow-up date. The patient gets a push and sees `/notes/<id>` (printable prescription with the doctor's
@@ -628,6 +684,11 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   **D-U-N-S requested 2026-12-07** on the D&B India form (reason Google Developer; contact Dr. Anil, Kapoor Clinic, Palia
   Kalan, UP; free standard route, up to 30 business days, number comes by email): reference DR120720263883431716. The form
   rejects symbols (quotes, brackets, colons, dashes, dots) in the Purpose box: use plain words.
+  17 Dec: D&B wrote that a relationship manager was assigned to the request and would call within 2 business days.
+  18 Dec: the clinic (signed Siddharth Kapoor) emailed the manager with phone numbers and asked when the number comes.
+  20 Dec: no answer yet; a polite follow-up reply was saved as a Gmail DRAFT (reference number, clinic details, "free
+  D-U-N-S for Google Play and the App Store", "any document needed?") for the owner to send. The D-U-N-S is free: if
+  D&B offers a paid plan, it is not needed for Google or Apple.
   **Store mail check** (owner 2026-12-07: "check every day"): since 2026-12-07 the Gmail connector here is the
   **AK Healthcare Gmail itself** (the owner reconnected it; the owner's personal Gmail is no longer visible), so no
   forwarding is needed. Apple's auto-reply for case 103036378714 arrived 2026-12-07; no real answer yet. Each
