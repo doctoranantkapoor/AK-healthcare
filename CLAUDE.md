@@ -57,7 +57,9 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange` and `crawl.js` (every page in Chromium; ~2,730 pages, about 10 minutes, limit 900 s since 15 Dec) → "ALL PASSED".
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
+  repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
   `--no-crawl` skips the crawl. Hindi gap scans: `hiwell.py`, `hilock.py`. New feature → add a `test_<name>.py` and a line
   in `run_all.sh`; new tables need a fake in `harness.py`.
@@ -307,6 +309,35 @@ technical jargon in progress messages (the owner could not follow "the booking r
   again" row no longer shows on cancelled bookings. The cancelled card's three lines got Hindi (they had none).
 - Test: `tests/test_bkchange.py` (53, incl. pushes, past/cancelled refusals, the staff box and Hindi scans of the
   cancel step and the cancelled page).
+
+## Find anything, back links, smaller lists (owner 2026-12-20: "हमारा ऐप ज़्यादा ऑर्गेनाइज्ड है बाकी हेल्थ केयर ऐप से") — `ak_find.py`
+- Measured first (Playwright walk of every page, patient + owner): 125 patient pages, none deeper than 3 taps, but 67
+  inner pages had no way back (an installed app has no browser back button) and nothing listed the whole app. Compared
+  with MyChart (menu of every activity in categories + search field, 4 shortcuts on Home), the NHS design system (Back
+  link at the top left of inner pages) and One Medical.
+- **`/find` "Find anything"**: every place in the app in labelled groups (`groups()`: See a doctor, Talk to your
+  doctor, At Kapoor Clinic, Read and learn, Ask AI, the five My health groups, the Me groups, About us and rules; owners
+  and reception get the Clinic groups first, without counts), each place once. A search box filters as you type
+  (`FIND_JS`): the row's own words (English or Hindi on screen) + extra words in `KEYS` ("bp", "dawa", "parchi", बीपी,
+  दवा …), every word must match, empty groups hide, "Nothing found" → Ask a health question / Feedback; `?q=` keeps the
+  word. **Home: the search box sits right under the "Good evening, <name>" block for everyone** (owner 2026-12-20:
+  "उस पूरे ब्लॉक के नीचे आए फाइंड एनीथिंग", and "the patient should also get it"; `home_box()`); on every other
+  signed-in page a 🔍 button in the header (`find_btn`, before the language button; not on Home). New feature →
+  it appears on /find by itself when it is a row of a hub; add search words to `KEYS`.
+- **Back link** `← <parent>` at the top of inner pages (`back()`, hooked in `A.page()` as `A.BACK_LINK`; `parent()`:
+  sub-pages via `SUB`, owners' clinic tools → Home, Doctor-tab rows → Doctor, My health rows → their group page, Me
+  rows (`ME_PATHS`) → Me, else the tab). **Not on booking pages or booking lists** (/booking/*, /visits, /telehealth,
+  /manage, /doctors/<key> with its time picker, /scans) until the owner says yes; not on tab pages, gates, calls, chats
+  (they have their own ←), the notes writer, or pages that already have a Back link. Signed-in pages only.
+- **Smaller labelled lists**: the Doctor tab's 11 rows are 4 groups (`ak_home.doctor_groups()`: Your visits, Talk to
+  your doctor, At Kapoor Clinic, Read and learn; the Book card and upcoming card above are unchanged); My records'
+  10 rows are 3 parts (`ak_home.GROUP_SPLIT`: For your doctor, Papers and IDs, Plans and downloads). The Me rows are
+  `A.me_groups()` and the clinic rows `ak_home.clinic_groups()`, shared by their pages and /find.
+- To ask the owner (bookings rule): a back link on the booking pages and lists; the /visits heading says "Visits"
+  while every link calls it "My bookings".
+- Test: `tests/test_find.py` (123, incl. `find_pw.js`: typing on Home, the 🔍, bp/dawa/X-RAY/two words/nothing found,
+  Hindi typing, and a Hindi scan of /find, /doctor, /health/records, /water). Older gap seen: /water's day labels
+  ("Fri 18") have no Hindi.
 
 ## Detail audits (owner 2026-12-20: compare EVERY small thing with the world's best health apps)
 Each improvement run takes the next journey not yet done, walks every screen in the fake backend tapping every button,
@@ -855,8 +886,10 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
     with one action: Start video call / Pay now / View details) → **four big buttons** (`big_buttons`: See a doctor,
     Ask a health question, My medicines with today's doses, My readings with the newest reading) → doctor chat and
     doctor checks cards only when there are some. Don't add more sections to Home; put new things in a hub.
+    (Exception asked by the owner 2026-12-20: the Find anything search box right under the greeting, see `ak_find.py`.)
   - **/doctor** hub: upcoming appointment, `doctors_card` (both doctors, fees, book buttons; no phone numbers), then
-    rows: My bookings, Chat with your doctor, Doctor checks, Care team.
+    11 rows in 4 labelled groups since 2026-12-20 (`doctor_groups()`: Your visits, Talk to your doctor, At Kapoor
+    Clinic, Read and learn).
   - **/health** hub (owner 2026-12-07: "health page has so many things, I will get confused"): only **five big
     buttons** (`HEALTH_GROUPS`, `.bigs.h5`, the last one full width) and then the health score + today's tip. Each
     button opens its own small page `/health/<key>` (`health_group()`, `group_rows(key)`, "← My health" back link,

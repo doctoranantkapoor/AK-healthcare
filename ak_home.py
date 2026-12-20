@@ -136,12 +136,18 @@ def clinic_tools(staff_rows):
         lambda: len(A.db_get("feedback", status="eq.new", select="id")) if fb else 0,
         lambda: __import__("ak_scans").waiting_count(),
     )
+    return "".join(sec(t) + rows(items) for t, items in clinic_groups(owner, fb, (pend, new, waiting, fbnew, scans)))
+
+
+def clinic_groups(owner, fb, counts=(0, 0, 0, 0, 0)):
+    """The clinic's rows in groups: (title, rows). Home shows them with counts; Find anything (/find) without."""
+    pend, new, waiting, fbnew, scans = counts
     chip = lambda n, word: f'<span class="chip bad">{n} <span>{word}</span></span>' if n else ""
     sc = __import__("ak_scans")
     patients = [("/manage", I_CLINIC, "Bookings list", "Bookings, payments and video calls", chip(pend, "to confirm")),
                 ("/manage#m-scans", sc.I_SCANS, "X-ray and ultrasound", sc.CLINIC_ROW_LINE, chip(scans, "to confirm"))]
     if not owner:  # clinic staff (reception): only the bookings
-        return sec("Clinic") + rows(patients)
+        return [("Clinic", patients)]
     # every owner reads patient chats and checks; only the doctor they were sent to answers (owner's rule 2026-12-07)
     patients += [("/chat", I_CHAT, "Patient chats", "Messages from patients to both doctors", chip(new, "new")),
                  ("/checks", I_SHIELD, "AI answers to check", "Patients ask a doctor to check an AI answer or teeth photos.", chip(waiting, "waiting")),
@@ -154,8 +160,7 @@ def clinic_tools(staff_rows):
              ("/articles", I_BOOK, "Health articles", "Write and publish articles for your patients"),
              ("/doctors", I_DOCTOR, "Doctor profiles", "Qualifications and experience that patients see")]
     settings = [__import__("ak_clinic").settings_row(), __import__("ak_member").clinic_row(), __import__("ak_lock").clinic_row()]
-    return (sec("Clinic · Patients") + rows(patients) + sec("Clinic · Doctor tools") + rows(tools)
-            + sec("Clinic · Settings") + rows(settings))
+    return [("Clinic · Patients", patients), ("Clinic · Doctor tools", tools), ("Clinic · Settings", settings)]
 
 
 def health_score(pct, vitals, nslots):
@@ -191,23 +196,36 @@ def doctor_hub():
         + (A.upcoming_card(mine) if mine else "")
         + __import__("ak_front").problem_card()
         + A.doctors_card()
-        + sec("Your care")
-        + rows((
-            ("/visits", I_CAL, "My bookings", "Your appointments, past and upcoming"),
-            __import__("ak_clinic").HUB_ROW,  # what Kapoor Clinic has (X-ray, ultrasound ...) and the way there
-            __import__("ak_scans").HUB_ROW,  # book an X-ray or ultrasound time (2026-12-15)
-            ("/notes", I_DOC, "Doctor's notes", "Notes and prescriptions from your consultations"),
-            ("/aftercare", I_HEART, "Care at home after treatment", "Steps after a tooth is out, a filling, stitches and more"),
-            ("/report", I_CLIP, "Report for my doctor", "Your readings and medicines on one page"),
-            ("/chat", I_CHAT, "Chat with your doctor", "Opens after a paid appointment"),
-            ("/articles", I_BOOK, "Health articles", "Written by our doctors, in simple words"),
-            ("/checks", I_SHIELD, "Doctor checks", "AI answers checked by a real doctor"),
-            ("/call-test", I_VIDEO, "Test camera and microphone", "Check before your video call"),
-            ("/care", I_TEAM, "Care team", "Your doctors and emergency contacts"),
-        ))
+        + "".join(sec(t) + rows(items) for t, items in doctor_groups())
         + '<p class="muted sm">In an emergency, call 112. Do not wait for an appointment.</p>'
     )
     return A.page(body, "/doctor", True)
+
+
+def doctor_groups():
+    """The Doctor tab's rows under the Book card, in four small labelled groups instead of one list of 11
+    (organization run 2026-12-20: short labelled lists, like MyChart's menu and the NHS App)."""
+    return [
+        ("Your visits", (
+            ("/visits", I_CAL, "My bookings", "Your appointments, past and upcoming"),
+            ("/notes", I_DOC, "Doctor's notes", "Notes and prescriptions from your consultations"),
+            ("/report", I_CLIP, "Report for my doctor", "Your readings and medicines on one page"),
+            ("/call-test", I_VIDEO, "Test camera and microphone", "Check before your video call"),
+        )),
+        ("Talk to your doctor", (
+            ("/chat", I_CHAT, "Chat with your doctor", "Opens after a paid appointment"),
+            ("/checks", I_SHIELD, "Doctor checks", "AI answers checked by a real doctor"),
+            ("/care", I_TEAM, "Care team", "Your doctors and emergency contacts"),
+        )),
+        ("At Kapoor Clinic", (
+            __import__("ak_clinic").HUB_ROW,  # what Kapoor Clinic has (X-ray, ultrasound ...) and the way there
+            __import__("ak_scans").HUB_ROW,  # book an X-ray or ultrasound time (2026-12-15)
+        )),
+        ("Read and learn", (
+            ("/aftercare", I_HEART, "Care at home after treatment", "Steps after a tooth is out, a filling, stitches and more"),
+            ("/articles", I_BOOK, "Health articles", "Written by our doctors, in simple words"),
+        )),
+    ]
 
 
 # My health in five small pages (owner 2026-12-07: "health page has so many things, I will get confused"). /health shows
@@ -280,9 +298,25 @@ def health_group(key):
     if not grp:
         abort(404)
     _, title, _, _, intro = grp
+    items = group_rows(key)
+    if key in GROUP_SPLIT:  # a long list in small labelled parts (My records: 10 rows → 4 + 3 + 3)
+        by = {it[0]: it for it in items}
+        lst = "".join(sec(t) + rows(tuple(by[h] for h in hrefs if h in by)) for t, hrefs in GROUP_SPLIT[key])
+    else:
+        lst = rows(items)
     body = (f'<div class="row noprint"><a class="link back" href="/health">← <span>My health</span></a></div>'
-            f'<h2>{title}</h2><p class="muted">{intro}</p>' + rows(group_rows(key)))
+            f'<h2>{title}</h2><p class="muted">{intro}</p>' + lst)
     return A.page(body, "/health", True)
+
+
+# Organization run 2026-12-20: the longest list in My health (My records, 10 rows) in three labelled parts.
+GROUP_SPLIT = {
+    "records": (
+        ("For your doctor", ("/report", "/reports", "/notes", "/emergency-card")),
+        ("Papers and IDs", ("/vaccines", "/abha", "/insurance")),
+        ("Plans and downloads", ("/journey", "/insights", "/export")),
+    ),
+}
 
 
 for _k, _t, _d, _i, _x in HEALTH_GROUPS:
