@@ -422,7 +422,7 @@ def water_page():
     for i in range(7):
         d = td - timedelta(days=i)
         k = w.get(d.isoformat(), 0)
-        label = "Today" if i == 0 else "Yesterday" if i == 1 else d.strftime("%a %-d")
+        label = "Today" if i == 0 else "Yesterday" if i == 1 else f'<span>{d.strftime("%a")}</span> {d.day}'  # day word alone: Hindi
         week += (f'<div class="wrow"><span>{label}</span><div class="wbar"><i style="width:{min(100, round(k / GOAL * 100))}%"></i></div>'
                  f'<b class="mono">{k}</b></div>')
     body = (

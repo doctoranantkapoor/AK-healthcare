@@ -52,7 +52,7 @@ KEYS = {
     "/helper": "ask ai question chat bot sawal सवाल पूछें",
     "/vitals": "bp blood pressure pressure heart rate pulse oxygen spo2 weight temperature fever बीपी ब्लड प्रेशर धड़कन वजन बुखार",
     "/sugar": "sugar glucose diabetes meter शुगर डायबिटीज",
-    "/meds": "medicine medicines tablet tablets pill dose reminder alarm dawa dawai goli दवा दवाई गोली",
+    "/meds": "medicine medicines tablet tablets pill dose reminder alarm calendar dawa dawai goli दवा दवाई गोली कैलेंडर",
     "/water": "water drink glasses pani पानी",
     "/food": "food diet meal eat khana खाना",
     "/pulse": "check-in mood feeling today",
