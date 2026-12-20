@@ -642,7 +642,7 @@ def app_css():
  r.headers["Cache-Control"] = "public, max-age=31536000, s-maxage=31536000, immutable"
  return r
 # Pages safe to fetch early: they only read. Never calls, payments, sign-out, language/text-size switches or downloads.
-_SAFE = ["/", "/doctor", "/health", "/health/:key", "/helper", "/account", "/meds", "/vitals", "/sugar", "/visits", "/telehealth", "/reports",
+_SAFE = ["/", "/doctor", "/health", "/health/:key", "/helper", "/account", "/find", "/meds", "/vitals", "/sugar", "/visits", "/telehealth", "/reports",
          "/chat", "/chat/d/:d", "/articles", "/articles/:id", "/doctors", "/doctors/:d", "/water", "/food", "/mind", "/abha",
          "/insurance", "/family", "/emergency-card", "/report", "/bmi", "/risk", "/cycle", "/vaccines", "/buddies", "/notes",
          "/notes/:id", "/checks", "/checks/:id", "/teeth", "/bodymap", "/check", "/pulse", "/plans", "/insights", "/journey",
@@ -835,10 +835,14 @@ def other_val(f, field, fid, maxlen=60):
 def rkind(r):
  """A report's type in words: the typed type for "Other report"."""
  return (r.get("kind_other") if r.get("kind") == "other" else None) or RKINDS.get(r.get("kind"), "Report")
+BACK_LINK = None  # set by ak_find: adds the back link to inner pages
+FIND_BTN = None   # set by ak_find: the header's search button
 def page(body, tab=None, signed_in=False, script=""):
  if "data-other=" in body and "select[data-other]" not in (script or ""):
   script = (script or "") + OTHER_JS
  body = page_head(body)
+ if signed_in and BACK_LINK:  # "← <the page it belongs to>" on inner pages (ak_find, organization run 2026-12-20)
+  body = BACK_LINK(body)
  m = re.search(r'<div class="phead">.*?<h1[^>]*>(.*?)</h1>', body, re.S) or re.search(r'<h[12][^>]*>(.*?)</h[12]>', body, re.S)
  title = re.sub(r"<[^>]+>", "", m.group(1)).strip() if m and request.path != "/" else ""
  title = {"/account": "My account"}.get(request.path, title)
@@ -849,6 +853,8 @@ def page(body, tab=None, signed_in=False, script=""):
   toast = f'<div class="toast{" err" if flash[0] == "e" else ""}" role="{"alert" if flash[0] == "e" else "status"}">{esc(flash[2:])}</div>'
  nav = ""
  out = ""
+ if signed_in and FIND_BTN and not g.get("lock_page"):
+  out = FIND_BTN(request.path)  # 🔍 Find anything, next to the language button
  if signed_in:
   here = tab_of(request.path)
   links = "".join(
@@ -1057,6 +1063,7 @@ def dashboard():
  clinic = ak_home.clinic_tools(staff_rows)
  body = (
  f'<div class="hero-card home-hi"><div class="lbl" style="color:rgba(255,255,255,.8)">{n.strftime("%A, %d %B")}</div><h1>{hi}, {esc(first)}</h1><a class="sosbtn" href="tel:112"><span aria-hidden="true">🚑</span><span>Emergency · 112</span></a></div>'
+ + __import__("ak_find").home_box()  # owner 2026-12-20: Find anything right under the "Good evening" block
  + clinic
  + ak_ai.alerts_card()
  + (upcoming_card(mine) if mine else "")
@@ -1942,6 +1949,35 @@ BLOOD = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]
 def clean_phone(v):
  d = digits(v)
  return d[-10:] if len(d) >= 10 else (d or None)
+def me_groups(place="", cards=True):
+ """The Me page's rows in groups: (title, rows, card after the rows). Also listed on Find anything (/find, cards=False)."""
+ return [
+  ("My account", (
+   ("/visits", ak_home.I_CAL, "My bookings", "Your appointments, past and upcoming"),
+   ("/payments", I_RUPEE, "Payments and receipts", "Every payment, with a receipt to download"),
+   ("/family", ak_home.I_TEAM, "My family", "Book for your children, parents or partner"),
+   ("/my-place?next=/account", ak_home.I_GLOBE, "Where I live", place or "Your country, state, city and address"),
+   *ak_member.account_rows(),
+  ), ""),
+  ("My records", (
+   ("/reports", ak_home.I_DOC, "My reports", "X-rays, scans and test reports"),
+   __import__("ak_bklist").NOTES_ROW,  # the doctor's notes and prescriptions (2026-12-16)
+   ("/emergency-card", ak_home.I_SHIELD, "Emergency card", "Blood group, allergies and who to call"),
+   ("/export", ak_home.I_DOWN, "Download my data", "A copy of everything you saved"),
+  ), ""),
+  ("Settings", (
+   ("/language?next=/account", ak_home.I_GLOBE, "Language: " + ak_lang.own_name(cur_lang()), "Tap to choose another language"),
+   *ak_lock.account_rows(),
+  ), (reminder_card("Reminders and alerts", "Medicine reminders, appointment reminders and messages from your doctor arrive on this phone, even when the app is closed.")
+      + text_size_card()) if cards else ""),
+  ("Help and privacy", (
+   ("/help", ak_home.I_HELP, "Help", "Answers to common questions"),
+   ("/feedback", ak_home.I_MAIL, "Send feedback", "Tell the clinic what to fix or add"),
+   ("/privacy", ak_home.I_LOCK, "Privacy", "How your data is kept safe"),
+   ("/install", ak_home.I_DOWN, "Install the app", "On your phone, tablet or computer"),
+   ("/share", ak_home.I_HEART, "Share AK Healthcare", "Send the app to family and friends"),
+  ), ""),
+ ]
 @app.get("/account")
 @authed
 def account_page():
@@ -1955,32 +1991,7 @@ def account_page():
  f'<div class="hero-card"><div class="between"><div><div class="lbl" style="color:rgba(255,255,255,.8)">My account</div><h1>{esc(g.user["name"] or "Welcome")}</h1>'
  f'<p>{esc(g.user["email"])}</p></div><div class="date" style="background:rgba(255,255,255,.2);color:#fff">{initial}</div></div></div>'
  # grouped like the hubs (owner's request 2026-12-07: "very organized"): account, records, settings, help, details
- + ak_home.sec("My account") + ak_home.rows((
- ("/visits", ak_home.I_CAL, "My bookings", "Your appointments, past and upcoming"),
- ("/payments", I_RUPEE, "Payments and receipts", "Every payment, with a receipt to download"),
- ("/family", ak_home.I_TEAM, "My family", "Book for your children, parents or partner"),
- ("/my-place?next=/account", ak_home.I_GLOBE, "Where I live", ak_place.place_line(ak_place.my_place()) or "Your country, state, city and address"),
- *ak_member.account_rows(),
- ))
- + ak_home.sec("My records") + ak_home.rows((
- ("/reports", ak_home.I_DOC, "My reports", "X-rays, scans and test reports"),
- __import__("ak_bklist").NOTES_ROW,  # the doctor's notes and prescriptions (2026-12-16)
- ("/emergency-card", ak_home.I_SHIELD, "Emergency card", "Blood group, allergies and who to call"),
- ("/export", ak_home.I_DOWN, "Download my data", "A copy of everything you saved"),
- ))
- + ak_home.sec("Settings") + ak_home.rows((
- ("/language?next=/account", ak_home.I_GLOBE, "Language: " + ak_lang.own_name(cur_lang()), "Tap to choose another language"),
- *ak_lock.account_rows(),
- ))
- + reminder_card("Reminders and alerts", "Medicine reminders, appointment reminders and messages from your doctor arrive on this phone, even when the app is closed.")
- + text_size_card()
- + ak_home.sec("Help and privacy") + ak_home.rows((
- ("/help", ak_home.I_HELP, "Help", "Answers to common questions"),
- ("/feedback", ak_home.I_MAIL, "Send feedback", "Tell the clinic what to fix or add"),
- ("/privacy", ak_home.I_LOCK, "Privacy", "How your data is kept safe"),
- ("/install", ak_home.I_DOWN, "Install the app", "On your phone, tablet or computer"),
- ("/share", ak_home.I_HEART, "Share AK Healthcare", "Send the app to family and friends"),
- ))
+ + "".join(ak_home.sec(t) + ak_home.rows(items) + extra for t, items, extra in me_groups(ak_place.place_line(ak_place.my_place())))
  + ak_home.sec("My details")
  + '<form method="post" action="/account/save" class="card form"><h3>My personal details</h3>'
  '<div class="muted sm">Only you can see these. The clinic does not see them unless you tell them. Every box is optional.</div>'
@@ -4152,7 +4163,7 @@ def text_size_card():
  btns = "".join(
   f'<a class="tsbtn{" on" if k == cur else ""}" href="/textsize/{k}?next=/account"{" aria-current=true" if k == cur else ""}>'
   f'<span class="tsA tsA-{k}" aria-hidden="true">A</span><span>{label}</span></a>' for k, (label, _) in TEXT_SIZES.items())
- return f'<div class="card"><h3>Text size</h3><div class="tsz" role="group" aria-label="Text size">{btns}</div></div>'
+ return f'<div class="card" id="textsize"><h3>Text size</h3><div class="tsz" role="group" aria-label="Text size">{btns}</div></div>'
 
 
 @app.route("/textsize/<size>")
@@ -4425,3 +4436,4 @@ import ak_ready  # noqa: E402  "Get ready for your video call" checklist on a co
 import ak_photo  # noqa: E402  "📷 Add a photo of the problem" from a booking's pre-visit card; owners see shared ones on /manage
 import ak_bkchange  # noqa: E402  moving/cancelling: pushes both ways, no changes after the time, in-page cancel step
 import ak_bklist  # noqa: E402  clearer booking chips (Past / Not confirmed yet) + "Doctor's notes" under past visits
+import ak_find  # noqa: E402  🔍 Find anything (/find: the whole app in groups, with search) + "← <parent>" on inner pages
