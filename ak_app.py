@@ -264,7 +264,7 @@ def valid_when(v):
 TAKEN_MSG = "That time is already booked. Please pick another time."
 LATE_MSG = "Someone else booked this time while this booking was waiting for payment. Please pick a new time under Change date or time, then pay."
 def booking_chip(b):
- label, cls = ak_paylater.chip(b) or BSTATUS.get(b["status"], (b["status"], ""))
+ label, cls = __import__("ak_bklist").chip(b) or ak_paylater.chip(b) or BSTATUS.get(b["status"], (b["status"], ""))
  return f'<span class="chip {cls}">{label}</span>'
 def ico(d):
  return f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{d}"/></svg>'
@@ -1491,7 +1491,9 @@ def meds_toggle():
 @app.get("/visits")
 @authed
 def visits_page():
- appts, mine = par(lambda: db_get("appointments", order="starts_at"), lambda: db_get("bookings", user_id=f"eq.{g.user['id']}", order="starts_at.desc", limit="30"))
+ BL = __import__("ak_bklist")
+ appts, mine, noted = par(lambda: db_get("appointments", order="starts_at"), lambda: db_get("bookings", user_id=f"eq.{g.user['id']}", order="starts_at.desc", limit="30"),
+                          lambda: BL.note_ids(g.user["id"]))
  care = load_care()
  n = now()
  up = [a for a in appts if not a["done"] and parse_ts(a["starts_at"]) >= n]
@@ -1512,6 +1514,7 @@ def visits_page():
   return (
  f'<a class="item rowlink" href="/booking/{b["id"]}"><div><b>{esc(svc_of(b)[2])}</b>'
  f'<div class="muted sm">{fmt_dt(b["starts_at"])} · {rupees(b["amount"])}</div></div>{booking_chip(b)}</a>'
+ + (BL.notes_link(b["id"]) if b["id"] in noted else "")  # the doctor's notes of this visit, one tap away (2026-12-16)
  )
  tomorrow = (n + timedelta(days=1)).replace(hour=10, minute=0, second=0, microsecond=0)
  docs = "".join("<option>" + esc(c["name"]) + "</option>" for c in care if c["role"] != "reception")
@@ -1955,6 +1958,7 @@ def account_page():
  ))
  + ak_home.sec("My records") + ak_home.rows((
  ("/reports", ak_home.I_DOC, "My reports", "X-rays, scans and test reports"),
+ __import__("ak_bklist").NOTES_ROW,  # the doctor's notes and prescriptions (2026-12-16)
  ("/emergency-card", ak_home.I_SHIELD, "Emergency card", "Blood group, allergies and who to call"),
  ("/export", ak_home.I_DOWN, "Download my data", "A copy of everything you saved"),
  ))
@@ -4418,3 +4422,4 @@ import ak_come  # noqa: E402  "Will you come?" in the 2 days before a confirmed 
 import ak_paylater  # noqa: E402  cash at the clinic for clinic visits; video calls confirmed on the phone (94152 32231), no paying in the app
 import ak_ready  # noqa: E402  "Get ready for your video call" checklist on a confirmed video booking (ticks stay on the phone)
 import ak_photo  # noqa: E402  "📷 Add a photo of the problem" from a booking's pre-visit card; owners see shared ones on /manage
+import ak_bklist  # noqa: E402  clearer booking chips (Past / Not confirmed yet) + "Doctor's notes" under past visits

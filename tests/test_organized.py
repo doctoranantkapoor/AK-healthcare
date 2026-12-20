@@ -19,7 +19,7 @@ sub = {k: G(p1, f"/health/{k}") for k in KEYS}
 check("My health: each group has its own page with a way back", all('href="/health"' in sub[k] and 'class="mrow"' in sub[k] for k in KEYS))
 check("My health: 'Body and mind' page holds check-in, sleep, walking, breathing, periods",
       all(u in sub["body"] for u in ('"/pulse"', '"/sleep"', '"/move"', '"/breathe"', '"/cycle"')))
-check("My health: nothing lost (26 rows over the five pages)", sum(sub[k].count('class="mrow"') for k in KEYS) == 26,
+check("My health: nothing lost (27 rows over the five pages)", sum(sub[k].count('class="mrow"') for k in KEYS) == 27,
       [sub[k].count('class="mrow"') for k in KEYS])
 check("My health: an unknown group is a 404", p1.get(B + "/health/nothing", allow_redirects=False).status_code == 404)
 check("My health: group pages light the My health tab", all(re.search(r'<a[^>]*href="/health"[^>]*aria-current', sub[k]) for k in KEYS))

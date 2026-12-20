@@ -250,6 +250,7 @@ def group_rows(key):
         "records": (
             ("/report", I_CLIP, "Report for my doctor", "Your readings and medicines on one page"),
             ("/reports", I_DOC, "My reports", "X-rays, scans and test reports"),
+            ("/notes", I_DOC, "Doctor's notes", "Notes and prescriptions from your consultations"),  # also on the Doctor tab (2026-12-16)
             ("/vaccines", I_SYRINGE, "Vaccines", "Vaccines you and your family have had"),
             ("/abha", I_ID, "ABHA health ID", "Your national health ID, kept ready"),
             ("/insurance", I_UMBRELLA, "My insurance", "Policy details and claim papers"),
