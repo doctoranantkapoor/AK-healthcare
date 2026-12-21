@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal` and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
   ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
   repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
@@ -358,6 +358,38 @@ technical jargon in progress messages (the owner could not follow "the booking r
   day labels keep the day word in its own `<span>` (Hindi सोम…रवि). "calendar"/कैलेंडर finds /meds on Find anything.
 - Test: `tests/test_medcal.py` (68, incl. a Hindi scan of /meds and /water).
 
+## Check your booking, search everything, Write prescription (owner 2026-12-21) — `ak_bkcheck.py`, `ak_find.py`, `ak_visit.py`
+- **Check your booking (A1)**: `POST /book` for a clinic visit without `ok=1` shows `ak_bkcheck.page()` (h2 "Check your
+  booking", "Nothing is booked until you tap Confirm booking."): doctor, Date/Time/Type "Clinic visit"/Fee tiles, For,
+  Mobile number, Where (clinic address), "💵 Pay in cash at the clinic reception when you come. Nothing to pay in the
+  app.", the member note, `COME_LINE`, then **✓ Confirm booking** (the same form again with `ok=1`) and **Change**
+  (`/visits?service=..&slot=..#book`). A time taken meanwhile goes back with `TAKEN_MSG`. Video calls are unchanged
+  (no check page). No back link on it (bookings rule). **A2**: `SERVICES` names "Clinic visit with Dr. …", `kind_label`
+  "Clinic visit", fee rows, /visits ("Book a clinic visit"), Home card, cash card ("✓ Confirm my clinic visit"), toasts
+  ("Your clinic visit is confirmed. Pay in cash at the clinic reception."), About, Delivery, calendar titles.
+  **A3**: `ak_paylater.UPCOMING` for the new-visit and cash pushes. **A4**: `ak_bkcheck.COME_LINE` on a confirmed,
+  not-past clinic visit's booking page.
+- **Find anything finds everything** (owner: typing "doctors" must bring every doctor option, not one page):
+  `ak_find.extras()` adds rows shown only while typing (section "More in the app", class `fxr`): each doctor's page,
+  clinic visit with each doctor, video call with Dr. Siddharth, X-ray and ultrasound booking, Call 112, every Help
+  question, every after-care sheet, published articles. `MATCH_JS` (both boxes) matches plurals/singulars (English and
+  Hindi endings). **Home shows live results under the box** (`HOME_JS` loads `/find?frag=1` once, top 8, title matches
+  first, then "See all results" or "Nothing found for this word." → Ask a health question). Hints say "like doctor,
+  medicine or BP".
+- **Write prescription** (owner: "राइट विजिट नोट्स मत रखो, उसकी जगह रखो राइट प्रिस्क्रिप्शन"): the /manage button is
+  **✍️ Write prescription** (then "Prescription sent ✓"); the writer is a prescription pad (`.rx.rxpad`: clinic and
+  doctor with qualifications/registration, patient, date, consultation, allergies from the pre-visit form, complaint,
+  findings and diagnosis, ℞ medicines, tests, advice, follow-up, after-care, the doctor's name) with **📤 Send
+  prescription to the patient**; push "📝 Dr. … sent your prescription". Same `visit_notes` table: **no database change**.
+  "Doctor's notes" is now **"Doctor's prescription"** everywhere a patient sees it (rows, My bookings link, /notes);
+  doctors see "Prescriptions you wrote".
+- **The prescription page** (owner: "पूरा प्रिस्क्रिप्शन ... नीचे क्लिनिक कहाँ पे है ... प्रिंट और शेयर बटन"): the whole
+  sheet, the clinic's name, address, registration and Google Maps link at its foot (`RX_FOOT`, also on paper), then two
+  big buttons **🖨️ Print** and **📤 Share** (patient only; `share_text()` = the whole prescription + clinic address as
+  text → the phone's share sheet, or WhatsApp when the phone has none). Nothing is sent by the app itself.
+- Test: `tests/test_bkcheck.py` (92, incl. `bkcheck_pw.js`: tap a time → check page → confirm, Home "doctors",
+  Share text, Hindi scans of the prescription, the writer and the check page).
+
 ## Detail audits (owner 2026-12-20: compare EVERY small thing with the world's best health apps)
 Each improvement run takes the next journey not yet done, walks every screen in the fake backend tapping every button,
 and compares each small detail with 3–5 of the best apps. Mark each detail: have it / fixed (date) / ASK (needs the
@@ -381,13 +413,15 @@ owner; booking and appointment changes always need the owner's yes first). Journ
      "📅 New clinic visit … Will pay ₹… in cash at reception", booking page with tiles, steps, address, "Starts in …",
      add to calendar, directions, send on WhatsApp, "Will you come?", pre-visit form, reports and photo, change/cancel
      with the refund rule, day-before and hour-before reminders, "I have arrived", receipt.
-   - ASK A1: no "Check your booking" step: one tap books and confirms (Zocdoc "Review and book", NHS App "Check your
+   - **A1–A4: the owner said yes ("Make all four booking changes") and they were fixed 2026-12-21** (see "Check your
+     booking" below):
+   - Fixed A1: no "Check your booking" step: one tap booked and confirmed (Zocdoc "Review and book", NHS App "Check your
      appointment details", Doctolib show doctor, day, time, place and price first, then "Confirm").
-   - ASK A2: three names for one thing: the list says "Appointment with Dr. …", the doctor card "Clinic visit", the
-     booking page "At the clinic".
-   - ASK A3: the owners' "New clinic visit" push opens /manage#m-confirm, which says "None." (the visit is already
-     confirmed); it should open #m-upcoming.
-   - ASK A4: no "Please arrive 10 minutes early. Bring old prescriptions and reports." on the booking page (Practo, HotDoc).
+   - Fixed A2: three names for one thing: the list said "Appointment with Dr. …", the doctor card "Clinic visit", the
+     booking page "At the clinic". Now "Clinic visit" everywhere.
+   - Fixed A3: the owners' "New clinic visit" push opened /manage#m-confirm, which said "None." (the visit is already
+     confirmed); it now opens #m-upcoming.
+   - Fixed A4: "Please come 10 minutes early. Bring your old prescriptions and reports." on the booking page (Practo, HotDoc).
    - Owner action: no clinic phone/WhatsApp number is saved (Clinic settings), so patients can't call the clinic about
      a clinic visit; Zocdoc, Practo, HotDoc and the NHS App all show the practice's number.
 3. Booking, paying for and joining a video call · 4. Booking page before and after a visit
@@ -432,7 +466,7 @@ writer, chats, recordings, settings) · 19. Front page and public pages · 20. D
   (`/meds/<id>/edit`). Every `datetime-local` box gets a "You picked: Wed 2 Dec, 5:30 PM" line (`WHEN_JS`).
 
 ## Visit notes, prescriptions and visit extras (2026-12-02) — `ak_visit.py`, migration `20261202160000_visit_notes_family_ratings`
-- **"Write visit notes" shows on /manage as soon as a booking is confirmed** (owner 2026-12-20: "जैसे ही बुकिंग कंफर्म हो
+- **"Write prescription" (called "Write visit notes" until 2026-12-21) shows on /manage as soon as a booking is confirmed** (owner 2026-12-20: "जैसे ही बुकिंग कंफर्म हो
   जाए"; before, only from 1 hour before its time). Rule `booked(b)` in `ak_visit.staff_bits`; the DB has no time rule.
 - Doctor writes notes after a consultation at `/notes/<booking>/write` (owner accounts; from the bookings list): complaint,
   findings/diagnosis, up to 12 medicines (dose, days, morning/afternoon/evening/night/when needed, food, note), tests,

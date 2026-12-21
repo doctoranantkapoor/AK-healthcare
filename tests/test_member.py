@@ -123,13 +123,13 @@ check("p2 member after webhook", "You are a member" in text(get(p2, "/membership
 # ---- member booking: the database takes 15% off
 from datetime import datetime, timedelta
 when = (datetime.now() + timedelta(days=2)).strftime("%Y-%m-%dT11:00")
-r = post(p1, "/book", {"service": "anil", "when": when, "phone": "9876543210"})
+r = post(p1, "/book", {"ok": "1", "service": "anil", "when": when, "phone": "9876543210"})
 check("member books Dr. Anil", r.status_code == 303 and "/booking/" in r.headers["Location"], r.headers.get("Location"))
 bid = int(r.headers["Location"].rsplit("/", 1)[1].split("#")[0])
 t = text(get(p1, f"/booking/{bid}"))
 check("booking shows ₹850 + member price", "₹850" in t and "Member price: 15% off" in t, t[:800])
 # clinic visits are paid in cash at the clinic since 2026-12-15 (no online payment): confirmed at once at the member price
-check("member pays ₹850 in cash at the clinic", "Pay in cash at the clinic reception:" in t and "Your appointment is confirmed" in t, t[:800])
+check("member pays ₹850 in cash at the clinic", "Pay in cash at the clinic reception:" in t and "Your clinic visit is confirmed" in t, t[:800])
 r = post(p1, f"/booking/{bid}/cf-start")
 check("no online payment for a clinic visit", r.status_code == 400, r.text[:200])
 bo = [x for x in requests.get(B + "/fake/bookings").json() if x["id"] == bid][0]
@@ -143,7 +143,7 @@ check("member international video ₹2,125", "₹2,125" in t, t[:600])
 check("receipt/list label international", "International video call" in text(get(p1, "/visits")) or "International" in t)
 
 # non-member pays full price
-r = post(s("tok-p2"), "/book", {"service": "sid", "when": when, "phone": "9876543211"})
+r = post(s("tok-p2"), "/book", {"ok": "1", "service": "sid", "when": when, "phone": "9876543211"})
 bid3 = int(r.headers["Location"].rsplit("/", 1)[1].split("#")[0])
 t = text(get(p2, f"/booking/{bid3}"))
 check("p2 (member, 15%) Dr. Siddharth ₹213 (₹250 less 15%)", "₹213" in t, t[:500])

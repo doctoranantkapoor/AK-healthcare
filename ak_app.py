@@ -38,8 +38,8 @@ DEFAULT_CARE = [
  {"name": "Dr. Anil Kapoor", "role": "main_doctor", "phone": None},  # his personal number is never shown to patients
  {"name": "Dr. Siddharth Kapoor", "role": "dentist", "phone": None},  # his personal number is never shown to patients
  ]
-FEES = {"main_doctor": [("Appointment", 1000), ("Video call", 1500), ("International video call", 2500)],
-        "dentist": [("Appointment", 250), ("Video call", 500), ("International video call", 2500)]}  # owner 2026-12-13
+FEES = {"main_doctor": [("Clinic visit", 1000), ("Video call", 1500), ("International video call", 2500)],
+        "dentist": [("Clinic visit", 250), ("Video call", 500), ("International video call", 2500)]}  # owner 2026-12-13; one name "Clinic visit" (A2, 2026-12-21)
 DELETABLE = {"vitals", "medicines", "appointments"}
 # Bottom menu: five simple places. Every page lights up the tab it belongs to (TAB_GROUPS).
 TABS = [
@@ -50,7 +50,7 @@ TABS = [
  ("/account", "Me", "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"),
  ]
 TAB_GROUPS = {
- "/doctor": ("doctor", "doctors", "visits", "telehealth", "booking", "chat", "checks", "care", "call", "notes", "call-test", "aftercare", "abroad", "clinic"),
+ "/doctor": ("doctor", "doctors", "visits", "telehealth", "booking", "book", "chat", "checks", "care", "call", "notes", "call-test", "aftercare", "abroad", "clinic"),
  "/health": ("health", "vitals", "sugar", "meds", "reports", "pulse", "journey", "plans", "plan", "insights", "check", "bodymap", "teeth", "shops", "export", "emergency-card", "bmi"),
  "/helper": ("helper",),
  "/account": ("account", "feedback", "help", "privacy", "family", "payments", "share", "membership"),
@@ -226,11 +226,11 @@ OWNER_EMAILS = {"doctoranantkapoor@gmail.com", "doctorsiddarthkapoor@gmail.com",
 SERVICES = {
  "video": ("video", "Dr. Anil Kapoor", "Video call with Dr. Anil Kapoor", 1500, "Telehealth video call"),
  "video_intl": ("video", "Dr. Anil Kapoor", "International video call with Dr. Anil Kapoor", 2500, "International video call"),
- "anil": ("appointment", "Dr. Anil Kapoor", "Appointment with Dr. Anil Kapoor", 1000, "Dr. Anil Kapoor appointment"),
+ "anil": ("appointment", "Dr. Anil Kapoor", "Clinic visit with Dr. Anil Kapoor", 1000, "Dr. Anil Kapoor appointment"),
  "video_sid": ("video", "Dr. Siddharth Kapoor", "Video call with Dr. Siddharth Kapoor", 500, "Dr. Siddharth Kapoor video call"),
  "video_sid_intl": ("video", "Dr. Siddharth Kapoor", "International video call with Dr. Siddharth Kapoor", 2500, "International video call with Dr. Siddharth Kapoor"),
- "sid": ("appointment", "Dr. Siddharth Kapoor", "Appointment with Dr. Siddharth Kapoor", 250, "Dr. Siddharth Kapoor appointment"),
- }
+ "sid": ("appointment", "Dr. Siddharth Kapoor", "Clinic visit with Dr. Siddharth Kapoor", 250, "Dr. Siddharth Kapoor appointment"),
+ }  # one name for a clinic booking everywhere: "Clinic visit" (owner 2026-12-21, A2); the last item is only the UPI QR note
 VIDEO_KEY = {"anil": "video", "sid": "video_sid"}  # doctor key -> video service; + "_intl" from outside India
 INTL_KEY = {"video": "video_intl", "video_sid": "video_sid_intl"}
 BSTATUS = {
@@ -280,7 +280,7 @@ def doc_info(b):
  ini = "".join(w[0] for w in name.replace("Dr.", "").split()[:2]).upper() or "Dr"
  return ini, name, role
 def kind_label(b):
- return "Video call" if b["kind"] == "video" else "At the clinic"
+ return "Video call" if b["kind"] == "video" else "Clinic visit"
 def kind_line(b):
  return "International video call" if b["kind"] == "video" and b.get("amount") == member_price(INTL_FEE, b.get("member_discount")) else kind_label(b)
 def starts_in(b):
@@ -383,7 +383,7 @@ def fee_rows():
  out = ""
  for key, name in (("anil", "Dr. Anil Kapoor"), ("sid", "Dr. Siddharth Kapoor")):
   out += (f'<div class="item"><div><b>{name}</b><div class="muted sm"><span>Video call</span> {rupees(SERVICES[VIDEO_KEY[key]][3])} · '
-          f'<span>At the clinic</span> {rupees(SERVICES[key][3])}</div></div></div>')
+          f'<span>Clinic visit</span> {rupees(SERVICES[key][3])}</div></div></div>')
  return out
 PRIVATE_PHONES = {"9415232231", "9415147508"}  # Dr. Siddharth's and Dr. Anil's personal numbers: never shown to patients (owner's decision)
 def call_btn(c, label=None):
@@ -394,7 +394,7 @@ def call_btn(c, label=None):
    return ""  # the booking form is already on this page
   if label and label != "Call":
    return '<a class="btn ghost" href="/feedback">Message the clinic</a>'
-  return '<a class="btn ghost" href="/visits">Book an appointment</a>'
+  return '<a class="btn ghost" href="/visits">Book a clinic visit</a>'
  return f'<a class="btn" href="tel:{esc(tel(c["phone"]))}">{esc(label or "Call " + c["name"])}</a><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/{esc(tel(c["phone"]).lstrip("+"))}">WhatsApp</a>'
 def gpay_btn(note):
  g = PAY_QR[note][1].replace("upi://pay?", "intent://upi/pay?", 1) + "#Intent;scheme=upi;package=com.google.android.apps.nbu.paisa.user;end"
@@ -785,7 +785,7 @@ PAGE_SUBS = {
  "/checks/": "A real doctor checks what the AI said.",
  "/doctor": "Book a video call or a clinic visit, and talk to your doctor.",
  "/health": "Your readings, medicines and reports, all in one place.",
- "/notes": "Notes and prescriptions from your consultations.",
+ "/notes": "Prescriptions from your doctor after each visit.",
  "/notes/": "Written by your doctor after your consultation.",
  "/payments": "Every payment, with a receipt to download.",
  "/emergency-card": "Show this to a doctor or helper in an emergency.",
@@ -1078,7 +1078,7 @@ def upcoming_card(mine):
  act = f'<a class="btn ghost" href="/booking/{b["id"]}">View details</a>'
  if b["status"] == "awaiting_payment":
   act = (f'<a class="btn" href="/booking/{b["id"]}#callnow">📞 Call to confirm</a>' if ak_paylater.by_phone(b)
-         else f'<a class="btn" href="/booking/{b["id"]}#cash">✓ Confirm my appointment</a>' if ak_paylater.cash_only(b)
+         else f'<a class="btn" href="/booking/{b["id"]}#cash">✓ Confirm my clinic visit</a>' if ak_paylater.cash_only(b)
          else f'<a class="btn" href="/booking/{b["id"]}">Pay now</a>')
  elif ak_paylater.told_called(b) and not ak_paylater.said_paid(b):
   act = f'<a class="btn" href="/booking/{b["id"]}#payqr">💳 Pay online</a>'
@@ -1527,10 +1527,10 @@ def visits_page():
  )
  tomorrow = (n + timedelta(days=1)).replace(hour=10, minute=0, second=0, microsecond=0)
  docs = "".join("<option>" + esc(c["name"]) + "</option>" for c in care if c["role"] != "reception")
- opts = "".join(f'<option value="{k}"{" selected" if k == request.args.get("service") else ""}>{esc(v[2].replace("Appointment with ", ""))} · {rupees(v[3])}</option>' for k, v in SERVICES.items() if v[0] == "appointment")
+ opts = "".join(f'<option value="{k}"{" selected" if k == request.args.get("service") else ""}>{esc(v[2].replace("Clinic visit with ", ""))} · {rupees(v[3])}</option>' for k, v in SERVICES.items() if v[0] == "appointment")
  book = (
- '<form method="post" action="/book" class="card form" id="book" style="scroll-margin-top:76px"><h3>Book an appointment</h3>'
- '<div class="muted sm">Choose the doctor and tap a free time. Your appointment is confirmed at once. Pay in cash at the clinic when you come. You can change the time later.</div>'
+ '<form method="post" action="/book" class="card form" id="book" style="scroll-margin-top:76px"><h3>Book a clinic visit</h3>'
+ '<div class="muted sm">Choose the doctor and tap a free time. Check the details on the next page, then confirm. Pay in cash at the clinic when you come. You can change the time later.</div>'
  f'<label>Doctor<select name="service">{opts}</select></label>{ak_member.price_note()}'
  f'{ak_tools.who_field("/visits")}{phone_label()}'
  + ak_slots.picker({k: v[1] for k, v in SERVICES.items() if v[0] == "appointment"}, docsel="service")
@@ -1697,8 +1697,9 @@ def booking_page(bid):
    main = ak_paylater.qr_card(b) + main
   script += call_js
  elif st == "confirmed":
+  come = "" if ak_bkchange.is_past(b) else f' <span>{ak_bkcheck.COME_LINE}</span>'  # A4 (owner 2026-12-21)
   main = (
- f'<div class="card"><h3>Your appointment is confirmed</h3><p class="muted sm"><span>{esc(b["doctor"])}</span> · <span>{when}</span>. <span>Please arrive a little early.</span></p>'
+ f'<div class="card"><h3>Your clinic visit is confirmed</h3><p class="muted sm"><span>{esc(b["doctor"])}</span> · <span>{when}</span>.{come}</p>'
  f'<div class="row">{call_btn(reception, "Call Dr. Anil")}</div></div>'
  )
  else:
@@ -1737,6 +1738,8 @@ def book():
  for_name, err = ak_tools.who_name(request.form)  # a family member, or None for the account holder
  if err:
   return go(back, err, True)
+ if ak_bkcheck.wanted(sv):  # A1 (owner 2026-12-21): a clinic visit is checked on one page first, then confirmed
+  return ak_bkcheck.page(key, sv, d, ph, for_name, back)
  tz = form_tz()
  try:
   rows = db("POST", "bookings", body={
@@ -1756,7 +1759,7 @@ def book():
   if ak_paylater.cash_only(rows[0]):  # confirmed at once, cash at the clinic (owner 2026-12-15)
    if ak_paylater.auto_cash(rows[0]) == "ok":
     ak_paylater.new_visit_push(rows[0])
-    return go(f"/booking/{rows[0]['id']}", "Your appointment is confirmed. Pay in cash at the clinic reception.")
+    return go(f"/booking/{rows[0]['id']}", "Your clinic visit is confirmed. Pay in cash at the clinic reception.")
    return go(f"/booking/{rows[0]['id']}#cash", "Booking started. Please confirm it below.")
   return go(f"/booking/{rows[0]['id']}", "Booking started. Pay online or choose cash at the clinic.")
  return go(f"/booking/{rows[0]['id']}", "Booking started. Pay to confirm it.")
@@ -2087,8 +2090,8 @@ def manage():
  "<h2>Clinic dashboard</h2>"
  + strip
  + (ak_calls.owner_panel() if owner else "")
- + ak_home.sec("Bookings") + "<div class=\"row\"><a class=\"btn ghost sm\" href=\"/reports/all\">Patient reports</a>" + ('<a class="btn ghost sm" href="/notes">Visit notes you wrote</a>' if owner else "") + "</div>"
- f'<p class="muted"><span>{pay_how}</span> <span>For a confirmed video call, the patient calls you inside the app at the booked time. As soon as a booking is confirmed, you can tap</span> <b>Write visit notes</b> to send the patient your notes and prescription.</p>'
+ + ak_home.sec("Bookings") + "<div class=\"row\"><a class=\"btn ghost sm\" href=\"/reports/all\">Patient reports</a>" + ('<a class="btn ghost sm" href="/notes">Prescriptions you wrote</a>' if owner else "") + "</div>"
+ f'<p class="muted"><span>{pay_how}</span> <span>For a confirmed video call, the patient calls you inside the app at the booked time. As soon as a booking is confirmed, you can tap</span> <b>Write prescription</b> <span>to write the patient a prescription and send it to them.</span></p>'
  + ak_visit.ratings_summary(bits)
  + ak_visit.reviews_manage()
  + sections
@@ -2139,7 +2142,7 @@ def care_page():
  roles = "".join(f'<option value="{k}">{v}</option>' for k, v in ROLES.items() if k != "reception")
  body = (
  "<h2>Care team</h2>"
- f'<div class="card"><h3>Your doctors and clinic</h3>{rows}<div class="muted sm">Book a clinic appointment on the Visits page, or a video call with Dr. Anil Kapoor from Video call on the Home page.</div></div>'
+ f'<div class="card"><h3>Your doctors and clinic</h3>{rows}<div class="muted sm">Book a clinic visit on the Visits page, or a video call with Dr. Anil Kapoor from Video call on the Home page.</div></div>'
  '<div class="card"><div class="between"><div><div class="lbl">Emergency</div><b>Ambulance and police</b></div><a class="btn emergency" href="tel:112">Call 112</a></div></div>'
  '<form method="post" action="/care/add" class="card form"><h3>Add a contact</h3><label>Name<input name="name" required></label>'
  f'<div class="two"><label>Role<select name="role" data-other="role_other">{roles}</select></label><label>Phone<input name="phone" type="tel" inputmode="tel"></label></div>'
@@ -3630,7 +3633,7 @@ def info_page(title, sub, cards, extra=""):
 
 
 def price_list():
- return "".join(f'<div class="item"><div><b>{esc(t)}</b><div class="muted sm">{"Online video consultation from outside India" if a == INTL_FEE else "Online video consultation" if k == "video" else "In-person appointment at the clinic"}</div></div><b class="fee">{ak_place.price(a)}</b></div>'
+ return "".join(f'<div class="item"><div><b>{esc(t)}</b><div class="muted sm">{"Online video consultation from outside India" if a == INTL_FEE else "Online video consultation" if k == "video" else "You meet the doctor at the clinic"}</div></div><b class="fee">{ak_place.price(a)}</b></div>'
                 for _, (k, d, t, a, n) in SERVICES.items())
 
 
@@ -3642,7 +3645,7 @@ def contact_page():
   ("Send us a message", f"{CONTACT_HOW[0].upper() + CONTACT_HOW[1:]}. Only the clinic reads these messages, and we usually reply within 1 to 2 working days."
    + (f'<br>{ak_clinic.wa_button()}' if ak_clinic.wa_number() else "")),
   ("Talk to your doctor", "After you book and pay for a consultation, you can chat with your doctor inside the app, or join your video call from your booking page."),
-  ("Doctors", "Dr. Anil Kapoor: appointments and video calls.<br>Dr. Siddharth Kapoor (dentist): appointments and video calls."),
+  ("Doctors", "Dr. Anil Kapoor: clinic visits and video calls.<br>Dr. Siddharth Kapoor (dentist): clinic visits and video calls."),
   ("Bookings, payments and refunds", 'Send us a message from the Feedback page with your booking number. See our <a class="link" href="/refunds">Refund and Cancellation Policy</a>.'),
   ("Emergency", 'Do not wait for a reply. Call <a href="tel:112">112</a> for an ambulance or police.'),
  ])
@@ -3694,7 +3697,7 @@ def delivery_page():
   ("No physical shipping", "AK Healthcare offers doctor consultations only. We do not sell or ship any physical products or medicines, so there is no shipping and no shipping charge."),
   ("Confirmation", "Your booking is confirmed as soon as your online payment goes through, and you can see it in the app straight away."),
   ("Video calls", "A video consultation with Dr. Anil Kapoor happens inside this app at the date and time you booked. At that time, open your booking and tap Start video call. You need a phone or computer with internet."),
-  ("Clinic appointments", "An in-person appointment takes place at the clinic at the date and time you booked."),
+  ("Clinic visits", "A clinic visit takes place at the clinic at the date and time you booked."),
   ("Changes and delays", 'If the doctor needs to change your time, we contact you on the phone number or email you gave us. If no new time suits you, you get a full refund under our <a class="link" href="/refunds">Refund and Cancellation Policy</a>.'),
   ("Questions", 'See our <a class="link" href="/contact">Contact us</a> page.'),
  ])
@@ -4446,3 +4449,4 @@ import ak_bkchange  # noqa: E402  moving/cancelling: pushes both ways, no change
 import ak_bklist  # noqa: E402  clearer booking chips (Past / Not confirmed yet) + "Doctor's notes" under past visits
 import ak_find  # noqa: E402  🔍 Find anything (/find: the whole app in groups, with search) + "← <parent>" on inner pages
 import ak_medcal  # noqa: E402  📅 medicine times in the phone's own calendar (.ics + Google Calendar), on /meds
+import ak_bkcheck  # noqa: E402  "Check your booking" before a clinic visit is confirmed (A1) + "come 10 minutes early" (A4)

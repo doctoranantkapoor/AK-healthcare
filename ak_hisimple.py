@@ -192,7 +192,7 @@ PAIRS = (
     ("Chest pain, breathing trouble or fainting: call 112",
      "सीने में दर्द, साँस फूलना या बेहोशी: 112 पर कॉल करें"),
     ("Clinic visit",
-     "क्लिनिक में"),
+     "क्लिनिक विज़िट"),  # one name for a clinic booking (owner 2026-12-21, A2)
     ("Your care",
      "आपके लिए"),
     ("My bookings",

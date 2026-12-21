@@ -71,7 +71,7 @@ check("no notes link before the doctor writes notes", 'class="bk-notes"' not in 
 r = sid.post(B + "/notes/5/write", data={"diagnosis": "Decayed lower molar", "advice": "Soft food today"}, allow_redirects=False)
 check("Dr. Siddharth saves notes for booking 5", r.status_code in (302, 303), r.status_code)
 t = G(p1, "/visits").text
-check("My bookings: past visit links to its notes", '<a class="bk-notes" href="/notes/5">📝 <span>Doctor\'s notes</span>' in t, t[t.find("bk-notes") - 100:][:300])
+check("My bookings: past visit links to its notes", '<a class="bk-notes" href="/notes/5">📝 <span>Doctor\'s prescription</span>' in t, t[t.find("bk-notes") - 100:][:300])
 check("only that booking gets the link", t.count('class="bk-notes"') == 1, t.count('class="bk-notes"'))
 check("the link sits under booking 5's row", t.find('href="/booking/5"') < t.find('href="/notes/5"'), (t.find('href="/booking/5"'), t.find('href="/notes/5"')))
 n = G(p1, "/notes/5")
@@ -82,7 +82,7 @@ check("note_ids is safe when the database fails", L.note_ids("not-a-uuid'") == s
 
 # ---------------------------------------------------------------- My records
 rec = G(p1, "/health/records").text
-check("My health → My records: Doctor's notes row", 'href="/notes"' in rec and "Doctor's notes" in rec)
+check("My health → My records: Doctor's prescription row (was Doctor's notes until 21 Dec)", 'href="/notes"' in rec and "Doctor's prescription" in rec)
 check("it sits right after My reports", 0 < rec.find('href="/reports"') < rec.find('href="/notes"'), (rec.find('href="/reports"'), rec.find('href="/notes"')))
 acc = G(p1, "/account").text
 i_rec = acc.find('<div class="hsec">My records</div>')
@@ -93,7 +93,7 @@ check("Doctor tab still has it", 'href="/notes"' in G(p1, "/doctor").text or 'hr
 d = hidict()
 miss = [en for en, _ in L.HI_PAIRS if h(en) not in d]
 check("every new English line has Hindi", not miss, miss)
-for en in ("Past", "Doctor's notes", "Notes and prescriptions from your consultations", "Confirmed"):
+for en in ("Past", "Doctor's prescription", "Prescriptions from your doctor after each visit", "Confirmed"):
     check(f"Hindi for: {en}", h(en) in d, en)
 check("Hindi: Not confirmed yet = अभी पक्की नहीं", d.get(h("Not confirmed yet")) == "अभी पक्की नहीं")
 th = G(s("tok-p1", hi=True), "/visits").text

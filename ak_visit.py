@@ -45,6 +45,13 @@ VCSS = """<style>
 .rx-meds li b{font-size:16px}
 .rxsym{font:700 24px/1 Georgia,serif;color:var(--brand);margin-right:6px}
 .rx-sig{text-align:right;border-top:1px dashed var(--line);padding-top:10px}.rx-sig small{display:block;color:var(--muted)}
+.rx-foot{display:flex;gap:10px;align-items:flex-start;border-top:2px solid var(--brand);padding-top:10px}.rx-pin{font-size:20px;line-height:1.2}
+.rx-foot b{display:block}.rx-foot small{display:block;color:var(--muted);font-size:12.5px}.rx-foot a{display:inline-block;margin-top:4px;font-weight:700;color:var(--brand)}
+.rx-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.rx-btns .btn{width:100%;justify-content:center;font-size:17px;padding:14px}
+.rx-btns .btn:only-child{grid-column:1/-1}.rx-share-note{margin:6px 2px 0}
+.rxpad label{display:flex;flex-direction:column;gap:4px;font-weight:600}.rx-rx{display:flex;align-items:center;border-top:1px solid var(--line);padding-top:10px}
+.rx-rx span:last-child{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}.rx-allergy b{color:var(--brand)}
+.rxpad .rx-sig{text-align:right}
 .rcpt{display:flex;flex-direction:column}.rcpt .item{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
 .rcpt .item span:first-child{color:var(--muted)}.rcpt .item b{text-align:right}
 .rcpt .total b{font-size:20px;color:var(--brand)}
@@ -190,7 +197,7 @@ def booking_extras(b, finished):
 def cal_menu(b):
     start = A.parse_ts(b["starts_at"]).astimezone(timezone.utc)
     end = start + timedelta(minutes=10 if b["kind"] == "video" else 30)
-    title = ("Video call with " if b["kind"] == "video" else "Appointment with ") + (b.get("doctor") or "the doctor")
+    title = ("Video call with " if b["kind"] == "video" else "Clinic visit with ") + (b.get("doctor") or "the doctor")
     link = request.host_url.rstrip("/") + f"/booking/{b['id']}"
     gcal = ("https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + quote(title + " (AK Healthcare)")
             + "&dates=" + start.strftime("%Y%m%dT%H%M%SZ") + "/" + end.strftime("%Y%m%dT%H%M%SZ")
@@ -213,8 +220,8 @@ def notes_card(n):
     if n.get("care"):
         small.append(_care().card_line(n["care"]))
     line = f'<div class="muted sm">{" · ".join(small)}</div>' if small else ""
-    return (f'<div class="card"><h3>Your doctor\'s notes</h3><div class="muted sm">{DOC_NAMES.get(n["doctor"], "Your doctor")}</div>'
-            f'{"".join(bits)}{line}<div class="row"><a class="btn" href="/notes/{n["booking_id"]}">Open notes and prescription</a></div></div>')
+    return (f'<div class="card"><h3>Your prescription</h3><div class="muted sm">{DOC_NAMES.get(n["doctor"], "Your doctor")}</div>'
+            f'{"".join(bits)}{line}<div class="row"><a class="btn" href="/notes/{n["booking_id"]}">Open prescription</a></div></div>')
 
 
 def reports_line(n, bid=None):
@@ -334,10 +341,10 @@ def staff_extra(b, bits):
     if b["status"] != "cancelled":
         nt = bits["notes"].get(b["id"])
         if nt:
-            out += (f'<div class="row"><a class="btn ghost sm" href="/notes/{b["id"]}">Visit notes ✓</a>'
+            out += (f'<div class="row"><a class="btn ghost sm" href="/notes/{b["id"]}">Prescription sent ✓</a>'
                     + (f'<span class="muted sm"><span>Follow-up</span> {date_word(nt["follow_up"])}</span>' if nt.get("follow_up") else "") + "</div>")
         elif booked(b):  # owner 2026-12-20: as soon as the booking is confirmed, not only from 1 hour before
-            out += f'<div class="row"><a class="btn sm" href="/notes/{b["id"]}/write">Write visit notes</a></div>'
+            out += f'<div class="row"><a class="btn sm" href="/notes/{b["id"]}/write">✍️ Write prescription</a></div>'  # owner 2026-12-21: not "visit notes"
     rt = bits["ratings"].get(b["id"])
     if rt:
         tag = ('<a class="chip" href="#m-reviews">On the doctor\'s page</a>' if rt.get("shown") else
@@ -509,7 +516,7 @@ def booking_ics(bid):
     start = A.parse_ts(b["starts_at"]).astimezone(timezone.utc)
     end = start + timedelta(minutes=10 if b["kind"] == "video" else 30)
     link = request.host_url.rstrip("/") + f"/booking/{bid}"
-    title = ("Video call with " if b["kind"] == "video" else "Appointment with ") + (b.get("doctor") or "the doctor")
+    title = ("Video call with " if b["kind"] == "video" else "Clinic visit with ") + (b.get("doctor") or "the doctor")
     fmt = lambda d: d.strftime("%Y%m%dT%H%M%SZ")
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//AK Healthcare//Bookings//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
              "BEGIN:VEVENT", f"UID:booking-{bid}@{request.host}", f"DTSTAMP:{fmt(datetime.now(timezone.utc))}",
@@ -586,7 +593,7 @@ if(!document.querySelector('[data-med][hidden]'))b.hidden=true;};})();</script>"
 @A.authed
 def notes_write(bid):
     if not is_owner() or not my_doc():
-        return A.go("/", "Only the clinic's doctors can write visit notes.", True)
+        return A.go("/", "Only the clinic's doctors can write prescriptions.", True)
     b, cur, it = A.par(lambda: one("bookings", id=f"eq.{bid}"), lambda: one("visit_notes", booking_id=f"eq.{bid}"),
                        lambda: one("visit_intake", booking_id=f"eq.{bid}"))
     if b:  # the patient's reports they shared with the doctors (row-level security shows only shared ones)
@@ -594,7 +601,7 @@ def notes_write(bid):
     if not b:
         return A.go("/manage", "Booking not found.", True)
     if cur and cur["doctor"] != my_doc():
-        return A.go(f"/notes/{bid}", f"Only {DOC_NAMES.get(cur['doctor'])} can change these notes.", True)
+        return A.go(f"/notes/{bid}", f"Only {DOC_NAMES.get(cur['doctor'])} can change this prescription.", True)
     if request.method == "POST":
         f = request.form
         fu = (f.get("follow_up") or "").strip()
@@ -615,12 +622,10 @@ def notes_write(bid):
         else:
             A.db("POST", "visit_notes", body={"booking_id": bid, **row}, prefer="return=minimal")
         doc = DOC_NAMES.get(my_doc(), "Your doctor")
-        what = ["notes"] + (["prescription"] if row["medicines"] else []) + (["after-care steps"] if row["care"] else [])
-        what = what[0] if len(what) == 1 else ", ".join(what[:-1]) + " and " + what[-1]
-        push_to(b["user_id"], {"t": "notes", "tag": f"notes-{bid}", "title": f"📝 {doc} " + ("updated your visit notes" if cur else "wrote your visit notes"),
-                               "body": f"Your {what} are ready. Tap to open.",
+        push_to(b["user_id"], {"t": "notes", "tag": f"notes-{bid}", "title": f"📝 {doc} " + ("changed your prescription" if cur else "sent your prescription"),
+                               "body": "Your prescription is ready" + (" with after-care steps" if row["care"] else "") + ". Tap to open.",
                                "url": f"/notes/{bid}"}, ttl=86400)
-        return A.go(f"/notes/{bid}", "Saved. The patient can see it now.")
+        return A.go(f"/notes/{bid}", "Prescription sent. The patient can see it now.")
     earlier = [n for n in A.db_get("visit_notes", user_id=f"eq.{b['user_id']}", order="created_at.desc", limit="6",
                                    select="booking_id,doctor,diagnosis,created_at") if n["booking_id"] != bid][:5]
     v = cur or {}
@@ -643,23 +648,41 @@ def notes_write(bid):
         shared = ('<details class="card" open><summary><h3>Reports the patient shared</h3></summary>'
                   + "".join(A.rcard(r) for r in reps) + "</details>")
     complaint = v.get("complaint") or (it or {}).get("reason") or ""
+    # owner 2026-12-21: "राइट विजिट नोट्स मत रखो, उसकी जगह रखो राइट प्रिस्क्रिप्शन ... प्रिस्क्रिप्शन फॉर्मेट आना चाहिए कि डॉक्टर उसके
+    # लिए प्रिस्क्रिप्शन लिख के उस पेशेंट को भेज सके": the writer is a prescription pad laid out like the prescription the
+    # patient gets (rx_html): clinic and doctor at the top, patient, date, consultation, allergies, then complaint,
+    # diagnosis, ℞ medicines, tests, advice, follow-up and the doctor's name at the bottom. Same fields as before.
+    key = my_doc()
+    p = ak_doctors.prof(key)
+    allergy = (it or {}).get("allergies")
     body = (
-        "<h2>Visit notes</h2>"
-        f'<div class="card"><b>{esc(b.get("patient_name") or "Patient")}</b><div class="muted sm">{esc(A.svc_of(b)[2])} · {A.fmt_dt(b["starts_at"])}</div></div>'
-        + intake + shared + hist
-        + f'<form method="post" class="card form"><h3>{"Change your notes" if cur else "Write your notes"}</h3>'
+        f"<h2>{'Change prescription' if cur else 'Write prescription'}</h2>"
+        '<p class="muted">Write it like your paper prescription. The patient gets it on their phone at once.</p>'
+        + intake
+        + f'<form method="post" class="rx rxpad form" id="rxpad">'
+        f'<div class="rx-head"><div class="rx-brand">{A.LOGO}<div><b>AK Healthcare</b><small>{A.CLINIC_NAME}</small></div></div>'
+        f'<div class="rx-doc"><b>{DOC_NAMES.get(key, "Doctor")}</b>'
+        + (f'<small>{esc(p["qualifications"])}</small>' if p.get("qualifications") else "")
+        + (f'<small><span>Reg.</span> {esc(p["registration"])}</small>' if p.get("registration") else "") + "</div></div>"
+        '<div class="rx-pt">'
+        f'<div><small>Patient</small><b>{esc(b.get("patient_name") or "Patient")}</b></div>'
+        f'<div><small>Date</small><b>{date_word(A.parse_ts(b["starts_at"]).date().isoformat())}</b></div>'
+        f'<div><small>Consultation</small><b>{A.kind_label(b)}</b></div>'
+        + (f'<div class="rx-allergy"><small>Allergies</small><b>{esc(allergy)}</b></div>' if allergy else "") + "</div>"
         f'<label>Complaint<input name="complaint" maxlength="500" value="{esc(complaint)}"></label>'
         f'<label>Findings and diagnosis<textarea name="diagnosis" maxlength="1000" rows="3">{esc(v.get("diagnosis") or "")}</textarea></label>'
-        '<div class="lbl"><span class="rxsym">℞</span> <span>Medicines</span></div>'
+        '<div class="rx-rx"><span class="rxsym">℞</span> <span>Medicines</span></div>'
         + med_rows(v.get("medicines") or [])
-        + '<button type="button" class="btn ghost sm" id="moremed">Add another medicine</button>'
+        + '<button type="button" class="btn ghost sm" id="moremed">+ Add another medicine</button>'
         + ak_rx.writer_box((it or {}).get("current_meds"))
         + f'<label>Tests to do<input name="tests" maxlength="600" value="{esc(v.get("tests") or "")}" placeholder="For example: CBC, fasting sugar, X-ray"></label>'
         f'<label>Advice<textarea name="advice" maxlength="1500" rows="3" placeholder="Food, rest, care at home, when to come back sooner">{esc(v.get("advice") or "")}</textarea></label>'
         f'<label>Follow-up date<input name="follow_up" type="date" min="{A.today()}" value="{esc(v.get("follow_up") or "")}"></label>'
-        + _care().writer_field(v.get("care"), my_doc())
-        + '<div class="muted sm">The patient gets a notification and sees this at once. On the follow-up date they get a reminder to book.</div>'
-        f'<button class="btn">{"Save changes" if cur else "Save and send to the patient"}</button></form>'
+        + _care().writer_field(v.get("care"), key)
+        + f'<div class="rx-sig"><b>{DOC_NAMES.get(key, "Doctor")}</b><small>Your name and registration go on the prescription.</small></div>'
+        '<div class="muted sm">The patient gets a notification and sees this prescription at once. They can print it, add the medicines to their reminders and, on the follow-up date, get a reminder to book.</div>'
+        f'<button class="btn">{"📤 Save and send again" if cur else "📤 Send prescription to the patient"}</button></form>'
+        + shared + hist
     )
     return A.page(VCSS + body, "/", True, MORE_JS + ak_rx.WRITER_JS + _care().WRITER_JS)
 
@@ -690,8 +713,48 @@ def rx_html(n, b):
         + sec("Tests to do", n.get("tests")) + sec("Advice", n.get("advice")) + fu
         + f'<div class="rx-sig"><b>{DOC_NAMES.get(key, "Doctor")}</b><small><span>Written on</span> {A.fmt_dt(n["updated_at"])}</small></div>'
         '<p class="muted sm">Written by your doctor after your consultation. Take medicines only as written here. '
-        'If you feel worse, contact the clinic, and in an emergency call 112.</p></div>'
+        'If you feel worse, contact the clinic, and in an emergency call 112.</p>'
+        + RX_FOOT + '</div>'
     )
+
+
+# owner 2026-12-21: "नीचे क्लिनिक कहाँ पे है, मतलब उसका एड्रेस आना चाहिए": the clinic's name and address at the foot of
+# every prescription (on screen and on paper), with a Google Maps link on screen.
+RX_FOOT = (f'<div class="rx-foot"><span class="rx-pin" aria-hidden="true">📍</span><div><b>{A.CLINIC_NAME}</b>'
+           f'<small>{A.CLINIC_ADDR}</small><small><span>Clinic registration</span> {A.CLINIC_REG} · akhealthcare.site</small>'
+           f'<a class="noprint sm" href="{ak_doctors.MAP_URL}" target="_blank" rel="noopener">Open in Google Maps</a></div></div>')
+
+
+def share_text(n, b):
+    """The whole prescription as plain text, for the patient's Share button (WhatsApp, SMS, email ... to family)."""
+    key = n["doctor"]
+    p = ak_doctors.prof(key)
+    doc = DOC_NAMES.get(key, "Doctor") + "".join(f", {v}" for v in (p.get("qualifications"), ("Reg. " + p["registration"]) if p.get("registration") else None) if v)
+    out = ["Prescription · AK Healthcare", doc,
+           f'Patient: {b.get("patient_name") or "Patient"}',
+           f'Date: {date_word(A.parse_ts(b["starts_at"]).date().isoformat())} · {A.kind_label(b)}']
+    for lab, k in (("Complaint", "complaint"), ("Findings and diagnosis", "diagnosis")):
+        if n.get(k):
+            out.append(f"{lab}: {n[k]}")
+    meds = n.get("medicines") or []
+    if meds:
+        out.append("Medicines:")
+        for i, m in enumerate(meds, 1):
+            bits = [m["name"]] + [x for x in (m.get("dose"), when_line(m), m.get("note")) if x]
+            out.append(f"{i}. " + " · ".join(bits))
+    for lab, k in (("Tests to do", "tests"), ("Advice", "advice")):
+        if n.get(k):
+            out.append(f"{lab}: {n[k]}")
+    if n.get("follow_up"):
+        out.append(f'Follow-up: {date_word(n["follow_up"])}')
+    out += ["", f"{A.CLINIC_NAME}, {A.CLINIC_ADDR}", ak_doctors.MAP_URL]
+    return "\n".join(out)
+
+
+# Share: the phone's own share sheet when it has one (WhatsApp, SMS, email ...), else WhatsApp with the text typed in.
+SHARE_JS = """<script>(function(){var b=document.getElementById('rxshare'),d=document.getElementById('rxtext');if(!b||!d)return;
+var t=JSON.parse(d.textContent);b.onclick=function(){if(navigator.share){navigator.share({title:'Prescription',text:t}).catch(function(){});}
+else{window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank','noopener');}};})();</script>"""
 
 
 @app.get("/notes/<int:bid>")
@@ -701,7 +764,11 @@ def notes_view(bid):
     if not n or not b:
         return A.go("/notes", "Those notes were not found.", True)
     mine = b["user_id"] == g.user["id"]
-    acts = ['<button class="btn sm" onclick="print()">Print or save as PDF</button>']
+    # owner 2026-12-21: under the whole sheet, a Print button and a Share button (to send it to the family)
+    big = ('<div class="rx-btns noprint"><button type="button" class="btn" onclick="print()">🖨️ Print</button>'
+           + ('<button type="button" class="btn ghost" id="rxshare">📤 Share</button>' if mine else "") + "</div>"
+           + ('<p class="muted sm noprint rx-share-note">Share sends the whole prescription and the clinic address. You choose WhatsApp, SMS or email, and who gets it.</p>' if mine else ""))
+    acts = []
     if mine and n.get("medicines"):
         acts.append(f'<form class="inline" method="post" action="/notes/{bid}/to-meds"><button class="btn ghost sm">Add these medicines to my reminders</button></form>')
     if mine and n.get("follow_up"):
@@ -709,15 +776,16 @@ def notes_view(bid):
     if mine:
         acts.append(f'<a class="btn ghost sm" href="/chat/d/{n["doctor"]}">Ask the doctor</a>')
     if is_owner() and n["doctor"] == my_doc():
-        acts.append(f'<a class="btn ghost sm" href="/notes/{bid}/write">Change notes</a>')
+        acts.append(f'<a class="btn ghost sm" href="/notes/{bid}/write">Change prescription</a>')
     back = "/notes" if mine else "/manage"
     body = (f'<div class="row noprint"><a class="btn ghost sm" href="{back}">Back</a></div>'
-            "<h2>Doctor's notes</h2>"
-            + rx_html(n, b)
+            "<h2>Prescription</h2>"
+            + rx_html(n, b) + big
             + (__import__("ak_world").rx_note(b, n) if mine else "")
             + _care().sheets_html(n.get("care"))
-            + f'<div class="acts noprint" style="margin-top:12px">{"".join(acts)}</div>')
-    return A.page(VCSS + body, "/doctor" if mine else "/", True)
+            + (f'<div class="acts noprint" style="margin-top:12px">{"".join(acts)}</div>' if acts else "")
+            + (f'<script type="application/json" id="rxtext">{json.dumps(share_text(n, b)).replace("</", "<\\/")}</script>' if mine else ""))
+    return A.page(VCSS + body, "/doctor" if mine else "/", True, SHARE_JS if mine else "")
 
 
 @app.get("/notes")
@@ -751,8 +819,10 @@ def notes_list():
                   + (f' · {meds} <span>{"medicine" if meds == 1 else "medicines"}</span>' if meds else "") + "</div>"
                   + (f'<div class="sm">{line}</div>' if line else "") + "</div></a>")
     listing = f'<div class="card">{items}</div>' if items else (
-        '<div class="card"><p class="muted">No notes yet. After a consultation, your doctor\'s notes and prescription appear here.</p></div>')
-    body = "<h2>Doctor's notes</h2>" + top + listing
+        '<div class="card"><p class="muted">No prescriptions yet. On the Bookings list, tap Write prescription on a confirmed booking.</p></div>' if owner_doc else
+        '<div class="card"><p class="muted">No prescriptions yet. After a consultation, your doctor\'s prescription appears here.</p></div>')
+    body = ('<h2>Prescriptions you wrote</h2><p class="muted">Every prescription you sent to patients.</p>' if owner_doc
+            else "<h2>Doctor's prescription</h2>") + top + listing
     return A.page(body, "/" if owner_doc else "/doctor", True)
 
 

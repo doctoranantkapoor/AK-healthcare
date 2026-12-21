@@ -247,7 +247,7 @@ HI_PAIRS = (
     ("Enter the clinic's WhatsApp number: 10 digits, or + and the country code.", "क्लिनिक का व्हाट्सऐप नंबर लिखें: 10 अंक, या + और देश का कोड।"),
     ("That is a doctor's own number. Please use a separate clinic number: patients will message it.",
      "यह किसी डॉक्टर का अपना नंबर है। क्लिनिक का अलग नंबर डालें: मरीज़ इसी पर मैसेज करेंगे।"),
-    ("Book a clinic visit", "क्लिनिक में दिखाने की बुकिंग करें"),
+    ("Book a clinic visit", "क्लिनिक विज़िट बुक करें"),  # one name: क्लिनिक विज़िट (2026-12-21)
     ("How to get there", "कैसे पहुँचें"),
     ("Share the clinic", "क्लिनिक शेयर करें"),
     ("Your reports", "आपकी रिपोर्ट"),

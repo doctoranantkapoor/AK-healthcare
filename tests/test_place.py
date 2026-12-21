@@ -109,7 +109,7 @@ check("the clinic sees the patient's own time next to India time", "Patient's ti
 p1 = s("tok-p1", place="IN-UP")
 r = P(p1, "/book", {"service": "video", "phone": "9876543210", "when": f"{day}T21:30"})
 check("no video calls at night for patients in India either", "tap a free time" in flash(r), flash(r))
-r = P(p1, "/book", {"service": "anil", "phone": "9876543210", "when": f"{day}T21:30"})
+r = P(p1, "/book", {"ok": "1", "service": "anil", "phone": "9876543210", "when": f"{day}T21:30"})
 check("clinic visits keep their own hours (not blocked by the video rule)", "Video calls are from" not in flash(r))
 check("the booking form tells the page the video hours", 'data-day="9-20"' in G(p1, "/telehealth").text)
 
