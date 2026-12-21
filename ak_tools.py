@@ -8,7 +8,7 @@ and the NHS App:
   lock-screen photo. Read from the patient's own private details; nothing new is stored.
 - /bmi: BMI with the Asian (Indian) cut-offs, a healthy weight range and waist check. Nothing is stored; the height is
   remembered in a cookie on this phone. No medicine advice (no-blame rule).
-- /call-test: try the camera and microphone before a video call. Nothing is recorded or sent.
+- /call-test: moved to ak_calltest.py (camera, microphone, sound and internet, 2026-12-21).
 - /share: share the app link (WhatsApp or the phone's share sheet).
 """
 from datetime import date, datetime
@@ -292,45 +292,6 @@ def bmi_page():
     if cm:
         resp.set_cookie("akh", A.num(cm), max_age=60 * 60 * 24 * 365, httponly=True, samesite="Lax", secure=True)
     return resp
-
-
-# ------------------------------------------------------------------ camera and microphone test
-TEST_JS = r"""<script>(function(){
-var v=document.getElementById('tv'),bar=document.getElementById('lvl'),cs=document.getElementById('cst'),ms=document.getElementById('mst'),go=document.getElementById('tgo'),st=null,ctx=null,raf=0,heard=false;
-function put(el,ok,txt){el.textContent=txt;el.className='chip '+(ok?'good':'bad');}
-go.onclick=function(){go.disabled=true;
-navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:true}).then(function(s){st=s;v.srcObject=s;v.play();
-put(cs,s.getVideoTracks().length>0,s.getVideoTracks().length?'Camera works':'No camera found');
-try{ctx=new (window.AudioContext||window.webkitAudioContext)();var src=ctx.createMediaStreamSource(s),an=ctx.createAnalyser();an.fftSize=512;src.connect(an);var buf=new Uint8Array(an.fftSize);
-(function tick(){an.getByteTimeDomainData(buf);var m=0;for(var i=0;i<buf.length;i++){m=Math.max(m,Math.abs(buf[i]-128));}var p=Math.min(100,m*1.6);bar.style.width=p+'%';
-if(p>18&&!heard){heard=true;put(ms,true,'Microphone works');}raf=requestAnimationFrame(tick);})();}catch(e){}
-ms.textContent='Say something…';go.hidden=true;document.getElementById('tstop').hidden=false;})
-.catch(function(e){go.disabled=false;put(cs,false,'Camera blocked');put(ms,false,'Microphone blocked');
-document.getElementById('thelp').hidden=false;});};
-document.getElementById('tstop').onclick=function(){if(st)st.getTracks().forEach(function(t){t.stop();});cancelAnimationFrame(raf);v.srcObject=null;this.hidden=true;go.hidden=false;go.disabled=false;};
-if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){go.disabled=true;document.getElementById('thelp').hidden=false;}
-})();</script>"""
-
-
-@app.get("/call-test")
-@A.authed
-def call_test():
-    body = (
-        "<h2>Test camera and microphone</h2><p class=\"muted\">Check everything works before your video call. Nothing is recorded or sent.</p>"
-        '<div class="card"><video id="tv" playsinline muted style="width:100%;max-height:320px;background:#2B1B21;border-radius:16px;transform:scaleX(-1)"></video>'
-        '<div class="row"><span class="chip" id="cst">Camera</span><span class="chip" id="mst">Microphone</span></div>'
-        '<div style="height:10px;border-radius:99px;background:var(--brand-50);overflow:hidden"><div id="lvl" style="height:100%;width:0;background:var(--brand);transition:width .08s"></div></div>'
-        '<div class="row"><button class="btn" id="tgo" type="button">Start the test</button><button class="btn ghost" id="tstop" type="button" hidden>Stop</button></div>'
-        '<div class="muted sm" id="thelp" hidden>The browser did not allow the camera or microphone. Tap the lock or camera sign next to the web address, '
-        'choose Allow, and try again. On iPhone use Safari.</div></div>'
-        '<div class="card"><h3>For a good call</h3><ul class="muted sm" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">'
-        "<li>Sit facing a window or a light, not with the light behind you.</li>"
-        "<li>Use Wi-Fi or a strong mobile signal. Close other apps.</li>"
-        "<li>Earphones help the doctor hear you clearly.</li>"
-        "<li>Keep your reports and medicine strips near you.</li>"
-        "<li>Keep the app open at your booked time. The doctor answers inside the app.</li></ul></div>"
-    )
-    return A.page(body, "/doctor", True, TEST_JS)
 
 
 # ------------------------------------------------------------------ share the app
