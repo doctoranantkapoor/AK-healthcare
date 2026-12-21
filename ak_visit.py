@@ -575,7 +575,7 @@ def med_rows(meds):
         slots = "".join(f'<label><input type="checkbox" name="m{i}_{k}" value="1"{" checked" if k in (m.get("when") or []) else ""}>{lab}</label>' for k, lab, _ in SLOTS)
         food = "".join(f'<option value="{k}"{" selected" if (m.get("food") or "") == k else ""}>{lab}</option>' for k, lab in FOOD)
         out += (f'<div class="medrow"{" hidden" if i >= shown else ""} data-med>'
-                f'<label><span>Medicine</span> {i + 1}<input name="m{i}_name" maxlength="80" value="{esc(m.get("name") or "")}" placeholder="Name and strength"></label>'
+                f'<label><span class="mnum"><span>Medicine</span> {i + 1}</span><input name="m{i}_name" maxlength="80" value="{esc(m.get("name") or "")}" placeholder="Name and strength"></label>'
                 f'<div class="two"><label>Dose<input name="m{i}_dose" maxlength="60" value="{esc(m.get("dose") or "")}" placeholder="1 tablet"></label>'
                 f'<label>Days<input name="m{i}_days" type="number" min="1" max="365" value="{m.get("days") or ""}" placeholder="Ongoing"></label></div>'
                 f'<div class="slots">{slots}</div>'
@@ -762,7 +762,7 @@ else{window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank','noopener
 def notes_view(bid):
     n, b = A.par(lambda: one("visit_notes", booking_id=f"eq.{bid}"), lambda: one("bookings", id=f"eq.{bid}"))
     if not n or not b:
-        return A.go("/notes", "Those notes were not found.", True)
+        return A.go("/notes", "That prescription was not found.", True)
     mine = b["user_id"] == g.user["id"]
     # owner 2026-12-21: under the whole sheet, a Print button and a Share button (to send it to the family)
     big = ('<div class="rx-btns noprint"><button type="button" class="btn" onclick="print()">🖨️ Print</button>'
@@ -831,7 +831,7 @@ def notes_list():
 def notes_to_meds(bid):
     n = one("visit_notes", booking_id=f"eq.{bid}")
     if not n or n["user_id"] != g.user["id"]:
-        return A.go("/notes", "Those notes were not found.", True)
+        return A.go("/notes", "That prescription was not found.", True)
     have = {str(m.get("name") or "").strip().lower() for m in A.db_get("medicines", user_id=f"eq.{g.user['id']}", active="is.true", select="name")}
     doc = DOC_NAMES.get(n["doctor"], "your doctor")
     on = date_word(n["updated_at"][:10])

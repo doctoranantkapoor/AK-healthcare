@@ -69,6 +69,7 @@ HI_PAIRS = (
     ("Your doctor's notes", "आपके डॉक्टर का पर्चा"),  # heading of the notes card on a booking page (had no Hindi)
     # owner 2026-12-21: "Write visit notes" became "Write prescription"; "Doctor's notes" became "Doctor's prescription"
     ("Doctor's prescription", "डॉक्टर का पर्चा"),
+    ("That prescription was not found.", "वह पर्चा नहीं मिला।"),
     ("Prescriptions from your doctor after each visit", "हर विज़िट के बाद डॉक्टर का लिखा पर्चा"),
     ("Prescriptions from your doctor after each visit.", "हर विज़िट के बाद डॉक्टर का लिखा पर्चा।"),
     ("Prescription", "पर्चा"),

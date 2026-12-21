@@ -125,7 +125,7 @@ WORDS = (
     ("Care at home", "घर पर देखभाल"),
     ("After-care at home", "घर पर इलाज के बाद की देखभाल"),
     ("Simple steps from our doctors for the days after a treatment.", "इलाज के बाद के दिनों के लिए हमारे डॉक्टरों के आसान निर्देश।"),
-    ("Your doctor can also add these steps to your visit notes.", "आपके डॉक्टर ये निर्देश आपके विज़िट नोट्स में भी जोड़ सकते हैं।"),
+    ("Your doctor can also add these steps to your prescription.", "आपके डॉक्टर ये निर्देश आपके पर्चे में भी जोड़ सकते हैं।"),
     ("Teeth", "दाँत"), ("Wounds", "घाव"),
     ("What to do", "क्या करें"),
     ("Call the clinic or come back if", "क्लिनिक को बताएँ या वापस आएँ अगर"),
@@ -251,7 +251,7 @@ def aftercare_list():
             '<p class="muted">Simple steps from our doctors for the days after a treatment.</p>'
             + ak_home.sec("Teeth") + ak_home.rows([row(k) for k in dent])
             + ak_home.sec("Wounds") + ak_home.rows([row(k) for k in other])
-            + '<p class="muted sm">Your doctor can also add these steps to your visit notes.</p>'
+            + '<p class="muted sm">Your doctor can also add these steps to your prescription.</p>'
             '<p class="muted sm">These are general steps. If your doctor told you something different, follow your doctor.</p>')
     return A.page(body, "/doctor", signed)
 

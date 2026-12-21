@@ -382,7 +382,9 @@ technical jargon in progress messages (the owner could not follow "the booking r
   findings and diagnosis, ℞ medicines, tests, advice, follow-up, after-care, the doctor's name) with **📤 Send
   prescription to the patient**; push "📝 Dr. … sent your prescription". Same `visit_notes` table: **no database change**.
   "Doctor's notes" is now **"Doctor's prescription"** everywhere a patient sees it (rows, My bookings link, /notes);
-  doctors see "Prescriptions you wrote".
+  doctors see "Prescriptions you wrote". Later the same day (owner asked again "is it the prescription format?"):
+  "Medicine 1" kept on one line in the pad (`.mnum`), "That prescription was not found.", and /aftercare says
+  "add these steps to your prescription". (The patient's own "My visit notes" on /visits is a different thing and stays.)
 - **The prescription page** (owner: "पूरा प्रिस्क्रिप्शन ... नीचे क्लिनिक कहाँ पे है ... प्रिंट और शेयर बटन"): the whole
   sheet, the clinic's name, address, registration and Google Maps link at its foot (`RX_FOOT`, also on paper), then two
   big buttons **🖨️ Print** and **📤 Share** (patient only; `share_text()` = the whole prescription + clinic address as
