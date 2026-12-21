@@ -65,7 +65,8 @@ check("Dr. Siddharth's page offers a video call", 'href="/telehealth?doc=sid"' i
 p1 = s("tok-p1", place="IN-UP")
 th = G(p1, "/telehealth").text
 check("video call page: choose the doctor", 'class="docpick"' in th and 'href="/telehealth?doc=sid"' in th and "Dr. Siddharth Kapoor" in th)
-check("... Dr. Anil first, ₹1,500", 'name="service" value="video"' in th and "₹1,500" in th and "Video call with Dr. Anil Kapoor" in th)
+check("... Dr. Anil first, ₹1,500", 'name="service" value="video"' in th and "₹1,500" in th and "Video call with a doctor" in th
+      and "Video call with Dr. Anil Kapoor" in G(p1, "/telehealth?doc=anil").text)  # header names the doctor once chosen (2026-12-21)
 ts = G(p1, "/telehealth?doc=sid").text
 check("... Dr. Siddharth, ₹500", 'name="service" value="video_sid"' in ts and "Video call with Dr. Siddharth Kapoor" in ts
       and '<div class="big">₹500</div>' in ts, re.findall(r'class="big">[^<]+', ts))

@@ -115,7 +115,7 @@ r = P(p1, "/booking/4/cancel", {"reason": "nonsense"})
 pu = (pushes()[n0:] or [{}])[0]
 check("paid, less than 24 hours: the clinic sees 'no refund'", "Paid ₹1,500: no refund (less than 24 hours before)." in pu.get("body", ""), pu)
 check("an unknown reason is left out", "Reason" not in pu.get("body", ""), pu)
-check("video call: Book a new time goes to the video form", 'href="/telehealth">Book a new time' in G(p1, "/booking/4").text)
+check("video call: Book a new time goes to the video form", 'href="/telehealth?doc=anil">Book a new time' in G(p1, "/booking/4").text)
 
 # ---------------------------------------------------------------- the clinic cancels → the patient hears
 n0 = len(pushes())

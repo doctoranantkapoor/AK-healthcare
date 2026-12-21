@@ -150,7 +150,7 @@ def alerts_card():
     items = "".join(
         f'<div class="alrt {lvl}"><span class="alrt-i" aria-hidden="true">{"!" if lvl == "bad" else "i"}</span><div class="alrt-b"><b>{esc(hindi if hi else text)}</b>'
         f'<div class="row"><a class="btn sm" href="/helper?q={quote(ask)}">Ask AI about this</a>'
-        + ('<a class="btn emergency sm" href="tel:112">Call 112</a>' if lvl == "bad" and ("112" in text) else '<a class="btn ghost sm" href="/telehealth">Talk to Dr. Anil</a>')
+        + ('<a class="btn emergency sm" href="tel:112">Call 112</a>' if lvl == "bad" and ("112" in text) else '<a class="btn ghost sm" href="/telehealth?doc=anil">Talk to Dr. Anil</a>')
         + "</div></div></div>"
         for lvl, text, ask, hindi in al[:3])
     return (f'<div class="card alerts"><div class="between"><h3>Health alerts</h3><span class="chip bad n">{len(al)}</span></div>{items}'
@@ -275,7 +275,7 @@ NEXT_RULE = (
 )
 ACTIONS = {
     "emergency": ("🚑", "Call 112", "tel:112"),
-    "video": ("📹", "Video call Dr. Anil", "/telehealth"),
+    "video": ("📹", "Video call Dr. Anil", "/telehealth?doc=anil"),
     "clinic": ("🏥", "Clinic visit with Dr. Anil", "/visits?service=anil#book"),
     "dentist": ("🦷", "See the dentist", "/visits?service=sid#book"),
     "teeth": ("📸", "Teeth photo check", "/teeth"),

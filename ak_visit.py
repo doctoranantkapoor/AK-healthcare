@@ -102,7 +102,7 @@ def doc_key_of(b):
 
 def book_again_url(b):
     if b["kind"] == "video":
-        return "/telehealth?doc=sid" if doc_key_of(b) == "sid" else "/telehealth"
+        return "/telehealth?doc=sid" if doc_key_of(b) == "sid" else "/telehealth?doc=anil"
     return f"/visits?service={doc_key_of(b)}#book"
 
 
@@ -164,7 +164,7 @@ def booking_extras(b, finished):
     live = b["status"] != "cancelled"
     future = A.parse_ts(b["starts_at"]) > A.now()
     acts = []
-    if live and future:
+    if live and future and (b["kind"] != "video" or b["status"] == "confirmed"):  # (e) owner 2026-12-21: a video call only once confirmed
         acts.append(cal_menu(b))
     if paid(b):
         acts.append(f'<a class="btn ghost sm" href="/booking/{bid}/receipt">Receipt</a>')

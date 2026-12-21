@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
   ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
   repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
@@ -117,8 +117,8 @@ technical jargon in progress messages (the owner could not follow "the booking r
   Headspace (warm, friendly, few words per screen, guidance for first-time users), Maven Clinic (price always shown
   before booking, "Request availability" when no time is free), Oura (21 Dec: five tabs cut to three, "One Big Thing"
   for today at the top), Withings (21 Dec: users ask for a simpler dashboard with real numbers and less scrolling).
-  21 Dec look at our pages: one clear card per screen, tabs and hubs fine; the one gap is booking-side (ASK (c): on a
-  call day the Start video call button is low on the booking page and below Health alerts on Home).
+  21 Dec look at our pages: one clear card per screen, tabs and hubs fine; the one gap was booking-side (ASK (c): on a
+  call day the Start video call button was low on the booking page and below Health alerts on Home; fixed 21 Dec).
 
 ## Kapoor Clinic page (improvement run 2026-12-15) — `ak_clinic.py`
 - The owner's Hindi video says the clinic has X-ray and ultrasound, but the app said nothing about them. `/clinic`
@@ -417,6 +417,33 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - Test: `tests/test_calltest.py` (84, incl. `calltest_pw.js` in 5 modes with a fake camera/microphone and a stand-in
   video connection: good, camera refused, offline, network blocks video, Hindi).
 
+## Six video-call booking fixes (owner 2026-12-21: "Make all six video call booking fixes", detail audit 3 ASK a–f) — `ak_vcfix.py`
+- **(a)** /telehealth "My video calls": each row says the doctor ("Dr. Siddharth Kapoor · ₹500").
+- **(b)** /telehealth's header: "Video call with a doctor" until a doctor is chosen; `?doc=anil` / `?doc=sid` → "Video
+  call with Dr. …" (the doctor choice links, Dr. Anil's video buttons on the doctor page, AI pages, Book again and the
+  call's "Book another video call" now carry `?doc=anil`). Dr. Anil is still preselected in the form. The chosen doctor
+  is kept through "Add them to My family first" (`ak_vcfix.BACKS`, `who_field` quotes the address) and error returns
+  of `/book` (`back` = `/telehealth?doc=anil|sid`).
+- **(c)** Call day (`call_day()`: a confirmed video call on today's India date, before start + 60 min): the booking
+  page's top card shows **📹 Start video call** under "Starts in …" (`top_start()`, `#callnow`; a disabled one with "The
+  button turns on at 10:50 AM, 10 minutes before your time." before the window), and the lower "Your video call is
+  confirmed" card then has no second button (it still reloads the page when the button turns on). Home puts the
+  upcoming card above Health alerts on that day (`home_first()`, unless the consultation is already finished).
+- **(d)** `ak_paylater.steps`: a phone video call (no `pay_id`, no real UPI reference) keeps Booked, Called, Paid,
+  Confirmed, Video call after the reception's "Payment received"; old online-paid bookings keep their 4 steps.
+- **(e)** `ak_visit.booking_extras`: "Add to calendar" on a video call only once it is confirmed (clinic visits unchanged).
+- **(f)** The patient's call screen /call/<id> starts the camera on opening and shows the patient's own picture full
+  screen, mirrored, video only and muted (no sound comes back): "This is you. The doctor will see you like this." /
+  "Sit in good light and keep your face in the picture." + the green "📞 Call Dr. …" (CALL_JS `preview()`, `.cs.pre`).
+  Mute and camera buttons work before calling; tapping Call reuses the same camera (asked once), moves the picture to
+  the small tile and rings as before. Camera refused → the old screen with the green button. The doctor's screen is
+  unchanged. Nothing is sent before the tap.
+- Hindi: the call screen's plain words (Starting your camera…, Connecting…, Mute, Recording, the sub line …) and rules
+  in `HI_RULES_JS` for "Video consultation with Dr. … (10 minutes) …", "📞 Call Dr. …", "Ringing Dr. …", plus "Who is
+  this for?" options ("Me (name)", "name (Child)", "Add someone else"), which had no Hindi. No database change.
+- Test: `tests/test_vcfix.py` (80, incl. `vcfix_pw.js` in 3 modes: good, camera refused, Hindi; and a Hindi scan of
+  /telehealth, /booking/1, /booking/4 and Home).
+
 ## Detail audits (owner 2026-12-20: compare EVERY small thing with the world's best health apps)
 Each improvement run takes the next journey not yet done, walks every screen in the fake backend tapping every button,
 and compares each small detail with 3–5 of the best apps. Mark each detail: have it / fixed (date) / ASK (needs the
@@ -461,17 +488,20 @@ owner; booking and appointment changes always need the owner's yes first). Journ
    - Fixed 2026-12-21: /call-test only showed the camera picture and a microphone bar. NHS Near Me's test call checks
      camera, microphone, speakers and connection and says what to do when one fails. Now camera, microphone, sound and
      internet, each with steps to fix it (see "Test before your video call" above).
-   - ASK (a): /telehealth's "My video calls" rows show date, time, fee and status but not the doctor's name (both
+   - **(a)–(f): the owner said yes ("Make all six video call booking fixes") and they were fixed 2026-12-21** (see
+     "Six video-call booking fixes" above):
+   - Fixed (a): /telehealth's "My video calls" rows showed date, time, fee and status but not the doctor's name (both
      doctors do video calls now).
-   - ASK (b): the /telehealth page header always says "Video call with Dr. Anil Kapoor", also when Dr. Siddharth is picked.
-   - ASK (c): on the call day "📹 Start video call" sits low on the booking page (inside the confirmed card), not next to
-     "Starts in …" at the top; on Home the upcoming card comes after Health alerts. Zocdoc, Doxy.me and Near Me put
+   - Fixed (b): the /telehealth page header said "Video call with Dr. Anil Kapoor" before any choice, and the chosen
+     Dr. Siddharth was lost after adding a family member.
+   - Fixed (c): on the call day "📹 Start video call" sat low on the booking page (inside the confirmed card), not next to
+     "Starts in …" at the top; on Home the upcoming card came after Health alerts. Zocdoc, Doxy.me and Near Me put
      "Join" first.
-   - ASK (d): the progress steps go from 5 (Booked, Called, Paid, Confirmed, Video call) to 4 after confirming; "Called"
-     disappears.
-   - ASK (e): "Add to calendar" shows on a video booking that is not confirmed yet.
-   - ASK (f): the call screen /call/<id> shows no picture of yourself before "Call Dr. …"; Near Me shows your own video
-     in the waiting area.
+   - Fixed (d): the progress steps went from 5 (Booked, Called, Paid, Confirmed, Video call) to 4 after confirming;
+     "Called" disappeared.
+   - Fixed (e): "Add to calendar" showed on a video booking that was not confirmed yet.
+   - Fixed (f): the call screen /call/<id> showed no picture of yourself before "Call Dr. …"; Near Me shows your own
+     video in the waiting area.
 4. Booking page before and after a visit
 · 5. Home · 6. Medicines, reminders and the alarm · 7. Readings and sugar · 8. Reports, records, emergency card, report
 for my doctor, download my data · 9. Doctor chat and doctor checks · 10. Ask AI, health check, body map, teeth check ·
