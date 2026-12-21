@@ -111,11 +111,21 @@ for u, want in {"/dose": ("/", "Home"), "/recordings": ("/", "Home"), "/rx-pairs
                 "/clinic/settings": ("/", "Home"), "/chat": ("/", "Home")}.items():
     bl = backs(G(o1, u).text)
     check(f"owner {u}: ← {want[1]}", bl == [want], bl)
-# booking pages and lists: nothing added (the owner hears about booking-page changes first)
-for u in ("/visits", "/telehealth", "/booking/3", "/booking/2", "/doctors/anil", "/scans", "/scans?kind=ultrasound"):
-    check(f"booking page {u}: no back link added", 'class="link back"' not in G(p1, u).text)
-for u in ("/manage", "/notes/3/write"):
+# booking pages and lists: the owner said yes on 2026-12-21 ("Add the back link and rename Visits to My bookings")
+for u, want in {"/visits": ("/doctor", "Doctor"), "/telehealth": ("/doctor", "Doctor"), "/telehealth?doc=sid": ("/doctor", "Doctor"),
+                "/booking/3": ("/visits", "My bookings"), "/booking/2": ("/visits", "My bookings"), "/booking/1": ("/visits", "My bookings"),
+                "/doctors/anil": ("/doctors", "Our doctors"), "/doctors/sid": ("/doctors", "Our doctors"),
+                "/scans": ("/doctor", "Doctor"), "/scans?kind=ultrasound": ("/doctor", "Doctor")}.items():
+    bl = backs(G(p1, u).text)
+    check(f"booking page {u}: ← {want[1]}", bl == [want], bl)
+check("owner /manage: ← Home", backs(G(o1, "/manage").text) == [("/", "Home")])
+for u in ("/notes/3/write", "/doctors/anil/edit"):
     check(f"owner {u}: no back link added", 'class="link back"' not in G(o1, u).text)
+check("receipt: no back link added", 'class="link back"' not in G(p1, "/booking/3/receipt").text)
+check("signed out doctor page: no back link", 'class="link back"' not in G(s(), "/doctors/anil").text)
+v = G(p1, "/visits").text
+check("/visits is called My bookings (heading and browser tab)", "<title>My bookings · AK Healthcare</title>" in v and ">Visits<" not in v)
+check("/visits: the bookings card is Upcoming", "<h3>Upcoming</h3>" in v)
 for u in ("/", "/doctor", "/health", "/helper", "/account", "/find", "/language", "/chat/d/anil"):
     check(f"{u}: no back link", 'class="link back"' not in G(p1, u).text)
 check("signed out pages: no back link", 'class="link back"' not in G(s(), "/about").text and 'class="link back"' not in G(s(), "/aftercare/rct").text)

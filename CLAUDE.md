@@ -337,16 +337,19 @@ technical jargon in progress messages (the owner could not follow "the booking r
   it appears on /find by itself when it is a row of a hub; add search words to `KEYS`.
 - **Back link** `← <parent>` at the top of inner pages (`back()`, hooked in `A.page()` as `A.BACK_LINK`; `parent()`:
   sub-pages via `SUB`, owners' clinic tools → Home, Doctor-tab rows → Doctor, My health rows → their group page, Me
-  rows (`ME_PATHS`) → Me, else the tab). **Not on booking pages or booking lists** (/booking/*, /visits, /telehealth,
-  /manage, /doctors/<key> with its time picker, /scans) until the owner says yes; not on tab pages, gates, calls, chats
-  (they have their own ←), the notes writer, or pages that already have a Back link. Signed-in pages only.
+  rows (`ME_PATHS`) → Me, else the tab). **Booking pages and lists too since 2026-12-21** (owner: "Add the back link
+  and rename Visits to My bookings"): /booking/<id> → My bookings, /visits, /telehealth and /scans → Doctor,
+  /doctors/<key> → Our doctors, /manage → Home (`SUB` + `NO_BACK`). Not on the "Check your booking" step (its Change
+  button goes back with the choice kept), receipts, tab pages, gates, calls, chats (they have their own ←), the notes
+  writer, the doctor-profile editor, or pages that already have a Back link. Signed-in pages only.
 - **Smaller labelled lists**: the Doctor tab's 11 rows are 4 groups (`ak_home.doctor_groups()`: Your visits, Talk to
   your doctor, At Kapoor Clinic, Read and learn; the Book card and upcoming card above are unchanged); My records'
   10 rows are 3 parts (`ak_home.GROUP_SPLIT`: For your doctor, Papers and IDs, Plans and downloads). The Me rows are
   `A.me_groups()` and the clinic rows `ak_home.clinic_groups()`, shared by their pages and /find.
-- To ask the owner (bookings rule): a back link on the booking pages and lists; the /visits heading says "Visits"
-  while every link calls it "My bookings".
-- Test: `tests/test_find.py` (123, incl. `find_pw.js`: typing on Home, the 🔍, bp/dawa/X-RAY/two words/nothing found,
+- **/visits is called "My bookings"** (owner 2026-12-21; heading and browser tab; it said "Visits" while every link
+  called it My bookings); its bookings card is now "Upcoming" ("No upcoming bookings." when only past ones), and the
+  cancelled booking's button says "Back to My bookings".
+- Test: `tests/test_find.py` (131, incl. `find_pw.js`: typing on Home, the 🔍, bp/dawa/X-RAY/two words/nothing found,
   Hindi typing, and a Hindi scan of /find, /doctor, /health/records, /water). (/water's day labels got Hindi on 21 Dec.)
 
 ## 📅 Medicine times in the phone's own calendar (improvement run 2026-12-21; idea from the new HMG app's calendar sync) — `ak_medcal.py`

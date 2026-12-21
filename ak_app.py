@@ -1540,8 +1540,8 @@ def visits_page():
  '<button class="btn">Book this time</button></form>'
  )
  mine_card = ""
- if live or old:
-  mine_card = '<div class="card"><h3>My bookings</h3>' + "".join(brow(b) for b in live) + (
+ if live or old:  # the page itself is "My bookings" since 2026-12-21, so this card is "Upcoming"
+  mine_card = '<div class="card"><h3>Upcoming</h3>' + ("".join(brow(b) for b in live) or '<p class="muted">No upcoming bookings.</p>') + (
  '<div class="lbl" style="margin-top:6px">Past and cancelled</div>' + "".join(brow(b) for b in old[:8]) if old else ""
  ) + "</div>"
  rec = call_btn(person(care, "main_doctor"), "Call Dr. Anil to book") + video_btn(person(care, "main_doctor"))
@@ -1549,7 +1549,7 @@ def visits_page():
  past_html = "".join(card(a, False) for a in past[:10])
  past_part = '<div class="lbl" style="margin-top:6px">Past</div>' + past_html if past else ""
  body = (
- "<h2>Visits</h2>"
+ "<h2>My bookings</h2>"  # was "Visits"; every link already called it My bookings (owner 2026-12-21)
  + mine_card
  + book
  + '<div class="card"><h3>Fees</h3>' + fee_rows() + f'<div class="muted sm"><span>Video call from outside India:</span> {rupees(INTL_FEE)}. <span>{pay_line()}</span></div><div class="row">{rec}</div></div>'
@@ -1708,7 +1708,7 @@ def booking_page(bid):
  else:
   main = (
  '<div class="card"><h3>This booking is cancelled</h3><p class="muted sm">If you already paid, send the clinic a message and we will sort out your payment.</p>'
- f'<div class="row">{ak_bkchange.new_time_btn(b)}{call_btn(reception, "Call Dr. Anil")}<a class="btn ghost" href="/visits">Back to visits</a></div></div>'
+ f'<div class="row">{ak_bkchange.new_time_btn(b)}{call_btn(reception, "Call Dr. Anil")}<a class="btn ghost" href="/visits">Back to My bookings</a></div></div>'
  )
  if st == "confirmed" or b.get("paid_at"):
   main += ak_chat.booking_chat_button(b) + ak_paylater.chat_note(b)
