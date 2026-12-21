@@ -70,9 +70,12 @@ def auto_cash(b):
         return "no"
 
 
+UPCOMING = "/manage#m-upcoming"
+
+
 def new_visit_push(b):
     push_owners(b, "📅 New clinic visit", f"{b.get('patient_name') or 'A patient'}: {b['doctor']}, {short_when(b)}. "
-                                         f"Will pay {A.rupees(b['amount'])} in cash at reception.")
+                                         f"Will pay {A.rupees(b['amount'])} in cash at reception.", UPCOMING)
 
 
 def money_in(b):
@@ -237,13 +240,13 @@ def cash_card(b):
     if cash_only(b):
         return (
             '<div class="card plc" id="cash"><h3>💵 Pay at the clinic</h3>'
-            '<p class="muted sm"><span>Tap below to confirm your appointment.</span> '
+            '<p class="muted sm"><span>Tap below to confirm your clinic visit.</span> '
             f'<span>Pay in cash at the clinic reception when you come:</span> <b>{A.rupees(b["amount"])}</b></p>'
-            f'<form method="post" action="/booking/{b["id"]}/cash"><button class="btn">✓ Confirm my appointment</button></form></div>'
+            f'<form method="post" action="/booking/{b["id"]}/cash"><button class="btn">✓ Confirm my clinic visit</button></form></div>'
         )
     return (
         '<div class="card plc" id="cash"><h3>💵 Or pay cash at the clinic</h3>'
-        '<p class="muted sm"><span>Tap below and your appointment is confirmed at once.</span> '
+        '<p class="muted sm"><span>Tap below and your clinic visit is confirmed at once.</span> '
         f'<span>Pay in cash at the clinic reception when you come:</span> <b>{A.rupees(b["amount"])}</b></p>'
         f'<form method="post" action="/booking/{b["id"]}/cash"><button class="btn ghost">💵 Pay cash at the clinic</button></form></div>'
     )
@@ -288,9 +291,10 @@ def chip(b):
     return None
 
 
-def push_owners(b, title, body):
+def push_owners(b, title, body, url="/manage#m-confirm"):
+    """A confirmed clinic visit opens the Upcoming list (url=UPCOMING): "To confirm" would say "None." (A3, owner 2026-12-21)."""
     try:
-        A.push_to("owners", {"t": "remind", "tag": f"pl-{b['id']}", "title": title, "body": body, "url": "/manage#m-confirm"}, ttl=3600)
+        A.push_to("owners", {"t": "remind", "tag": f"pl-{b['id']}", "title": title, "body": body, "url": url}, ttl=3600)
     except Exception:
         pass
 
@@ -356,8 +360,8 @@ def booking_cash(bid):
         return A.go(f"/booking/{bid}", "This booking can't be changed to cash now.", True)
     if was == "awaiting_payment":
         push_owners(b, "💵 Cash at the clinic", f"{b.get('patient_name') or 'A patient'}: {b['doctor']}, {short_when(b)}. "
-                                                f"Will pay {A.rupees(b['amount'])} at reception.")
-    return A.go(f"/booking/{bid}", "Your appointment is confirmed. Pay in cash at the clinic reception.")
+                                                f"Will pay {A.rupees(b['amount'])} at reception.", UPCOMING)
+    return A.go(f"/booking/{bid}", "Your clinic visit is confirmed. Pay in cash at the clinic reception.")
 
 
 @app.post("/booking/<int:bid>/money-in")

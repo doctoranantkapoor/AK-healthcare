@@ -103,14 +103,14 @@ check("stored at 11:00 AM India time", at.strftime("%Y-%m-%dT%H:%M") == slot, mi
 r = P(p2, "/book", {"service": "video", "phone": "9876543211", "slot": slot})
 check("a second patient can't take the same time", r.status_code == 303 and r.headers.get("Location") == "/telehealth"
       and "already booked" in flash(r), (r.headers.get("Location"), flash(r)))
-r = P(p2, "/book", {"service": "anil", "phone": "9876543211", "slot": f"{tom}T11:00"})
+r = P(p2, "/book", {"ok": "1", "service": "anil", "phone": "9876543211", "slot": f"{tom}T11:00"})
 check("...not even as a clinic visit with the same doctor", r.headers.get("Location") == "/visits" and "already booked" in flash(r), flash(r))
 r = P(p2, "/book", {"service": "video", "phone": "9876543211", "when": f"{tom}T11:10"})
 check("...nor 10 minutes later with the old box (not one of the 10 times)", "tap a free time" in flash(r), flash(r))
 check("no booking was made for those", len(books()) == n0 + 1, len(books()) - n0)
 r = P(p2, "/book", {"service": "video", "phone": "9876543211", "slot": f"{tom}T11:30"})
 check("the next time (11:30 AM) is fine", "/booking/" in r.headers.get("Location", ""), flash(r))
-r = P(p2, "/book", {"service": "sid", "phone": "9876543211", "slot": slot})
+r = P(p2, "/book", {"ok": "1", "service": "sid", "phone": "9876543211", "slot": slot})
 check("the other doctor at the same time is fine", "/booking/" in r.headers.get("Location", ""), flash(r))
 d = sp(G(p2, "/telehealth").text)
 check("the taken time is greyed for others", slot in d["taken"]["Dr. Anil Kapoor"] and f"{tom}T11:30" in d["taken"]["Dr. Anil Kapoor"]
@@ -134,12 +134,12 @@ for f_, v in (("slot", f"{d3}T11:00"), ("when", f"{d3}T11:00"), ("slot", f"{(dat
     check(f"3 days ahead or later is refused ({f_} {v[:10]})", r.headers.get("Location") == "/telehealth"
           and "tomorrow or the day after" in flash(r), (r.headers.get("Location"), flash(r)))
 check("…and nothing was booked", len(books()) == n1, len(books()) - n1)
-r = P(p1, "/book", {"service": "anil", "phone": "9876543210", "slot": f"{d2}T17:00"})
+r = P(p1, "/book", {"ok": "1", "service": "anil", "phone": "9876543210", "slot": f"{d2}T17:00"})
 check("the day after tomorrow, last time of the day, is fine", "/booking/" in r.headers.get("Location", ""), flash(r))
 check("the database refuses it too", "+ 2 then" in guard and "today, tomorrow or the day after" in guard and guard.index("+ 2 then") > guard.index("is_staff()"))
 check("the database allows only the same 10 times", "(" + ", ".join(f"'{h:02d}:{m:02d}'" for h, m in ak_slots.TIMES) + ")" in " ".join(guard.split())
       and guard.index("'11:00'") > guard.index("is_staff()"))
-r = P(p1, "/book", {"service": "anil", "phone": "9876543210", "when": f"{d2}T09:00"})
+r = P(p1, "/book", {"ok": "1", "service": "anil", "phone": "9876543210", "when": f"{d2}T09:00"})
 check("the old typed box can't book a morning time either", "tap a free time" in flash(r), flash(r))
 
 # ---------------------------------------------------------------- moving

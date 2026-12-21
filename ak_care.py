@@ -139,8 +139,8 @@ WORDS = (
     ("After-care steps for the patient", "मरीज़ के लिए बाद की देखभाल के निर्देश"),
     ("(optional, up to 4)", "(ज़रूरी नहीं, 4 तक)"),
     ("See", "देखें"),
-    ("They appear under your notes, in English or Hindi, and print with them.",
-     "ये आपके नोट्स के नीचे अंग्रेज़ी या हिंदी में दिखते हैं और उनके साथ प्रिंट होते हैं।"),
+    ("They appear under the prescription, in English or Hindi, and print with it.",
+     "ये पर्चे के नीचे अंग्रेज़ी या हिंदी में दिखते हैं और उसके साथ प्रिंट होते हैं।"),
     ("after-care sheet", "देखभाल का पन्ना"), ("after-care sheets", "देखभाल के पन्ने"),
     ("Care at home after treatment", "इलाज के बाद घर पर देखभाल"),
     ("Steps after a tooth is out, a filling, stitches and more", "दाँत निकलने, फिलिंग, टाँकों और बाकी के बाद के निर्देश"),
@@ -222,7 +222,7 @@ def writer_field(selected, doc):
                    f'<span>{title(k)}</span><a class="link sm" href="/aftercare/{k}" target="_blank" rel="noopener">See</a></label>'
                    for k in order)
     return ('<fieldset class="acpick"><legend><span>After-care steps for the patient</span> <span class="muted sm">(optional, up to 4)</span></legend>'
-            + opts + '<div class="muted sm">They appear under your notes, in English or Hindi, and print with them.</div></fieldset>')
+            + opts + '<div class="muted sm">They appear under the prescription, in English or Hindi, and print with it.</div></fieldset>')
 
 
 WRITER_JS = """<script>(function(){var b=[].slice.call(document.querySelectorAll('input[name=care]'));if(!b.length)return;

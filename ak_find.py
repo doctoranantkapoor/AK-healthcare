@@ -39,7 +39,7 @@ KEYS = {
     "/telehealth": "video call online consult phone from home वीडियो कॉल ऑनलाइन",
     "/doctors": "doctor anil siddharth dentist profile qualifications डॉक्टर",
     "/visits": "booking bookings appointment appointments cancel change time बुकिंग अपॉइंटमेंट",
-    "/notes": "prescription parcha parchi rx visit notes पर्चा पर्ची",
+    "/notes": "prescription prescriptions parcha parchi rx visit notes doctor notes पर्चा पर्ची नुस्खा",
     "/report": "summary print readings for doctor रिपोर्ट",
     "/call-test": "camera microphone mic speaker कैमरा माइक",
     "/chat": "message messages chat ask doctor मैसेज चैट",
@@ -154,51 +154,122 @@ def _key(href):
     return KEYS.get(href) or KEYS.get(href.split("?")[0].split("#")[0], "")
 
 
-def row(it):
+def row(it, extra=False):
     href, d, title, line = it[:4]
-    k = _key(href)
+    k = it[4] if extra and len(it) > 4 else _key(href)
     kd = ' data-k="' + A.esc(k) + '"' if k else ""
-    return (f'<a class="mrow" href="{href}"{kd}><span class="mi">{ico(d)}</span>'
+    cls, hid = ("mrow fxr", " hidden") if extra else ("mrow", "")  # extra rows show only while typing
+    return (f'<a class="{cls}" href="{href}"{kd}{hid}><span class="mi">{ico(d)}</span>'
             f'<span class="mt"><b>{title}</b><small>{line}</small></span><span class="chev" aria-hidden="true"></span></a>')
 
 
+# Owner 2026-12-21: "डॉक्टर्स लिख रहा हूँ तो डॉक्टर्स वाला पेज, ये सारे ऑप्शंस उसमें आ जाने चाहिए ... जो भी सर्च करूँ हमारे ऐप में
+# वो आ जाना चाहिए। उसमें केवल एक ही पेज की चीज़ें नहीं आनी चाहिए।" So the search also finds things INSIDE pages (each doctor,
+# booking with each doctor, X-ray or ultrasound, help answers, after-care sheets, our doctors' articles), shown only while
+# typing, and "doctors" finds every "doctor" row (plural or singular, English or Hindi: `fm()` in MATCH_JS).
+def extras():
+    import ak_care
+    out = [
+        ("/doctors/anil", H.I_DOCTOR, "Dr. Anil Kapoor", "Doctor · fees, free times and booking", "doctor doctors anil kapoor md medicine डॉक्टर अनिल"),
+        ("/doctors/sid", H.I_DOCTOR, "Dr. Siddharth Kapoor", "Dentist · fees, free times and booking", "doctor doctors dentist teeth siddharth डॉक्टर सिद्धार्थ दांत"),
+        ("/visits?service=anil#book", A.I_CLINIC, "Clinic visit with Dr. Anil Kapoor", "Book a time at Kapoor Clinic", "doctor booking appointment डॉक्टर बुकिंग"),
+        ("/visits?service=sid#book", A.I_CLINIC, "Clinic visit with Dr. Siddharth Kapoor", "Book a time at Kapoor Clinic", "doctor dentist teeth booking appointment डॉक्टर बुकिंग दांत"),
+        ("/telehealth?doc=sid", H.I_VIDEO, "Video call with Dr. Siddharth Kapoor", "From home, at the time you book", "doctor dentist online डॉक्टर वीडियो कॉल"),
+        ("/scans?kind=xray#book", __import__("ak_scans").I_SCANS, "Book an X-ray", "At Kapoor Clinic · pay in cash at the clinic", "xray x-ray x ray एक्स-रे"),
+        ("/scans?kind=ultrasound#book", __import__("ak_scans").I_SCANS, "Book an ultrasound", "At Kapoor Clinic · pay in cash at the clinic", "ultrasound sonography अल्ट्रासाउंड"),
+        ("tel:112", H.I_HEART, "Call 112", "Emergency: ambulance, police or fire", "emergency ambulance इमरजेंसी एम्बुलेंस"),
+    ]
+    out += [("/help", H.I_HELP, q, "Help · a quick answer", "help faq मदद") for q, _ in A.HELP_FAQ]
+    out += [(f"/aftercare/{k}", s[2], s[0][0], s[1][0], "after care treatment देखभाल") for k, s in ak_care.SHEETS.items()]
+    try:
+        arts = A.db_get("articles", status="eq.published", select="id,title", order="published_at.desc.nullslast", limit="30")
+    except Exception:
+        arts = []
+    out += [(f"/articles/{a['id']}", H.I_BOOK, A.esc(a["title"]), "Health article by our doctors", "article read लेख") for a in arts]
+    return out
+
+
+# word matching shared by /find and the Home box: "doctors" also finds "doctor", "medicines" "medicine", डॉक्टरों डॉक्टर
+MATCH_JS = """function n(s){return(s||'').toLowerCase().replace(/\\s+/g,' ').trim()}
+var SUF=['इयाँ','इयों','ियाँ','ियों','याँ','ों','ें','एँ','ओं'];
+function fm(x){var f=[x];if(x.length>3){if(/ies$/.test(x))f.push(x.slice(0,-3)+'y');else if(/es$/.test(x))f.push(x.slice(0,-2));if(/s$/.test(x))f.push(x.slice(0,-1))}
+SUF.forEach(function(s){if(x.length>s.length+1&&x.slice(-s.length)===s)f.push(x.slice(0,-s.length))});return f}
+function hit(h,w){return w.every(function(x){return fm(x).some(function(y){return h.indexOf(y)>=0})})}
+function hay(r){return n(r.textContent+' '+(r.getAttribute('data-k')||'')+' '+r.getAttribute('href'))}"""
+
 FIND_JS = """<script>(function(){var q=document.getElementById('fq'),no=document.getElementById('fnone');if(!q)return;
-var R=[].slice.call(document.querySelectorAll('.fgrp .mrow'));function n(s){return(s||'').toLowerCase().replace(/\\s+/g,' ').trim()}
-function run(){var w=n(q.value).split(' ').filter(Boolean),any=0;R.forEach(function(r){var h=n(r.textContent+' '+(r.getAttribute('data-k')||'')+' '+r.getAttribute('href')),
-ok=w.every(function(x){return h.indexOf(x)>=0});r.hidden=!ok;if(ok)any++});
+""" + MATCH_JS + """
+var R=[].slice.call(document.querySelectorAll('.fgrp .mrow'));
+function run(){var w=n(q.value).split(' ').filter(Boolean),any=0;R.forEach(function(r){var ok=w.length?hit(hay(r),w):!r.classList.contains('fxr');r.hidden=!ok;if(ok)any++});
 document.querySelectorAll('.fgrp').forEach(function(s){s.hidden=!s.querySelector('.mrow:not([hidden])')});no.hidden=any>0;
 try{history.replaceState(null,'',w.length?'/find?q='+encodeURIComponent(q.value):'/find')}catch(e){}}
 q.addEventListener('input',run);q.addEventListener('search',run);document.addEventListener('akl',run);
 q.form&&q.form.addEventListener('submit',function(e){e.preventDefault();q.blur()});if(q.value)run();})();</script>"""
 
 
+def sections(frag=False):
+    """Every group, then "More in the app" (the extra rows; on the page they show only while typing)."""
+    out = "".join(f'<section class="fgrp">{H.sec(t)}<div class="card mlist">{"".join(row(it) for it in items)}</div></section>'
+                  for t, items in groups())
+    ex = "".join(row(it, True) for it in extras())
+    if frag:  # the Home box's copy: nothing hidden, it is filtered there
+        ex = ex.replace(" hidden>", ">")
+    return out + f'<section class="fgrp fx"{"" if frag else " hidden"}>{H.sec("More in the app")}<div class="card mlist">{ex}</div></section>'
+
+
 @app.get("/find")
 @A.authed
 def find_page():
     q = (request.args.get("q") or "")[:60]
+    if request.args.get("frag"):  # the rows only, for the Home box (loaded when it is first tapped)
+        r = A.make_response(sections(True))
+        r.headers["Cache-Control"] = "private, no-store"
+        return r
     body = (
         "<h2>Find anything</h2><p class=\"muted\">Every part of the app in one list. Type a word to find it.</p>"
         '<form class="fbox" role="search" action="/find" method="get">'
         f'<label class="sr" for="fq">Find anything</label><span class="fi">{ico(I_FIND)}</span>'
-        f'<input type="search" id="fq" name="q" value="{A.esc(q)}" placeholder="Type a word, like medicine or BP" '
+        f'<input type="search" id="fq" name="q" value="{A.esc(q)}" placeholder="Type a word, like doctor, medicine or BP" '
         'autocomplete="off" enterkeyhint="search" maxlength="60"></form>'
         '<div class="card" id="fnone" hidden><p><b>Nothing found for this word.</b></p>'
         '<p class="muted sm">Try another word, or ask your question.</p><div class="row">'
         '<a class="btn" href="/helper">Ask a health question</a><a class="btn ghost" href="/feedback">Tell the clinic what you were looking for</a></div></div>'
-        + "".join(f'<section class="fgrp">{H.sec(t)}<div class="card mlist">{"".join(row(it) for it in items)}</div></section>'
-                  for t, items in groups())
+        + sections()
         + '<p class="muted sm">In an emergency, call 112. Do not wait for an appointment.</p>'
     )
     return A.page(body, None, True, FIND_JS)
 
 
+# Home: results right under the box while typing (up to 8, rows whose name has the word first), "See all results" opens
+# Find anything. The rows come from /find?frag=1 the first time the box is tapped, so Home itself stays as fast as before.
+HOME_JS = """<script>(function(){var q=document.getElementById('hq'),box=document.getElementById('hres'),hold=document.getElementById('hall');if(!q||!box)return;
+""" + MATCH_JS + """
+var all=null,busy=0;
+function load(cb){if(all){cb();return}if(busy)return;busy=1;fetch('/find?frag=1',{credentials:'same-origin'}).then(function(r){return r.ok?r.text():''})
+.then(function(t){hold.innerHTML=t;all=[].slice.call(hold.querySelectorAll('.mrow'));busy=0;setTimeout(cb,0)}).catch(function(){busy=0})}
+function item(href,b,s){var a=document.createElement('a');a.className='mrow hmore';a.href=href;var m=document.createElement('span');m.className='mt';
+var x=document.createElement('b');x.textContent=b;m.appendChild(x);if(s){var y=document.createElement('small');y.textContent=s;m.appendChild(y)}a.appendChild(m);
+var c=document.createElement('span');c.className='chev';a.appendChild(c);return a}
+function run(){var v=q.value,w=n(v).split(' ').filter(Boolean);if(!w.length){box.hidden=true;box.innerHTML='';return}
+load(function(){w=n(q.value).split(' ').filter(Boolean);if(!w.length)return;var seen={},m=[];
+all.forEach(function(r){var k=r.getAttribute('href');if(seen[k]||!hit(hay(r),w))return;seen[k]=1;m.push([hit(n(r.querySelector('b').textContent),w)?0:1,m.length,r])});
+m.sort(function(a,b){return a[0]-b[0]||a[1]-b[1]});box.innerHTML='';
+m.slice(0,8).forEach(function(x){var c=x[2].cloneNode(true);c.hidden=false;box.appendChild(c)});
+box.appendChild(m.length?item('/find?q='+encodeURIComponent(q.value),'See all results'):item('/helper','Nothing found for this word.','Ask a health question'));
+box.hidden=false})}
+q.addEventListener('input',run);q.addEventListener('search',run);q.addEventListener('focus',function(){load(function(){})});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!box.hidden){box.hidden=true}});})();</script>"""
+
+
 def home_box():
     """Home: a search box right under the "Good evening, <name>" block (owner 2026-12-20: "उस पूरे ब्लॉक के नीचे आए
-    फाइंड एनीथिंग"). Typing a word and pressing search opens Find anything with that word."""
+    फाइंड एनीथिंग"). Results show under it while typing; pressing search opens Find anything with that word."""
     return ('<form class="fbox fhome" role="search" action="/find" method="get">'
             f'<label class="sr" for="hq">Find anything</label><span class="fi">{ico(I_FIND)}</span>'
-            '<input type="search" id="hq" name="q" placeholder="Find anything, like medicine or BP" '
-            'autocomplete="off" enterkeyhint="search" maxlength="60"></form>')
+            '<input type="search" id="hq" name="q" placeholder="Find anything, like doctor, medicine or BP" '
+            'autocomplete="off" enterkeyhint="search" maxlength="60" aria-controls="hres"></form>'
+            '<div class="card mlist hres" id="hres" aria-label="Found in the app" hidden></div><div id="hall" hidden></div>'
+            + HOME_JS)
 
 
 def find_btn(path):
@@ -209,12 +280,12 @@ def find_btn(path):
 
 
 # ------------------------------------------------------------------ the back link
-NO_BACK = {"/", "/doctor", "/health", "/helper", "/account", "/find", "/visits", "/telehealth", "/manage", "/scans",
+NO_BACK = {"/", "/doctor", "/health", "/helper", "/account", "/find", "/visits", "/telehealth", "/manage", "/scans", "/book",
            "/my-place", "/ai-agree", "/lock", "/login", "/reset", "/forgot", "/language", "/lang-pick"}
 NO_BACK_START = ("/booking/", "/call/", "/j/", "/meds/alarm", "/health/", "/lock", "/manage/", "/doctors/", "/scans/",
                  "/notes/", "/chat/") + ("/textsize/", "/lang/")  # a chat has its own "←" back to the chats
 SUB = (  # inner pages under a list (regex on the path → parent, parent's name)
-    (r"/notes/\d+", "/notes", "Doctor's notes"),
+    (r"/notes/\d+", "/notes", "Doctor's prescription"),
     (r"/aftercare/[\w-]+", "/aftercare", "Care at home after treatment"),
     (r"/articles/(?:\d+|new)(?:/edit)?", "/articles", "Health articles"),
     (r"/checks/\d+", "/checks", "Doctor checks"),
@@ -300,6 +371,7 @@ A.CSS_PARTS.append("""
 .fbox input:focus{border-color:#8E1C42;outline:3px solid rgba(142,28,66,.18)}
 .fgrp[hidden],.fgrp .mrow[hidden]{display:none!important}
 .fbox.fhome{margin:14px 0 4px}.fhome input{box-shadow:0 2px 10px rgba(92,16,41,.06)}
+.hres{margin:4px 0 10px}.hres[hidden]{display:none!important}.hres .hmore .mt{padding-left:4px}.hres .hmore b{color:#8E1C42}
 .card[id]{scroll-margin-top:76px}
 .row.noprint>.link.back{font-weight:700}
 """)
@@ -309,6 +381,21 @@ HI_PAIRS = (
     ("Every part of the app in one list. Type a word to find it.", "ऐप की हर चीज़ एक लिस्ट में। ढूँढने के लिए कोई शब्द लिखें।"),
     ("Type a word, like medicine or BP", "कोई शब्द लिखें, जैसे दवा या बीपी"),
     ("Find anything, like medicine or BP", "कुछ भी ढूँढें, जैसे दवा या बीपी"),
+    # 2026-12-21: the search finds things inside pages too
+    ("Type a word, like doctor, medicine or BP", "कोई शब्द लिखें, जैसे डॉक्टर, दवा या बीपी"),
+    ("Find anything, like doctor, medicine or BP", "कुछ भी ढूँढें, जैसे डॉक्टर, दवा या बीपी"),
+    ("More in the app", "ऐप में और"),
+    ("See all results", "सारे नतीजे देखें"),
+    ("Doctor · fees, free times and booking", "डॉक्टर · फीस, खाली समय और बुकिंग"),
+    ("Dentist · fees, free times and booking", "दाँतों के डॉक्टर · फीस, खाली समय और बुकिंग"),
+    ("Book a time at Kapoor Clinic", "कपूर क्लिनिक में समय बुक करें"),
+    ("Book an X-ray", "एक्स-रे बुक करें"),
+    ("Book an ultrasound", "अल्ट्रासाउंड बुक करें"),
+    ("At Kapoor Clinic · pay in cash at the clinic", "कपूर क्लिनिक में · पैसे क्लिनिक पर नकद दें"),
+    ("Call 112", "112 पर कॉल करें"),
+    ("Emergency: ambulance, police or fire", "इमरजेंसी: एम्बुलेंस, पुलिस या फ़ायर"),
+    ("Help · a quick answer", "मदद · छोटा सा जवाब"),
+    ("Health article by our doctors", "हमारे डॉक्टरों का सेहत का लेख"),
     ("Nothing found for this word.", "इस शब्द से कुछ नहीं मिला।"),
     ("Try another word, or ask your question.", "कोई और शब्द लिखें, या अपना सवाल पूछें।"),
     ("Tell the clinic what you were looking for", "क्लिनिक को बताएँ कि आप क्या ढूँढ रहे थे"),

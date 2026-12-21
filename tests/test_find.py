@@ -35,12 +35,13 @@ t = r.text
 check("Find anything opens for a patient", r.status_code == 200 and "<h1>Find anything</h1>" in t, r.status_code)
 check("signed out: sent to sign in", G(s(), "/find").status_code in (302, 303))
 check("search box with a label and a hint", 'id="fq"' in t and '<label class="sr" for="fq">Find anything</label>' in t
-      and 'placeholder="Type a word, like medicine or BP"' in t and 'role="search"' in t)
+      and 'placeholder="Type a word, like doctor, medicine or BP"' in t and 'role="search"' in t)
 h1 = hrefs(t)
 check("every place is listed once", len(h1) == len(set(h1)), [x for x in h1 if h1.count(x) > 1])
 check("more than 50 places for a patient", len(h1) > 50, len(h1))
 want = ["See a doctor", "Talk to your doctor", "At Kapoor Clinic", "Read and learn", "Ask AI", "Every day", "Body and mind",
-        "Something wrong?", "Check yourself", "My records", "My account", "Settings", "Help and privacy", "About us and rules"]
+        "Something wrong?", "Check yourself", "My records", "My account", "Settings", "Help and privacy", "About us and rules",
+        "More in the app"]  # extra places shown only while typing (21 Dec)
 check("patient groups, in order", heads(t) == want, heads(t))
 check("patients see no clinic rows", not {"/manage", "/dose", "/recordings", "/rx-pairs"} & set(h1), set(h1) & {"/manage", "/dose"})
 check("'Nothing found' card is there but hidden", '<div class="card" id="fnone" hidden>' in t and 'href="/helper"' in t)
@@ -76,7 +77,7 @@ for who, sess in (("patient", p1), ("owner", o1), ("reception", s1)):
     end = hm.find("</div>", hm.find("Emergency · 112"))
     check(f"Home ({who}): Find anything right under the greeting block", 0 < gi < end < fi and hm[end + 6:fi] == "", (gi, end, fi))
     check(f"Home ({who}): it searches on Find anything", 'action="/find" method="get"' in hm[fi:fi + 200] and 'name="q"' in hm[fi:fi + 600]
-          and 'placeholder="Find anything, like medicine or BP"' in hm)
+          and 'placeholder="Find anything, like doctor, medicine or BP"' in hm)
     check(f"Home ({who}): no second 🔍 in the header", 'class="fbtn"' not in hm[:hm.find("</header>")])
 hm = G(o1, "/").text
 check("owners: the box comes before the Clinic list", 0 < hm.find('class="fbox fhome"') < hm.find("Clinic · Patients"))
@@ -169,7 +170,7 @@ check("browser: /find?q=receipt opens filtered", R.get("q") == ["/payments"], R.
 check("browser: tapping a found row opens it", R.get("tap") == "/payments", R.get("tap"))
 check("browser, Hindi: 'दवा' finds My medicines", "/meds" in (R.get("hi") or []), R.get("hi"))
 check("browser, Hindi: 'बीपी' finds My readings", "/vitals" in (R.get("hiBp") or []), R.get("hiBp"))
-check("browser, Hindi: the hint is in Hindi", R.get("hiPh") == "कोई शब्द लिखें, जैसे दवा या बीपी", R.get("hiPh"))
+check("browser, Hindi: the hint is in Hindi", R.get("hiPh") == "कोई शब्द लिखें, जैसे डॉक्टर, दवा या बीपी", R.get("hiPh"))
 
 # ---------------------------------------------------------------- Hindi
 dd = hidict()

@@ -80,7 +80,7 @@ day = (datetime.now(IST) + timedelta(days=2)).date()
 
 def book(sess, service, phone="9876543210"):
     n0 = len(writes())
-    r = P(sess, "/book", {"service": service, "phone": phone, "when": f"{day}T11:00"})  # one of the 10 times (owner 2026-12-14)
+    r = P(sess, "/book", {"ok": "1", "service": service, "phone": phone, "when": f"{day}T11:00"})  # one of the 10 times (owner 2026-12-14)
     rows = [x["body"] for x in writes()[n0:] if x["table"] == "bookings" and x["method"] == "POST"]
     return r, (rows[-1] if rows else {})
 

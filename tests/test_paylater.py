@@ -272,8 +272,8 @@ check("then 'I have called' says pick a new time", PL.CALLED_LATE in toast(p2, r
 # (owner 2026-12-15: "Delete online payment from appointment of clinic visit")
 t = G(p1, "/booking/2").text  # harness booking 2: an older clinic visit that was never confirmed
 check("unconfirmed clinic visit: one button, pay at the clinic", "💵 Pay at the clinic" in t and 'action="/booking/2/cash"' in t
-      and "✓ Confirm my appointment" in t)
-check("cash card: how much, paid at reception", "Tap below to confirm your appointment." in t
+      and "✓ Confirm my clinic visit" in t)
+check("cash card: how much, paid at reception", "Tap below to confirm your clinic visit." in t
       and "Pay in cash at the clinic reception when you come:" in t and "₹250" in t)
 check("no online payment on a clinic visit", 'id="cfbtn"' not in t and "Pay by UPI" not in t and "Pay online now" not in t
       and "I have paid" not in t and "Pay exactly" not in t, t[t.find("Pay"):t.find("Pay") + 200])
@@ -290,7 +290,7 @@ check("someone else can't confirm it", "Booking not found." in toast(p2, P(p2, "
 check("a video booking can't use it", "Booking not found." in toast(p2, P(p2, f"/booking/{v2}/cash")))
 clear_pushes()
 r = P(p1, "/booking/2/cash")
-check("confirm: confirmed now, pay at reception", "Your appointment is confirmed. Pay in cash at the clinic reception." in toast(p1, r))
+check("confirm: confirmed now, pay at reception", "Your clinic visit is confirmed. Pay in cash at the clinic reception." in toast(p1, r))
 b = bk(2)
 check("confirmed + pay later, not paid", b["status"] == "confirmed" and b.get("pay_later") is True and not b.get("paid_at"), b)
 pu = [x for x in pushes() if x.get("who") == "owners" and "Cash at the clinic" in x.get("title", "")]
@@ -298,7 +298,7 @@ check("owners hear about it", len(pu) == 1 and "₹250" in pu[0]["body"], pushes
 P(p1, "/booking/2/cash")
 check("pressing again: no second push", len([x for x in pushes() if "Cash at the clinic" in x.get("title", "")]) == 1)
 t = G(p1, "/booking/2").text
-check("patient page: pay in cash at reception", "💵 Pay in cash at the clinic reception:" in t and "Your appointment is confirmed" in t)
+check("patient page: pay in cash at reception", "💵 Pay in cash at the clinic reception:" in t and "Your clinic visit is confirmed" in t)
 check("steps: Booked, Confirmed, Visit, Paid", re.search(r"Booked.*Confirmed.*Visit.*Paid", t, re.S) is not None)
 check("no confirm card and no pay card any more", "Confirm my appointment" not in t and 'id="cfbtn"' not in t and "Pay by UPI" not in t)
 check("no receipt yet", "/booking/2/receipt" not in t)
@@ -319,16 +319,16 @@ check("receipt says paid to the clinic", "Paid to the clinic" in G(p1, "/booking
 
 # a new clinic visit is confirmed the moment it is booked
 clear_pushes()
-r = P(p1, "/book", {"service": "anil", "phone": "9876543210", "slot": f"{d2}T16:00"})
+r = P(p1, "/book", {"ok": "1", "service": "anil", "phone": "9876543210", "slot": f"{d2}T16:00"})
 a2 = int(re.search(r"/booking/(\d+)", r.headers["Location"]).group(1))
-check("booking a clinic visit: confirmed at once, pay at the clinic", "Your appointment is confirmed. Pay in cash at the clinic reception." in toast(p1, r))
+check("booking a clinic visit: confirmed at once, pay at the clinic", "Your clinic visit is confirmed. Pay in cash at the clinic reception." in toast(p1, r))
 b = bk(a2)
 check("new clinic visit: confirmed + pay later + not paid", b["status"] == "confirmed" and b.get("pay_later") is True and not b.get("paid_at"), b)
 pu = [x for x in pushes() if x.get("who") == "owners" and "New clinic visit" in x.get("title", "")]
 check("owners hear about the new clinic visit", len(pu) == 1 and "₹1,000" in pu[0]["body"] and "cash" in pu[0]["body"], pushes())
 t = G(p1, f"/booking/{a2}").text
-check("new clinic visit page: confirmed, pay in cash, no pay card", "Your appointment is confirmed" in t and "💵 Pay in cash at the clinic reception:" in t
-      and "Confirm my appointment" not in t and 'id="cfbtn"' not in t and "Pay by UPI" not in t)
+check("new clinic visit page: confirmed, pay in cash, no pay card", "Your clinic visit is confirmed" in t and "💵 Pay in cash at the clinic reception:" in t
+      and "Confirm my clinic visit" not in t and 'id="cfbtn"' not in t and "Pay by UPI" not in t)
 # staff confirming a clinic visit that was never confirmed: cash at the clinic, not "paid"
 setb(a2, status="awaiting_payment", pay_later=False)
 m = G(s1, "/manage").text
@@ -340,7 +340,7 @@ check("staff confirm: confirmed, pays cash later", "Appointment confirmed" in to
       and not b.get("paid_at"), b)
 # past and taken (an unconfirmed clinic visit)
 setb(a2, status="awaiting_payment", pay_later=False, created_at=(datetime.now(timezone.utc) - timedelta(minutes=31)).isoformat())
-P(p2, "/book", {"service": "anil", "phone": "9876543211", "slot": f"{d2}T16:00"})
+P(p2, "/book", {"ok": "1", "service": "anil", "phone": "9876543211", "slot": f"{d2}T16:00"})
 r = P(p1, f"/booking/{a2}/cash")
 check("confirm after someone else took the time: pick a new time", A.LATE_MSG in toast(p1, r) and bk(a2)["status"] == "awaiting_payment")
 setb(a2, starts_at=(datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat())
@@ -353,8 +353,8 @@ check("/telehealth: 'Book the video call' (not 'Continue to payment')", "Book th
 check("/telehealth: how it works says call the clinic, no paying in the app",
       "After booking, call the clinic and ask them to confirm your video call. Then tap Online payment and the clinic sends you a QR code on WhatsApp." in t)
 t = G(p1, "/visits").text
-check("/visits: 'Book this time', confirmed at once, cash at the clinic", "Book this time" in t
-      and "Your appointment is confirmed at once. Pay in cash at the clinic when you come." in t
+check("/visits: 'Book this time', check then confirm, cash at the clinic", "Book this time" in t
+      and "Check the details on the next page, then confirm. Pay in cash at the clinic when you come." in t
       and "pay online" not in t.lower().replace("video call: call the clinic to confirm, then pay online.", ""))
 check("/visits fees card", "Clinic visit: pay in cash at the clinic. Video call: call the clinic to confirm, then pay online." in t)
 CT = "Clinic visit: confirmed at once, pay in cash at the clinic when you come. Video call: after booking, call the clinic to confirm it, then pay online."
@@ -379,7 +379,7 @@ check("Hindi uses the owner's words", d.get(h("“Please confirm my video call.�
 check("no 'खाता' and no hard words", not any(w in v for v in (d.get(h(en), "") for en, _ in PL.HI_PAIRS) for w in ("खाता", "भुगतान", "परामर्श")))
 r = P(p2, "/book", {"service": "video", "phone": "9876543211", "slot": f"{d2}T12:00"})
 v3 = int(re.search(r"/booking/(\d+)", r.headers["Location"]).group(1))
-r = P(p1, "/book", {"service": "sid", "phone": "9876543210", "slot": f"{d2}T12:30"})
+r = P(p1, "/book", {"ok": "1", "service": "sid", "phone": "9876543210", "slot": f"{d2}T12:30"})
 a3 = int(re.search(r"/booking/(\d+)", r.headers["Location"]).group(1))
 js = os.path.join(os.path.dirname(os.path.abspath(__file__)), "clinic_hi.js")
 out = subprocess.run(["node", js], capture_output=True, text=True, timeout=240,

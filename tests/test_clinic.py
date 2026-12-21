@@ -62,7 +62,7 @@ check("/about says both doctors do video calls (Dr. Siddharth since 13 Dec)",
       "Dr. Anil Kapoor and Dr. Siddharth Kapoor, our dentist, see patients at the clinic and by video call." in ab
       and "sees patients in person." not in ab)
 co = G(anon, "/contact").text
-check("/contact: Dr. Siddharth does video calls too", "Dr. Siddharth Kapoor (dentist): appointments and video calls." in co)
+check("/contact: Dr. Siddharth does video calls too", "Dr. Siddharth Kapoor (dentist): clinic visits and video calls." in co)
 check("/contact links /clinic", 'href="/clinic"' in co)
 dp = G(anon, "/doctors/anil").text
 check("doctor page clinic card links /clinic", 'href="/clinic">X-ray, ultrasound and more at the clinic' in dp)
@@ -76,8 +76,8 @@ b1 = G(p1, "/booking/1").text   # video call
 check("video call booking: no directions button", "Directions to the clinic" not in b1)
 b5 = G(p1, "/booking/5").text   # clinic visit 3 hours ago
 check("past clinic visit: no directions button", "Directions to the clinic" not in b5)
-check("confirmed card: date in its own node and arrive-early line split for Hindi",
-      "<span>Please arrive a little early.</span>" in b3)
+check("confirmed card: date in its own node and come-early line split for Hindi",
+      "<span>Please come 10 minutes early. Bring your old prescriptions and reports.</span>" in b3)
 
 # ---------------------------------------------------------------- speed, menu
 import ak_app as A
