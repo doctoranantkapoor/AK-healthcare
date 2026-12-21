@@ -9,9 +9,10 @@ installed app (no browser back button there), and nothing listed the whole app i
   categories, with a search field) and the NHS App.
 - `back(body)`: "← <the page it belongs to>" at the top of inner pages (NHS design system back link, top left, plain
   words). The parent comes from the hubs: My health groups, the Doctor tab's groups, Me, the owners' Clinic list.
-  NOT on booking pages or booking lists (/booking/*, /visits, /telehealth, /manage, a doctor's own page, /scans): the
-  owner asked to hear about any booking-page change first (2026-12-20). Not on tab pages, gates, calls or the alarm,
-  and not where the page already has a Back link.
+  Since 2026-12-21 (owner: "Add the back link and rename Visits to My bookings") also on the booking pages and lists:
+  a booking → My bookings, My bookings / video call / X-ray and ultrasound → Doctor, a doctor's own page → Our doctors,
+  the clinic's bookings list → Home. Not on the "Check your booking" step (its Change button goes back with the choice
+  kept), receipts, tab pages, gates, calls or the alarm, and not where the page already has a Back link.
 """
 import json
 import re
@@ -280,11 +281,13 @@ def find_btn(path):
 
 
 # ------------------------------------------------------------------ the back link
-NO_BACK = {"/", "/doctor", "/health", "/helper", "/account", "/find", "/visits", "/telehealth", "/manage", "/scans", "/book",
+NO_BACK = {"/", "/doctor", "/health", "/helper", "/account", "/find", "/book",
            "/my-place", "/ai-agree", "/lock", "/login", "/reset", "/forgot", "/language", "/lang-pick"}
 NO_BACK_START = ("/booking/", "/call/", "/j/", "/meds/alarm", "/health/", "/lock", "/manage/", "/doctors/", "/scans/",
                  "/notes/", "/chat/") + ("/textsize/", "/lang/")  # a chat has its own "←" back to the chats
 SUB = (  # inner pages under a list (regex on the path → parent, parent's name)
+    (r"/booking/\d+", "/visits", "My bookings"),  # booking pages: owner said yes 2026-12-21 (only the patient's own)
+    (r"/doctors/(?:anil|sid)", "/doctors", "Our doctors"),
     (r"/notes/\d+", "/notes", "Doctor's prescription"),
     (r"/aftercare/[\w-]+", "/aftercare", "Care at home after treatment"),
     (r"/articles/(?:\d+|new)(?:/edit)?", "/articles", "Health articles"),
@@ -446,6 +449,7 @@ HI_PAIRS = (
     ("Health articles", "सेहत के लेख"),
     ("Doctor checks", "डॉक्टर की जाँच"),
     ("My insurance", "मेरा बीमा"),
+    ("Back to My bookings", "मेरी बुकिंग पर वापस"),
 )
 
 
