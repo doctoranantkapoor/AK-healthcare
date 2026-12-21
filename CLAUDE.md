@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
   ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
   repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
@@ -96,7 +96,11 @@ technical jargon in progress messages (the owner could not follow "the booking r
   alerts), Dr. Sulaiman Al Habib's new HMG app (Saudi, 2026 redesign: appointments and reminders synced into the
   phone's calendar, voice commands), Okadoc (UAE: book in 40 s, "request an earlier time", no-show rule), PlushCare
   (USA, bought by Fabric 4 Dec 2026: messaging, labs), Even (India: routes you to the earliest free doctor, easy
-  follow-ups); news: Aarogya Setu 2.0 with Gemma AI, 2care.ai chronic care on WhatsApp, Samsung Health "Find Care".
+  follow-ups); news: Aarogya Setu 2.0 with Gemma AI, 2care.ai chronic care on WhatsApp, Samsung Health "Find Care";
+  21 Dec 10:43 run: NHS Near Me (Scotland: test call for camera, microphone, speakers and connection, waiting area
+  shows your own video), Marham (Pakistan: "Call Doctor Now", verified profiles, free forum question), Oladoc (Pakistan:
+  instant confirmation, reminder 30 min before; reviews complain doctors don't join), Teladoc (24/7 care, provider app
+  with patient queue and "Patient waiting" push), Manipal Hospitals (bill pay in the app, telemedicine consent step).
   **Detail audit of EVERYTHING (owner 2026-12-20, in Hindi: "compare every small thing ... like the booking thing you
   didn't check and I had to tell you", then "not only booking, everything ... the smallest thing, everything")**: every
   run also walks one journey screen by screen in the fake backend and compares every small detail with 3–5 of the best
@@ -111,7 +115,10 @@ technical jargon in progress messages (the owner could not follow "the booking r
   Oscar Health (built for people who open a health app rarely: the same main actions in several places), Carbon Health,
   Ada (calm, one question at a time), NHS App (WCAG 2.2 AA, booking one step per page, clear add-to-calendar),
   Headspace (warm, friendly, few words per screen, guidance for first-time users), Maven Clinic (price always shown
-  before booking, "Request availability" when no time is free).
+  before booking, "Request availability" when no time is free), Oura (21 Dec: five tabs cut to three, "One Big Thing"
+  for today at the top), Withings (21 Dec: users ask for a simpler dashboard with real numbers and less scrolling).
+  21 Dec look at our pages: one clear card per screen, tabs and hubs fine; the one gap is booking-side (ASK (c): on a
+  call day the Start video call button is low on the booking page and below Health alerts on Home).
 
 ## Kapoor Clinic page (improvement run 2026-12-15) — `ak_clinic.py`
 - The owner's Hindi video says the clinic has X-ray and ultrasound, but the app said nothing about them. `/clinic`
@@ -392,6 +399,24 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - Test: `tests/test_bkcheck.py` (92, incl. `bkcheck_pw.js`: tap a time → check page → confirm, Home "doctors",
   Share text, Hindi scans of the prescription, the writer and the check page).
 
+## Test before your video call: camera, microphone, sound, internet (improvement run 2026-12-21 10:43; idea from the NHS Near Me test call) — `ak_calltest.py`
+- `/call-test` (moved out of `ak_tools.py`; title still "Test camera and microphone", so every link still fits): one
+  tap on **Start the test** checks the **camera** (picture starts; else blocked / busy in another app / none found /
+  no picture), the **microphone** (hears the patient within 12 s, else "We cannot hear you yet") and the **internet**
+  (2 small pings, a 200 KB download and a 100 KB upload to `/api/net-test`, then whether a video connection can be made
+  on this network with the same servers as a real call, `/api/net-test/ice` → `ak_calls.ice_servers()`: no srflx/relay
+  candidate → "Video may be blocked", no RTCPeerConnection → "Video calls not possible here"). **Sound**: "▶ Play a
+  sound" plays a chime made on the phone (WAV, `<audio>`), then "Did you hear the sound?" Yes / No.
+- Each row ends as a green "works" chip, amber warning or red problem, with plain steps under it (`FIX`, from the NHS
+  Near Me troubleshooting guides). After all four: "✓ Everything works. You are ready for your video call." or "Some
+  things need fixing" + "Tell us on Feedback" (no phone number on this page). The last result is kept in localStorage
+  `akct` on the phone only.
+- `/api/net-test` serves random bytes (no-store, max 256 KB) and counts uploaded bytes; it only checks that a sign-in
+  cookie is present (no database trip, so the timing is the network). Nothing is recorded, stored or sent: **no
+  database change**. The booking-page link and the Get-ready checklist are unchanged (bookings rule).
+- Test: `tests/test_calltest.py` (84, incl. `calltest_pw.js` in 5 modes with a fake camera/microphone and a stand-in
+  video connection: good, camera refused, offline, network blocks video, Hindi).
+
 ## Detail audits (owner 2026-12-20: compare EVERY small thing with the world's best health apps)
 Each improvement run takes the next journey not yet done, walks every screen in the fake backend tapping every button,
 and compares each small detail with 3–5 of the best apps. Mark each detail: have it / fixed (date) / ASK (needs the
@@ -426,7 +451,28 @@ owner; booking and appointment changes always need the owner's yes first). Journ
    - Fixed A4: "Please come 10 minutes early. Bring your old prescriptions and reports." on the booking page (Practo, HotDoc).
    - Owner action: no clinic phone/WhatsApp number is saved (Clinic settings), so patients can't call the clinic about
      a clinic visit; Zocdoc, Practo, HotDoc and the NHS App all show the practice's number.
-3. Booking, paying for and joining a video call · 4. Booking page before and after a visit
+3. Booking, paying for and joining a video call — **done 2026-12-21 10:43 run (NHS Near Me, Zocdoc, Doxy.me, Oladoc,
+   Marham, Teladoc)**; walked as tok-p2: /telehealth → Book → call card → I have called → online payment (QR on
+   WhatsApp) → I have paid → wait card → reception's "Payment received" on /manage → confirmed page → call day →
+   Home → /call/<id> → /call-test:
+   - Have: fee and next free time on the doctor choice, call-to-confirm card, payment card with steps, wait card, one-tap
+     reception confirm, "Starts in …", Get-ready checklist, recording notice on the call screen, receipt, add to
+     calendar, test link, Emergency 112 note.
+   - Fixed 2026-12-21: /call-test only showed the camera picture and a microphone bar. NHS Near Me's test call checks
+     camera, microphone, speakers and connection and says what to do when one fails. Now camera, microphone, sound and
+     internet, each with steps to fix it (see "Test before your video call" above).
+   - ASK (a): /telehealth's "My video calls" rows show date, time, fee and status but not the doctor's name (both
+     doctors do video calls now).
+   - ASK (b): the /telehealth page header always says "Video call with Dr. Anil Kapoor", also when Dr. Siddharth is picked.
+   - ASK (c): on the call day "📹 Start video call" sits low on the booking page (inside the confirmed card), not next to
+     "Starts in …" at the top; on Home the upcoming card comes after Health alerts. Zocdoc, Doxy.me and Near Me put
+     "Join" first.
+   - ASK (d): the progress steps go from 5 (Booked, Called, Paid, Confirmed, Video call) to 4 after confirming; "Called"
+     disappears.
+   - ASK (e): "Add to calendar" shows on a video booking that is not confirmed yet.
+   - ASK (f): the call screen /call/<id> shows no picture of yourself before "Call Dr. …"; Near Me shows your own video
+     in the waiting area.
+4. Booking page before and after a visit
 · 5. Home · 6. Medicines, reminders and the alarm · 7. Readings and sugar · 8. Reports, records, emergency card, report
 for my doctor, download my data · 9. Doctor chat and doctor checks · 10. Ask AI, health check, body map, teeth check ·
 11. Daily trackers (water, food, sleep, walking, breathing, periods, mood) · 12. Family, vaccines, insurance ·
@@ -810,9 +856,10 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   rejects symbols (quotes, brackets, colons, dashes, dots) in the Purpose box: use plain words.
   17 Dec: D&B wrote that a relationship manager was assigned to the request and would call within 2 business days.
   18 Dec: the clinic (signed Siddharth Kapoor) emailed the manager with phone numbers and asked when the number comes.
-  20 Dec: no answer yet; a polite follow-up reply was saved as a Gmail DRAFT (reference number, clinic details, "free
-  D-U-N-S for Google Play and the App Store", "any document needed?") for the owner to send. The D-U-N-S is free: if
-  D&B offers a paid plan, it is not needed for Google or Apple.
+  20 Dec: a polite follow-up (reference number, clinic details, "free D-U-N-S for Google Play and the App Store",
+  "any document needed?") was drafted, and the clinic SENT it the same day (13:21 UTC). D&B's service desk replied
+  20 Dec 13:38 UTC: the relationship manager "will connect with you shortly". Nothing newer on 21 Dec. The D-U-N-S is
+  free: if D&B offers a paid plan, it is not needed for Google or Apple.
   **Store mail check** (owner 2026-12-07: "check every day"): since 2026-12-07 the Gmail connector here is the
   **AK Healthcare Gmail itself** (the owner reconnected it; the owner's personal Gmail is no longer visible), so no
   forwarding is needed. Apple's auto-reply for case 103036378714 arrived 2026-12-07; no real answer yet. Each

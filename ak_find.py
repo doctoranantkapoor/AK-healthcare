@@ -41,7 +41,7 @@ KEYS = {
     "/visits": "booking bookings appointment appointments cancel change time बुकिंग अपॉइंटमेंट",
     "/notes": "prescription prescriptions parcha parchi rx visit notes doctor notes पर्चा पर्ची नुस्खा",
     "/report": "summary print readings for doctor रिपोर्ट",
-    "/call-test": "camera microphone mic speaker कैमरा माइक",
+    "/call-test": "camera microphone mic speaker sound volume internet wifi network test कैमरा माइक आवाज़ इंटरनेट नेटवर्क जाँच",
     "/chat": "message messages chat ask doctor मैसेज चैट",
     "/checks": "doctor check ai answer checked जाँच",
     "/care": "care team emergency contact",

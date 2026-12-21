@@ -4444,3 +4444,4 @@ import ak_bklist  # noqa: E402  clearer booking chips (Past / Not confirmed yet)
 import ak_find  # noqa: E402  🔍 Find anything (/find: the whole app in groups, with search) + "← <parent>" on inner pages
 import ak_medcal  # noqa: E402  📅 medicine times in the phone's own calendar (.ics + Google Calendar), on /meds
 import ak_bkcheck  # noqa: E402  "Check your booking" before a clinic visit is confirmed (A1) + "come 10 minutes early" (A4)
+import ak_calltest  # noqa: E402  /call-test: camera, microphone, sound and internet before a video call, with steps to fix each
