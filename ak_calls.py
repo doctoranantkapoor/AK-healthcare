@@ -328,20 +328,23 @@ def stop_owners(cid, body, ttl=60):
 def booking_call_card(b):
     """The card on a confirmed video booking: no links, no phone numbers, just a Start button at the right time."""
     doc = b["doctor"]
-    again = "/telehealth?doc=sid" if "siddharth" in (doc or "").lower() else "/telehealth"
+    again = "/telehealth?doc=sid" if "siddharth" in (doc or "").lower() else "/telehealth?doc=anil"
     when = A.fmt_dt(b["starts_at"])
     opens, closes = call_window(b)
     n = A.now()
     script = ""
+    top = __import__("ak_vcfix").call_day(b)  # the summary card shows the Start button on the call day
     if booking_done(b["id"]):
         action = f'<p class="muted sm">Your consultation is complete. To talk to the doctor again, please book a new video call.</p><div class="row"><a class="btn ghost" href="{again}">Book another video call</a></div>'
     elif n < opens:
         action = f'<div class="row"><button class="btn" type="button" disabled>Start video call</button></div><p class="muted sm"><span>The button turns on at</span> {hhmm(opens)} <span>on the day, 10 minutes before your time. We will also remind you.</span></p>'
+        if top:  # on the call day the button sits at the top of the page, under "Starts in" (owner 2026-12-21, ASK c)
+            action = ""
         wait = (opens - n).total_seconds()
         if wait < 6 * 3600:
             script = f"<script>setTimeout(function(){{location.reload();}},{int(wait * 1000) + 1500});</script>"
     elif n <= closes:
-        action = f'<div class="row"><a class="btn" href="/call/{b["id"]}">📹 Start video call</a></div><p class="muted sm">{esc(doc)} will be called inside this app.</p>'
+        action = "" if top else f'<div class="row"><a class="btn" href="/call/{b["id"]}">📹 Start video call</a></div><p class="muted sm">{esc(doc)} will be called inside this app.</p>'
     else:
         action = f'<p class="muted sm">This call time has passed. To talk to the doctor, please book a new video call.</p><div class="row"><a class="btn ghost" href="{again}">Book another video call</a></div>'
     card = (f'<div class="card"><h3>Your video call is confirmed</h3><p class="muted sm">{esc(doc)} · {when}. At your time, tap Start video call. '
@@ -375,12 +378,15 @@ CALL_CSS = """<style>.cs{position:fixed;inset:0;z-index:1000;background:#0b0b0d;
 .cs .tiles{max-height:calc(100% - 250px);overflow-y:auto}.cs .tiles.many{width:21vw;max-width:110px}
 .cs .sheet{position:absolute;inset:0;z-index:5;background:rgba(0,0,0,.6);display:flex;align-items:flex-end}
 .cs .sheetbox{background:#fff;color:#14202E;border-radius:22px 22px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;max-height:70vh;overflow:auto;width:100%}
-.cs .sheetbox .btn.ghost{color:#14202E;background:#fff;border:1px solid #D6DEE8;justify-content:flex-start}</style>"""
+.cs .sheetbox .btn.ghost{color:#14202E;background:#fff;border:1px solid #D6DEE8;justify-content:flex-start}
+.cs #mv.mirror{transform:scaleX(-1)}.cs.pre .tiles,.cs.pre #scr{display:none}
+.cs.pre .msg{align-items:end;background:linear-gradient(rgba(0,0,0,0) 35%,rgba(0,0,0,.82));padding-bottom:calc(122px + env(safe-area-inset-bottom,0px));font-size:19px}
+.cs .pre-sm{font:500 15px/1.45 var(--body);opacity:.92;margin-top:6px}</style>"""
 
 CALL_JS = r"""<script>(function(){
 var C=__CFG__,$=function(i){return document.getElementById(i);};
 var mv=$('mv'),lv=$('lv'),tiles=$('tiles'),msg=$('msg'),st=$('st'),tm=$('tm'),recEl=$('rec'),bar=$('bar');
-var local=null,camTrack=null,scrTrack=null,cid=C.cid||null,phase='idle',links={},left=null,tick=null,ctx=null,rb=null,offering={};
+var local=null,camTrack=null,scrTrack=null,cid=C.cid||null,phase='idle',links={},left=null,tick=null,ctx=null,rb=null,offering={},pm=null,pre=false;
 var rec=null,recStart=0,seq=0,sess=Date.now().toString(36),bytes=0,uploads=Promise.resolve(),cv=null,cx=null,drawT=null,actx=null,dest=null,srcs={},mime='',saving=false;
 var MAIN=C.role==='guest'?'p':'main';
 var ERR={early:'It is too early. The call opens 10 minutes before your time.',late:'This call time has passed.',done:'Your consultation is already complete.',notconfirmed:'This booking is not confirmed.',notfound:'Booking not found.',signin:'Please sign in again.',network:'No internet connection. Please try again.'};
@@ -396,7 +402,7 @@ function startTick(){if(tick)return;tick=setInterval(function(){if(left!=null&&l
 function ringback(on){if(rb){clearInterval(rb);rb=null;}if(!on)return;function beep(){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();var t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=425;g.gain.value=.05;o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+1.1);}catch(e){}}beep();rb=setInterval(beep,3000);}
 function vidTrack(){return scrTrack||camTrack;}
 function hook(key,s){if(!actx||!dest||!s||!s.getAudioTracks().length)return;try{if(srcs[key])srcs[key].disconnect();srcs[key]=actx.createMediaStreamSource(s);srcs[key].connect(dest);}catch(e){}}
-function place(key,s){if(key===MAIN){mv.srcObject=s;if(mv.play)mv.play().catch(function(){});return;}
+function place(key,s){if(key===MAIN){unpre();mv.srcObject=s;if(mv.play)mv.play().catch(function(){});return;}
 var v=$('t-'+key);if(!v){v=document.createElement('video');v.id='t-'+key;v.className='remote';v.autoplay=true;v.setAttribute('playsinline','');tiles.insertBefore(v,lv);tiles.classList.toggle('many',tiles.children.length>3);}v.srcObject=s;if(v.play)v.play().catch(function(){});}
 function drop(key){var L=links[key];if(!L)return;if(L.pc){try{L.pc.close();}catch(e){}}var v=$('t-'+key);if(v){v.remove();tiles.classList.toggle('many',tiles.children.length>3);}if(srcs[key]){try{srcs[key].disconnect();}catch(e){}delete srcs[key];}delete links[key];}
 function mkPc(key,onstate){var L=links[key]||(links[key]={});if(L.pc){try{L.pc.close();}catch(e){}}var pc=new RTCPeerConnection({iceServers:C.ice});L.pc=pc;L.applied=0;L.stream=null;
@@ -411,7 +417,7 @@ function applyAns(key,ans,ver){var L=links[key];if(L&&L.pc&&ans&&ver===L.my&&L.a
 function answerGuests(j,id){var keep={};(j.guests||[]).forEach(function(g){var k='g'+g.id,L=links[k];keep[k]=1;if(g.offer&&(!L||L.ver!==g.ver)){answer(k,g.offer,g.ver,'/api/call/'+id+'/guest-answer',{guest:g.id});}});
 Object.keys(links).forEach(function(k){if(k.charAt(0)==='g'&&!keep[k])drop(k);});return Object.keys(keep).length;}
 function getMedia(){return navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:{echoCancellation:true,noiseSuppression:true}}).then(function(s){local=s;camTrack=s.getVideoTracks()[0]||null;lv.srcObject=s;lv.classList.add('mirror');bar.classList.add('on');});}
-function stopAll(){Object.keys(links).forEach(drop);if(local){local.getTracks().forEach(function(t){t.stop();});local=null;}if(scrTrack){scrTrack.stop();scrTrack=null;}camTrack=null;lv.srcObject=null;mv.srcObject=null;bar.classList.remove('on');}
+function stopAll(){unpre();Object.keys(links).forEach(drop);if(local){local.getTracks().forEach(function(t){t.stop();});local=null;}if(scrTrack){scrTrack.stop();scrTrack=null;}camTrack=null;lv.srcObject=null;mv.srcObject=null;bar.classList.remove('on');}
 /* buttons */
 var mic=$('mic'),cam=$('cam'),scr=$('scr'),add=$('add'),endb=$('end'),leave=$('leave');
 mic.onclick=function(){if(!local)return;var on=!local.getAudioTracks()[0].enabled;local.getAudioTracks().forEach(function(t){t.enabled=on;});mic.classList.toggle('off',!on);mic.querySelector('small').textContent=on?'Mute':'Unmute';};
@@ -443,8 +449,10 @@ window.addEventListener('beforeunload',function(e){if(C.role==='doctor'&&rec&&(p
 /* ---------------- patient ---------------- */
 var GO=row('<button class="btn go" id="go" type="button">📞 Call '+E(C.title)+'</button>');
 function bindGo(){var g=$('go');if(g)g.onclick=start;}
-function start(){phase='starting';big('Starting your camera…');
-getMedia().then(function(){return post('/api/call/start',{booking:C.bid});}).then(function(j){
+function unpre(){if(!pre)return;pre=false;$('cs').classList.remove('pre');mv.classList.remove('mirror');mv.srcObject=null;mv.muted=false;}
+function preview(){if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))return;var p=pm=getMedia();p.then(function(){if(pm===p)pm=null;if(phase!=='idle'||!local||!local.getVideoTracks().length)return;pre=true;$('cs').classList.add('pre');mv.muted=true;mv.srcObject=new MediaStream(local.getVideoTracks());mv.classList.add('mirror');if(mv.play)mv.play().catch(function(){});msg.hidden=false;msg.innerHTML='<div><div>'+E('This is you. The doctor will see you like this.')+'</div><div class="pre-sm">'+E('Sit in good light and keep your face in the picture.')+'</div>'+GO+'</div>';bindGo();},function(){if(pm===p)pm=null;});}
+function start(){phase='starting';unpre();big('Starting your camera…');
+(local?Promise.resolve():(pm||getMedia())).then(function(){return post('/api/call/start',{booking:C.bid});}).then(function(j){
 if(j.error){stopAll();phase='idle';big(ERR[j.error]||'Could not start the call. Please try again.',j.error==='done'||j.error==='late'?row('<a class="btn" href="/booking/'+C.bid+'">Back</a>'):GO);bindGo();return;}
 cid=j.id;if(j.status==='active'){phase='connecting';big('Reconnecting…');post('/api/call/'+cid+'/reset');}else{phase='ringing';ringback(true);big('Ringing '+C.title+'…');}pPoll();
 }).catch(function(){stopAll();phase='idle';big('Please allow the camera and microphone, then try again.',GO);bindGo();});}
@@ -502,7 +510,7 @@ Object.keys(links).forEach(function(k){if(k.charAt(0)==='x'&&!keep[k])drop(k);})
 setTimeout(gPoll,phase==='live'?3000:1000);}).catch(function(){setTimeout(gPoll,3000);});}
 if(leave)leave.onclick=function(){post(GB()+'/leave');finish('You left the call.');};
 /* ---------------- go ---------------- */
-if(C.role==='patient'){big('Video consultation with '+C.title+' (10 minutes). Tap the green button when you are ready.',GO);bindGo();}
+if(C.role==='patient'){big('Video consultation with '+C.title+' (10 minutes). Tap the green button when you are ready.',GO);bindGo();preview();}
 else{big('Starting your camera…');getMedia().then(function(){if(C.role==='doctor'){big('Connecting to '+C.title+'…');offerMain();dPoll();}else{big('Joining the call…');offerTo('p');offerTo('d');gPoll();}}).catch(function(){big('Please allow the camera and microphone, then reload this page.');});}
 })();</script>"""
 

@@ -41,6 +41,7 @@ run "NEWF=1" test_find.py
 run "NEWF=1" test_medcal.py
 run "NEWF=1" test_bkcheck.py
 run "NEWF=1" test_calltest.py
+run "NEWF=1" test_vcfix.py
 if [ "$1" != "--no-crawl" ]; then
   NEWF=1 ./start_more.sh > /dev/null
   # 2,668 pages took ~610 s on 15 Dec, so the limit is 900 s

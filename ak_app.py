@@ -319,6 +319,7 @@ def booking_summary(b, finished=False):
  if b.get("member_discount"):
   pay = f'<div class="muted sm"><span>Member price:</span> {int(b["member_discount"])}% <span>off</span></div>' + pay
  where = "" if b["kind"] == "video" else f'<div class="muted sm" style="margin-top:8px"><span>Clinic address:</span> <span>{CLINIC_NAME}</span>, <span>{CLINIC_ADDR}</span></div>'
+ soon += ak_vcfix.top_start(b, finished)  # (c) owner 2026-12-21: on the call day, Start video call right under "Starts in"
  return f'<div class="card bk">{doc_head(b)}<div class="bk-grid">{grid}</div><div data-at="{esc(b["starts_at"])}"></div>{where}{soon}{booking_steps(b, finished)}{pay}</div>'
 def change_controls(b, nxt=""):
  """Move or cancel a booking. Works for the patient and for reception."""
@@ -377,7 +378,7 @@ def pay_card(notes):
 def video_btn(c):
  if not c:
   return ""
- return '<a class="btn" href="/telehealth">Video call Dr. Anil · ' + rupees(video_fee()) + "</a>"
+ return '<a class="btn" href="/telehealth?doc=anil">Video call Dr. Anil · ' + rupees(video_fee()) + "</a>"
 def fee_rows():
  """Both doctors' fees, one row each (the Fees card on /visits)."""
  out = ""
@@ -1061,12 +1062,14 @@ def dashboard():
  hi = "Good morning" if n.hour < 12 else "Good afternoon" if n.hour < 17 else "Good evening"
  first = first_name(g.user["name"]) or "there"
  clinic = ak_home.clinic_tools(staff_rows)
+ up_first = ak_vcfix.home_first(mine)
  body = (
  f'<div class="hero-card home-hi"><div class="lbl" style="color:rgba(255,255,255,.8)">{n.strftime("%A, %d %B")}</div><h1>{hi}, {esc(first)}</h1><a class="sosbtn" href="tel:112"><span aria-hidden="true">🚑</span><span>Emergency · 112</span></a></div>'
  + __import__("ak_find").home_box()  # owner 2026-12-20: Find anything right under the "Good evening" block
  + clinic
+ + (upcoming_card(mine) if up_first else "")  # (c) owner 2026-12-21: on a video call's day the call comes first
  + ak_ai.alerts_card()
- + (upcoming_card(mine) if mine else "")
+ + (upcoming_card(mine) if mine and not up_first else "")
  + ak_home.big_buttons(done, nslots, vitals)
  + ("" if clinic else ak_chat.home_card() + ak_checks.home_card())
  )
@@ -1568,6 +1571,7 @@ def visits_page():
 @authed
 def telehealth_page():
  dk = "sid" if request.args.get("doc") == "sid" else "anil"  # owner 2026-12-13: video calls with both doctors
+ chosen = request.args.get("doc") in ("anil", "sid")  # (b) owner 2026-12-21: the header names the doctor once one is chosen
  name = ak_doctors.DOCS[dk][0]
  n = now()
  tomorrow = (n + timedelta(days=1)).replace(hour=10, minute=0, second=0, microsecond=0)
@@ -1576,17 +1580,17 @@ def telehealth_page():
  mine_card = ""
  if mine:
   mine_card = '<div class="card"><h3>My video calls</h3>' + "".join(
- f'<a class="item rowlink" href="/booking/{b["id"]}"><div data-at="{esc(b["starts_at"])}"><b>{fmt_dt(b["starts_at"])}</b><div class="muted sm">{rupees(b["amount"])}</div></div>{booking_chip(b)}</a>' for b in mine
+ f'<a class="item rowlink" href="/booking/{b["id"]}"><div data-at="{esc(b["starts_at"])}"><b>{fmt_dt(b["starts_at"])}</b><div class="muted sm"><span>{esc(b["doctor"])}</span> · {rupees(b["amount"])}</div></div>{booking_chip(b)}</a>' for b in mine  # (a) owner 2026-12-21: each call names its doctor
  ) + "</div>"
  import ak_place
  intl = abroad() or ak_place.acct_abroad()
  # Order: my calls (if any), then one booking card (doctor, fee, time, pay), then how it works.
  pick = '<nav class="docpick" aria-label="Choose the doctor">' + "".join(
-  f'<a href="/telehealth{"?doc=sid" if k == "sid" else ""}"{" aria-current=page" if k == dk else ""}>{ak_doctors.avatar(k)}'
+  f'<a href="/telehealth?doc={k}"{" aria-current=page" if k == dk else ""}>{ak_doctors.avatar(k)}'
   f'<span><b>{ak_doctors.DOCS[k][0]}</b><small><span>{ak_doctors.DOCS[k][1]}</span></small><small class="dpfee">{ak_place.price(video_fee(doc=k))}</small></span></a>'
   for k in ("anil", "sid")) + '</nav>'
  body = (
- f"<h2>Video call with {esc(name)}</h2>"
+ (f"<h2>Video call with {esc(name)}</h2>" if chosen else "<h2>Video call with a doctor</h2>")
  + mine_card
  + f'<form method="post" action="/book" class="card form" id="book" style="scroll-margin-top:76px"><input type="hidden" name="service" value="{VIDEO_KEY[dk]}">'
  + pick
@@ -1595,7 +1599,7 @@ def telehealth_page():
  + '<span class="muted sm">10-minute video consultation</span>' + ak_doctors.stars_html(dk) + ak_slots.next_free_html(dk) + '</div></a>'
  f'<div class="fee"><div class="big">{ak_place.price(video_fee(doc=dk))}</div>'
  + ('<span class="muted sm">International</span>' if intl else "") + '</div></div>'
- f'{ak_member.price_note()}{ak_tools.who_field("/telehealth")}{phone_label()}'
+ f'{ak_member.price_note()}{ak_tools.who_field(ak_vcfix.tele_back(dk, chosen))}{phone_label()}'
  + ak_slots.picker({VIDEO_KEY[dk]: name})
  + ak_slots.other_box(f'<label>Date and time<input name="when" type="datetime-local" min="{min_local()}" value="{to_local_input(tomorrow)}" data-day="{CALL_FROM}-{CALL_TO}" required></label>') +
  f'<p class="muted sm daynote">{ak_slots.TIMES_LINE}</p>'
@@ -1719,7 +1723,7 @@ def book():
  key = request.form.get("service", "")
  sv = SERVICES.get(key)
  d = ak_slots.when()
- back = ("/telehealth?doc=sid" if key.startswith("video_sid") else "/telehealth") if key.startswith("video") else "/visits"
+ back = ("/telehealth?doc=sid" if key.startswith("video_sid") else "/telehealth?doc=anil") if key.startswith("video") else "/visits"
  ph, foreign = parse_phone(request.form.get("phone", ""))
  if not ph:
   return go(back, "Enter your mobile number so the doctor can reach you. Outside India, start with + and your country code.", True)
@@ -2923,7 +2927,7 @@ def check():
     rest = ak_ai.safe_text(rest, ak_ai.own_med_names())
     result = (
  '<div class="card"><div class="between"><h3>Your result</h3>' + chip + '</div>' + render_answer(rest)
- + '<div class="row"><a class="btn" href="/telehealth">Video call Dr. Anil Kapoor</a><a class="btn ghost" href="/visits">Book a visit</a></div>'
+ + '<div class="row"><a class="btn" href="/telehealth?doc=anil">Video call Dr. Anil Kapoor</a><a class="btn ghost" href="/visits">Book a visit</a></div>'
  + ak_ai.AI_NOTE + '<p class="muted sm">It is not a diagnosis. In an emergency call 112.</p></div>'
  )
  banner = ""
@@ -2969,7 +2973,7 @@ def insights():
     error = err
    else:
     text = ak_ai.safe_text(text, ak_ai.own_med_names())
-    result = '<div class="card"><div class="lbl">AI insights</div>' + render_answer(text) + '<div class="row"><a class="btn" href="/telehealth">Video call Dr. Anil Kapoor</a><a class="btn ghost" href="/vitals">Add a reading</a></div>' + ak_ai.AI_NOTE + '</div>'
+    result = '<div class="card"><div class="lbl">AI insights</div>' + render_answer(text) + '<div class="row"><a class="btn" href="/telehealth?doc=anil">Video call Dr. Anil Kapoor</a><a class="btn ghost" href="/vitals">Add a reading</a></div>' + ak_ai.AI_NOTE + '</div>'
  body = (
  '<div class="row" style="flex-wrap:nowrap;gap:14px;align-items:center">' + MASCOT + '<div><h1 style="font-size:26px">AI insights</h1><div class="muted sm">The AI reads your latest readings and tells you, in simple words, what looks fine and what to watch.</div></div></div>'
  + error_card(error) + result
@@ -3140,7 +3144,7 @@ def journey_detail(pid, k):
  jnav("focus", pid, k)
  + f'<div class="card"><div class="row" style="gap:12px"><div style="font-size:34px">{ICONS.get(a["icon"], "🛡️")}</div><div><h2>{esc(a["title"])}</h2><span class="chip {"good" if a["fit"] == "Great fit" else "warn"}">{esc(a["fit"])}</span></div></div>'
  f'<p>{esc(a["line"])}</p><div class="lbl">Why it fits you</div><p>{esc(a["why"])}</p><div class="lbl">What you can do</div><ul class="pts">' + "".join(f"<li>{esc(t)}</li>" for t in a["do"]) + '</ul>'
- f'<div class="lbl">See a doctor if</div><p>{esc(a["watch"])}</p><div class="row"><a class="btn sm" href="/telehealth">Video call Dr. Anil Kapoor</a></div></div>'
+ f'<div class="lbl">See a doctor if</div><p>{esc(a["watch"])}</p><div class="row"><a class="btn sm" href="/telehealth?doc=anil">Video call Dr. Anil Kapoor</a></div></div>'
  f'<div class="row"><a class="btn" href="/journey/{pid}/{k}/map">See my roadmap</a><a class="btn ghost" href="/journey/{pid}">Back</a></div>'
  )
  return page(body, "/helper", True)
@@ -4230,6 +4234,11 @@ HI_RULES_JS = (
  r"[/^💬 Chat with (.+)$/,function(m){return '💬 '+Tn(m[1])+' से चैट करें'}],"
  r"[/^💬 (.+)$/,function(m){return '💬 '+Tn(m[1])}],"
  r"[/^(.+) will be called inside this app\.$/,function(m){return Tn(m[1])+' आपको इसी ऐप में कॉल करेंगे।'}],"
+ r"[/^Video consultation with (.+) \(10 minutes\)\. Tap the green button when you are ready\.$/,function(m){return Tn(m[1])+' से वीडियो कॉल (10 मिनट)। तैयार हों तो हरा बटन दबाएँ।'}],"
+ r"[/^📞 Call (Dr\. .+)$/,function(m){return '📞 '+Tn(m[1])+' को कॉल करें'}],"
+ r"[/^Ringing (Dr\. .+)…$/,function(m){return Tn(m[1])+' को कॉल जा रही है…'}],"
+ r"[/^Me \((.+)\)$/,function(m){return 'मैं ('+Tn(m[1])+')'}],"
+ r"[/^(.+) \(([A-Z][A-Za-z -]+)\)$/,function(m){var r=D[h(m[2])];return r?m[1]+' ('+r+')':''}],"
  r"[/^(.+?) · (.+)\. At your time, tap Start video call\. The doctor is called inside this app, so keep it open\. Allow the camera and microphone when asked\.$/,"
  "function(m){return Tn(m[1])+' · '+m[2]+'। समय होने पर “वीडियो कॉल शुरू करें” दबाएँ। डॉक्टर इसी ऐप में कॉल करते हैं, इसलिए ऐप खुला रखें। कैमरा और माइक माँगे तो Allow दबाएँ।'}],"
  r"[/^([A-Z][A-Za-z ()₂]+) ([\d./]+) · ([A-Za-z ]+)$/,function(m){var a=D[h(m[1])],c=D[h(m[3])];return a&&c?a+' '+m[2]+' · '+c:''}],"
@@ -4451,3 +4460,4 @@ import ak_find  # noqa: E402  🔍 Find anything (/find: the whole app in groups
 import ak_medcal  # noqa: E402  📅 medicine times in the phone's own calendar (.ics + Google Calendar), on /meds
 import ak_bkcheck  # noqa: E402  "Check your booking" before a clinic visit is confirmed (A1) + "come 10 minutes early" (A4)
 import ak_calltest  # noqa: E402  /call-test: camera, microphone, sound and internet before a video call, with steps to fix each
+import ak_vcfix  # noqa: E402  six video-call booking fixes (owner 2026-12-21): doctor names, Start at the top, same steps, own picture before calling

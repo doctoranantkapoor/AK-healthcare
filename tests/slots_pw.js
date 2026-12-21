@@ -40,7 +40,7 @@ async function ctx(b, who, tz, lang) {
   const t2 = await p.$('.sp-t:not(:disabled)'); const k2 = await t2.getAttribute('data-k'); await t2.click();
   const hrefs = await p.$$eval('.sp-go a', a => a.map(x => x.getAttribute('href')));
   ok('doctor page: video and clinic buttons carry the time', await p.isVisible('.sp-go') && hrefs.length === 2
-     && hrefs[0] === '/telehealth?slot=' + encodeURIComponent(k2) + '#book' && hrefs[1] === '/visits?service=anil&slot=' + encodeURIComponent(k2) + '#book', hrefs);
+     && hrefs[0] === '/telehealth?doc=anil&slot=' + encodeURIComponent(k2) + '#book' && hrefs[1] === '/visits?service=anil&slot=' + encodeURIComponent(k2) + '#book', hrefs);
   ok('no script errors (doctor page)', errs.length === 0, errs);
   await c.close();
   [c, p, errs] = await ctx(b, 'tok-p1');

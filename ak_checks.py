@@ -220,7 +220,7 @@ def check_page(cid):
                 + '<div class="row"><a class="btn ghost" href="/checks">Back to the list</a></div>')
         return A.page(body, "/", True)
     book = ('<a class="btn" href="/visits?service=sid#book">Book Dr. Siddharth Kapoor</a>' if c["doctor"] == "sid"
-            else '<a class="btn" href="/telehealth">Video call Dr. Anil Kapoor</a>')
+            else '<a class="btn" href="/telehealth?doc=anil">Video call Dr. Anil Kapoor</a>')
     body = (f'<h2>{"Teeth photo check" if teeth else "Doctor check"}</h2>' + top + rest
             + f'<div class="row">{book}<a class="btn ghost" href="/helper">Ask another question</a></div>')
     return A.page(body, "/", True)

@@ -273,8 +273,10 @@ def chat_note(b):
 def steps(b, finished):
     """Booking progress for the two pay-later ways. None = the normal Booked → Paid → Confirmed → Visit."""
     st = b["status"]
-    if by_phone(b) and not b.get("paid_at") and (not b.get("utr") or b.get("utr") == paid_mark(b)):
-        return [("Booked", True), ("Called", st in ("awaiting_confirmation", "confirmed")), ("Paid", said_paid(b)),
+    # A phone video call keeps these 5 steps after the reception confirms it and the money is in (owner 2026-12-21, ASK d:
+    # "Called" used to vanish). Old online-paid (pay_id) and UPI-reference bookings keep the plain 4 steps.
+    if by_phone(b) and not b.get("pay_id") and (not b.get("utr") or b.get("utr") == paid_mark(b)):
+        return [("Booked", True), ("Called", st in ("awaiting_confirmation", "confirmed")), ("Paid", bool(b.get("paid_at")) or said_paid(b)),
                 ("Confirmed", st == "confirmed"), ("Video call", finished)]
     if b.get("pay_later") and b["kind"] != "video":
         return [("Booked", True), ("Confirmed", st == "confirmed"), ("Visit", finished), ("Paid", bool(b.get("paid_at")))]

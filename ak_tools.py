@@ -79,7 +79,7 @@ def family_page():
         '<button class="btn ghost sm">Remove</button></form></div>' for m in fam)
     listing = f'<div class="card"><h3>Your family</h3>{items}</div>' if items else ""
     nxt = request.args.get("next", "")
-    nxt = nxt if nxt in ("/visits", "/telehealth") else ""
+    nxt = nxt if nxt in __import__("ak_vcfix").BACKS else ""  # (b) keeps the chosen doctor of a video call
     opts = "".join(f'<option value="{k}">{lab}</option>' for k, lab in RELATIONS)
     sx = "".join(f'<option value="{k}">{lab}</option>' for k, lab in SEXES)
     form = ("" if len(fam) >= 10 else
@@ -128,7 +128,7 @@ def family_add():
     if not r.ok:
         return A.go("/family", "You can add up to 10 family members." if "10" in A.err_msg(r) else "Could not save. Try again.", True)
     nxt = f.get("next")
-    if nxt in ("/visits", "/telehealth"):
+    if nxt in __import__("ak_vcfix").BACKS:
         return A.go(nxt + ("#book" if nxt == "/visits" else ""), f"{name} added. Choose them under Who is this for?")
     return A.go("/family", "Added")
 
@@ -145,11 +145,11 @@ def who_field(back="/visits"):
     fam = members()
     if not fam:
         return (f'<div class="muted sm"><span>Booking for your child or parent?</span> '
-                f'<a class="link" href="/family?next={back}">Add them to My family first</a></div>')
+                f'<a class="link" href="/family?next={A.quote(back, safe="/")}">Add them to My family first</a></div>')
     rel = dict(RELATIONS)
     opts = "".join(f'<option value="{m["id"]}">{esc(m["name"])} ({esc(rel_word(m))})</option>' for m in fam)
     return (f'<label>Who is this for?<select name="who"><option value="me">Me ({esc(g.user.get("name") or "my account")})</option>{opts}</select></label>'
-            f'<div class="muted sm"><a class="link" href="/family?next={back}">Add someone else</a></div>')
+            f'<div class="muted sm"><a class="link" href="/family?next={A.quote(back, safe="/")}">Add someone else</a></div>')
 
 
 def who_name(form):

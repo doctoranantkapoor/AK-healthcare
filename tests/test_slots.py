@@ -101,7 +101,7 @@ mine = nb[-1] if nb else {}
 at = datetime.fromisoformat(mine.get("starts_at", "2000-01-01T00:00+00:00")).astimezone(IST)
 check("stored at 11:00 AM India time", at.strftime("%Y-%m-%dT%H:%M") == slot, mine.get("starts_at"))
 r = P(p2, "/book", {"service": "video", "phone": "9876543211", "slot": slot})
-check("a second patient can't take the same time", r.status_code == 303 and r.headers.get("Location") == "/telehealth"
+check("a second patient can't take the same time", r.status_code == 303 and r.headers.get("Location") == "/telehealth?doc=anil"
       and "already booked" in flash(r), (r.headers.get("Location"), flash(r)))
 r = P(p2, "/book", {"ok": "1", "service": "anil", "phone": "9876543211", "slot": f"{tom}T11:00"})
 check("...not even as a clinic visit with the same doctor", r.headers.get("Location") == "/visits" and "already booked" in flash(r), flash(r))
@@ -124,14 +124,14 @@ for bad, why in ((f"{tom}T11:07", "not one of the 10 times"), (f"{tom}T21:00", "
                  (f"{tom}T14:00", "in the break (1 to 3 PM)"), (f"{tom}T17:30", "after 5 PM"), (f"{tom}T11:15", "a quarter past"),
                  ("2020-01-01T11:00", "in the past"), ("tomorrow", "not a time")):
     r = P(p1, "/book", {"service": "video", "phone": "9876543210", "slot": bad})
-    check(f"slot refused: {why}", r.headers.get("Location") == "/telehealth" and "tap a free time" in flash(r), (r.headers.get("Location"), flash(r)))
+    check(f"slot refused: {why}", r.headers.get("Location") == "/telehealth?doc=anil" and "tap a free time" in flash(r), (r.headers.get("Location"), flash(r)))
 
 # only today, tomorrow or the day after (owner 2026-12-14)
 d2, d3 = [(datetime.now(IST) + timedelta(days=k)).date().isoformat() for k in (2, 3)]
 n1 = len(books())
 for f_, v in (("slot", f"{d3}T11:00"), ("when", f"{d3}T11:00"), ("slot", f"{(datetime.now(IST) + timedelta(days=30)).date()}T11:00")):
     r = P(p1, "/book", {"service": "video", "phone": "9876543210", f_: v})
-    check(f"3 days ahead or later is refused ({f_} {v[:10]})", r.headers.get("Location") == "/telehealth"
+    check(f"3 days ahead or later is refused ({f_} {v[:10]})", r.headers.get("Location") == "/telehealth?doc=anil"
           and "tomorrow or the day after" in flash(r), (r.headers.get("Location"), flash(r)))
 check("…and nothing was booked", len(books()) == n1, len(books()) - n1)
 r = P(p1, "/book", {"ok": "1", "service": "anil", "phone": "9876543210", "slot": f"{d2}T17:00"})
@@ -199,7 +199,7 @@ t = text(h)
 check("doctor page works signed out", "Dr. Anil Kapoor" in t and 'class="slotpick"' in h)
 d = sp(h)
 check("doctor page: the doctor's own times", d and d["docs"] == {"anil": "Dr. Anil Kapoor"})
-check("doctor page: video and clinic buttons after a time is tapped", 'class="sp-go" hidden' in h and 'data-base="/telehealth#book"' in h
+check("doctor page: video and clinic buttons after a time is tapped", 'class="sp-go" hidden' in h and 'data-base="/telehealth?doc=anil#book"' in h
       and 'data-base="/visits?service=anil#book"' in h, re.findall(r'data-base="[^"]+"', h))
 check("doctor page: both fees on top", "Video call" in t and "₹1,500" in t and "Clinic visit" in t and "₹1,000" in t)
 check("doctor page: free chat days, prescription, clinic and map", "Free chat for 7 days after your visit" in t and "Prescription in the app" in t
