@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday` and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
   ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
   repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
@@ -100,7 +100,21 @@ technical jargon in progress messages (the owner could not follow "the booking r
   21 Dec 10:43 run: NHS Near Me (Scotland: test call for camera, microphone, speakers and connection, waiting area
   shows your own video), Marham (Pakistan: "Call Doctor Now", verified profiles, free forum question), Oladoc (Pakistan:
   instant confirmation, reminder 30 min before; reviews complain doctors don't join), Teladoc (24/7 care, provider app
-  with patient queue and "Patient waiting" push), Manipal Hospitals (bill pay in the app, telemedicine consent step).
+  with patient queue and "Patient waiting" push), Manipal Hospitals (bill pay in the app, telemedicine consent step);
+  22 Dec 2:43 run (no build: the owner had said Stop): HSE Health App (Ireland, 2026: upcoming/cancelled/past
+  appointments with directions and how-to-prepare info, video and phone appointments, quarterly updates), Kaiser
+  Permanente (USA: After Visit Summary under Appointments and Records; 2026 redesign with a "Health Feed" of actions and
+  alerts on Home), HealthHub SG (enhanced 25 Nov 2026: free slots of all polyclinics on one screen, book/move/cancel,
+  queue number, one bill with PayNow/Apple Pay/Google Pay, BP and cholesterol trends), HealthifyMe (India: AI coach Ria
+  with live voice and camera food input); 22 Dec 10:43 run (no build, Stop still holds): NHS App 4.58 (UK, March 2026:
+  new home screen with the most-used areas: prescriptions, appointments, test results; only 3 main areas: Home,
+  Messages, Profile), Samsung Health (June 2026 redesign: Sleep, Activity, Nutrition, Mindfulness, Vitals on Home),
+  Bajaj Finserv Health (India: video/audio/chat consults, paid plans with free teleconsults; separate doctor app with
+  digital prescriptions), K Health (only a thin source: AI medicine reminders, chronic care); 22 Dec 6:43 run (built
+  in a separate clean copy, so the stopped prescription/108 work stayed out): Apple Health Medications (follow-up
+  reminder 30 min after an unlogged dose, Critical Alerts, "As needed" medicines, logged time per dose), Tata 1mg
+  (pill and refill reminders), Samsung Health "Find Care" (Feb 2026: order medicines and tests through PharmEasy and
+  Tata 1mg inside Samsung Health), MyTherapy and Medisafe (today's progress, taken/skipped per dose, snooze).
   **Detail audit of EVERYTHING (owner 2026-12-20, in Hindi: "compare every small thing ... like the booking thing you
   didn't check and I had to tell you", then "not only booking, everything ... the smallest thing, everything")**: every
   run also walks one journey screen by screen in the fake backend and compares every small detail with 3–5 of the best
@@ -368,6 +382,21 @@ technical jargon in progress messages (the owner could not follow "the booking r
   day labels keep the day word in its own `<span>` (Hindi सोम…रवि). "calendar"/कैलेंडर finds /meds on Find anything.
 - Test: `tests/test_medcal.py` (68, incl. a Hindi scan of /meds and /water).
 
+## Today's doses on /meds and "only when needed" medicines (improvement run 2026-12-22 6:43 PM; ideas from Apple Health Medications, Medisafe, MyTherapy) — `ak_medtoday.py`
+- The Today card on /meds starts with **"1 of 3 doses taken today"** and a green bar (`role=progressbar`), and says
+  **"✓ All of today's doses are ticked."** when done. A ticked dose shows **"✓ Taken · 8:05 AM"** (`medicine_logs.taken_at`
+  on the patient's own clock, `A.my_tz()`); a dose whose time has passed today and is not ticked shows an amber
+  **"Not ticked yet"** (never "missed": the patient can still tick it). Later doses show nothing extra.
+- The medicine form has a tick box **"Only when needed (no fixed time)"** (`prn_box`; "like an inhaler … no reminders;
+  on your list for your doctor and the medicine checks"). Such a medicine is saved with no times (the prescription's
+  "Only when needed" already did this), so it has no dose rows, reminders or calendar events, and is listed under All
+  medicines as "only when needed" (now in its own `<span>` for Hindi). With neither a time nor the tick: "Pick a time,
+  or tick Only when needed." The edit form shows the box ticked for such a medicine.
+- No database change. The harness now stamps `taken_at` on ticks like the database does.
+- This run was built in a separate clean copy of the code (`/home/user/ak-run`, branch `run-1222` from main) so the
+  stopped prescription line/watermark/108 work in `/home/user/ak-colour` did not go live with it.
+- Test: `tests/test_medtoday.py` (40, incl. a Hindi scan of /meds).
+
 ## Check your booking, search everything, Write prescription (owner 2026-12-21) — `ak_bkcheck.py`, `ak_find.py`, `ak_visit.py`
 - **Check your booking (A1)**: `POST /book` for a clinic visit without `ok=1` shows `ak_bkcheck.page()` (h2 "Check your
   booking", "Nothing is booked until you tap Confirm booking."): doctor, Date/Time/Type "Clinic visit"/Fee tiles, For,
@@ -505,8 +534,57 @@ owner; booking and appointment changes always need the owner's yes first). Journ
    - Fixed (e): "Add to calendar" showed on a video booking that was not confirmed yet.
    - Fixed (f): the call screen /call/<id> showed no picture of yourself before "Call Dr. …"; Near Me shows your own
      video in the waiting area.
-4. Booking page before and after a visit
-· 5. Home · 6. Medicines, reminders and the alarm · 7. Readings and sugar · 8. Reports, records, emergency card, report
+4. Booking page before and after a visit: **walked 22 Dec 2:43 AM run (Kaiser Permanente/MyChart, HSE Health App,
+   HealthHub SG, Zocdoc)**; tok-p1's bookings 1–6 in the fake backend + a prescription written for past booking 5. Nothing
+   built in this run: the owner had said Stop to the 108 change and its going live, so no code was changed or deployed.
+   - Have: before: tiles, "Starts in …", steps, directions, WhatsApp share, calendar, "Will you come?", "I have arrived",
+     pre-visit form, reports and photo, change/cancel with the refund rule, Get-ready list for video calls. After: Past chip,
+     receipt, Book again, chat with the doctor, prescription card (diagnosis + follow-up date) → Open prescription (Print,
+     Share, Book the follow-up), rating box; change/cancel hidden once the time has passed.
+   - To fix (part of the owner's approved "Doctor's prescription" rename): the empty card on a finished visit still says
+     "Doctor's notes … they appear here and on the Doctor's notes page" (`ak_visit.py` around line 192, Hindi in
+     `ak_home.py` line 569).
+   - To fix (Hindi gap): "Follow-up" (`<span>Follow-up</span>` on the prescription card and in the sheet) has no Hindi pair.
+   - ASK (c): a past visit is still headed "Your clinic visit is confirmed" (chip says Past). Kaiser/MyChart and the HSE
+     app say the visit happened ("Past appointment" / "Your visit on …").
+   - ASK (d): after a visit, show the prescription card first (right under the summary). Kaiser and MyChart put the
+     After Visit Summary first in a past appointment; ours is below "confirmed" and the chat button.
+   - ASK (e): the prescription card on the booking page shows the follow-up date but no "Book the follow-up" button
+     (only /notes/<id> has it). MyChart and Zocdoc offer "Schedule follow-up" right on the past visit.
+   - ASK (f): an older unconfirmed clinic visit (cash) shows steps "Booked, Paid, Confirmed, Visit" and "Add to calendar";
+     a cash visit's steps are Booked → Confirmed → Visit → Paid elsewhere.
+5. Home: **walked 22 Dec 10:43 AM run (NHS App 4.58 new home screen, Kaiser "Health Feed", HealthHub SG "needing your
+   attention", Samsung Health 2026 home)** as tok-p1 (patient), tok-p2 (new patient), tok-o1 (doctor), tok-s1 (reception),
+   in English and Hindi (Hindi scan clean: only names and site names stay English). No build (Stop still holds).
+   - Have: greeting + Emergency, Find anything with live results, the next appointment with one action (call day: above
+     the alerts), Health alerts with Ask AI / Talk to the doctor, four big buttons, chats/checks only when there are some;
+     clinic list in three labelled groups with count chips; one clear card per thing (like NHS App's "most-used areas").
+   - Small fix (later, not bookings): an owner who logs their own readings sees "Talk to Dr. Anil" under their alerts,
+     also when they are Dr. Anil (`ak_ai.alerts` buttons).
+   - ASK (g): the doctors' Home has no "today at the clinic" line. The Bookings list chip counts only video calls waiting
+     for "Payment received"; today's clinic visits, who has arrived and unconfirmed clinic visits are only on /manage.
+     HealthHub's "needing your attention", Kaiser's Health Feed and Teladoc's "Patient waiting" put that first.
+   - ASK (h): a new prescription has no place on the patient's Home (it is in My records and on the booking page); the
+     NHS App's new home shows prescriptions among the most-used areas. Would need the owner's OK (Home rule).
+6. Medicines, reminders and the alarm: **walked 22 Dec 6:43 PM run (Apple Health Medications, Medisafe, MyTherapy,
+   Tata 1mg)**: empty /meds, the add form and its errors, Today, tick and untick, All medicines (pause, change, delete),
+   reminders card, alarm card, calendar card, family alerts, doses left.
+   - Have: reminder at the dose time + "did you take it?" 30 minutes later (Apple's follow-up is also 30 min), ✓ Taken
+     in the notification, full-screen alarm with the patient's name and a siren (like Apple's Critical Alerts; iPhone web
+     apps can't), test notification, phone-calendar backup, AM/PM picker with quick picks, doses left + "running low"
+     push, family alerts (Medisafe's Medfriend), interaction alerts, Medisafe-style empty state, prescription → "Add these
+     medicines to my reminders".
+   - Fixed 22 Dec (`ak_medtoday.py`): no count of today's doses on /meds (Home had it; Apple/Medisafe/MyTherapy show
+     progress first) → "1 of 3 doses taken today" + bar + "✓ All of today's doses are ticked."; a ticked dose didn't say
+     when (Apple logs the time) → "✓ Taken · 8:05 AM"; a dose whose time had passed looked the same as a later one
+     (Medisafe/MyTherapy mark it) → amber "Not ticked yet"; a medicine taken only when needed (inhaler) could not be added
+     by hand (Apple "As needed"; the prescription could already add one) → tick box "Only when needed (no fixed time)".
+     The All medicines line keeps "only when needed"/times in its own span (Hindi).
+   - Next (small, not bookings): "Delete" asks with an English-only browser pop-up ("Delete this?") on every list, even in
+     Hindi (`del_form`; the booking cancel pop-up was replaced on 20 Dec); no history of earlier days on /meds (Apple's log,
+     Medisafe's calendar; the report for my doctor has 14 days); no "Skip" with a reason (Apple, MyTherapy; needs a new
+     column); no "Snooze 10 minutes" in the reminder (Medisafe).
+· 7. Readings and sugar · 8. Reports, records, emergency card, report
 for my doctor, download my data · 9. Doctor chat and doctor checks · 10. Ask AI, health check, body map, teeth check ·
 11. Daily trackers (water, food, sleep, walking, breathing, periods, mood) · 12. Family, vaccines, insurance ·
 13. Clinic page, X-ray and ultrasound · 14. Sign-up, sign-in, password reset, check-email page · 15. Me, settings,
@@ -893,6 +971,21 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   "any document needed?") was drafted, and the clinic SENT it the same day (13:21 UTC). D&B's service desk replied
   20 Dec 13:38 UTC: the relationship manager "will connect with you shortly". Nothing newer on 21 Dec. The D-U-N-S is
   free: if D&B offers a paid plan, it is not needed for Google or Apple.
+  21 Dec: the clinic sent another reminder; D&B's help desk asked the manager to reply. 22 Dec 9:47 AM IST: the
+  manager (Karan Naik, Strategic Account Executive) wrote only a sales offer: the paid "DUNS Registered Solution" gives
+  the number in 2 working days; the free standard number takes 30 working days (so about mid-January 2027 from the
+  7 Dec request). A Gmail DRAFT reply ("we continue with the free standard process, no paid service; any document
+  needed?") was made, and the clinic SENT it on 22 Dec 4:29 PM IST (plus "I want the free one"). The manager replied
+  4:33 PM IST: free process about 30 business days; **a link to upload documents comes by email within 19 business
+  days of the request (about 5 Jan 2027, later with holidays), and it works for only 5 days: if nothing is uploaded in
+  5 days, the request is cancelled automatically**. Questions go to serviceindia. So every improvement run must look for
+  that upload-link email first and, if it has come, tell the owner at once (top of the report) with the last day to
+  upload; never click the link or upload anything ourselves. Number expected about 20 Jan 2027. A screenshot the owner
+  sent on 22 Dec of a "DUNSRegistered VIP Profile" (D-U-N-S 918438805, Mumbai, member since 1995) is **D&B India's own
+  profile** (the badge in the manager's signature), not the clinic's number: never use it. The owner asked (22 Dec):
+  "if an email has to go to them, make it and keep it in Drafts so I can send it": a second DRAFT (thanks, we will
+  upload within 5 days, please send the link to this address, which documents do you need?) was SENT by the clinic at
+  4:44 PM IST. No answer yet at 6:43 PM.
   **Store mail check** (owner 2026-12-07: "check every day"): since 2026-12-07 the Gmail connector here is the
   **AK Healthcare Gmail itself** (the owner reconnected it; the owner's personal Gmail is no longer visible), so no
   forwarding is needed. Apple's auto-reply for case 103036378714 arrived 2026-12-07; no real answer yet. Each

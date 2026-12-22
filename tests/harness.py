@@ -492,7 +492,7 @@ def fake_table(T, method, params, body, u):
     if T == "medicine_logs":
         if method == "GET": return R(_match([r for r in rows if r["user_id"] == uid], params))
         if method == "POST":
-            body = dict(body, id=len(rows) + 1, user_id=uid); rows.append(body)
+            body = dict(body, id=len(rows) + 1, user_id=uid); body.setdefault("taken_at", datetime.now(timezone.utc).isoformat()); rows.append(body)
             for m in S.get("meds", []):
                 if m["id"] == body["medicine_id"] and m["user_id"] == uid and m.get("stock") is not None: m["stock"] = max(m["stock"] - 1, 0)
             return R([], 201)

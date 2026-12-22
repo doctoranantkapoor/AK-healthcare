@@ -1312,17 +1312,7 @@ def sugar_page():
 def meds_page():
  meds = db_get("medicines", order="created_at")
  logs = db_get("medicine_logs", taken_on=f"eq.{my_today()}")
- slots = sorted(((m, t) for m in meds if m["active"] for t in m["times"]), key=lambda s: s[1])
- rows = ""
- for m, t in slots:
-  on = any(l["medicine_id"] == m["id"] and l["slot"] == t for l in logs)
-  rows += (
- f'<div class="dose"><form class="inline" method="post" action="/meds/dose"><input type="hidden" name="id" value="{m["id"]}"><input type="hidden" name="slot" value="{t}">'
- f'<button class="tick{" on" if on else ""}" aria-label="{"Mark not taken" if on else "Mark taken"}: {esc(m["name"])} {t12(t)}">{"✓" if on else ""}</button></form>'
- f'<span class="time">{t12(t)}</span><div style="min-width:0"><b>{esc(m["name"])}</b><div class="muted sm">{esc(m["dose"] or "")}</div></div></div>'
- )
- rows = rows or ('<p class="muted">Add a medicine below and its doses appear here each day.</p>'
-                 '<a class="btn sm" href="#addmed">+ <span>Add a medicine</span></a>')  # Medisafe-style empty state
+ rows = __import__("ak_medtoday").card(meds, logs)  # progress, "✓ Taken · 8:05 AM", "Not ticked yet" (22 Dec)
  allm = ""
  for m in meds:
   paused = "" if m["active"] else '<span class="chip warn">Paused</span>'
@@ -1331,7 +1321,7 @@ def meds_page():
   toggle_label = "Pause" if m["active"] else "Resume"
   allm += (
  f'<div class="item" style="flex-wrap:wrap"><div><b>{esc(m["name"])}</b> {paused}{ak_more.stock_bits(m) if m["active"] else ""}'
- f'<div class="muted sm">{esc(m["dose"] or "")} · {times_txt}{extra}</div></div>'
+ f'<div class="muted sm">{esc(m["dose"] or "")} · <span>{times_txt}</span>{extra}</div></div>'
  f'<div class="row"><form class="inline" method="post" action="/meds/toggle"><input type="hidden" name="id" value="{m["id"]}"><button class="btn ghost sm">{toggle_label}</button></form>{del_form("medicines", m["id"])}</div>'
  f'<details style="flex-basis:100%"><summary class="link sm">Change name, dose or times</summary>{med_form(m)}</details></div>'
  )
@@ -1400,6 +1390,7 @@ def med_form(m=None):
  '<div class="lbl">Another time? Pick the hour, minutes and AM or PM</div>'
  + time_rows(extra)
  + ('<button type="button" class="btn ghost sm" data-moretime>Add another time</button>' if len(extra) + 1 < EXTRA_TIMES else "")
+ + __import__("ak_medtoday").prn_box(m)
  + f'<label>Notes<input name="notes" placeholder="After food" maxlength="300" value="{esc((m or {}).get("notes") or "")}"></label>'
  + ak_more.stock_field(m)
  + f'<button class="btn">{"Save changes" if m else "Add medicine"}</button></form>'
@@ -1462,8 +1453,8 @@ def meds_add():
  name = f.get("name", "").strip()[:80]
  if err:
   return go("/meds", err, True)
- if not name or not times:
-  return go("/meds", "Add a name and pick when you take it.", True)
+ if not name or not (times or f.get("prn")):
+  return go("/meds", "Add a name and pick when you take it." if not name else __import__("ak_medtoday").NEED_TIME, True)
  db_insert("medicines", {"name": name, "dose": f.get("dose", "").strip()[:60] or None, "times": times, "notes": f.get("notes", "").strip()[:300] or None,
                          "stock": ak_more.parse_stock(f.get("stock"))})
  return go("/meds", "Medicine added")
@@ -1475,8 +1466,8 @@ def meds_edit(mid):
  name = f.get("name", "").strip()[:80]
  if err:
   return go("/meds", err, True)
- if not name or not times:
-  return go("/meds", "Add a name and pick when you take it.", True)
+ if not name or not (times or f.get("prn")):
+  return go("/meds", "Add a name and pick when you take it." if not name else __import__("ak_medtoday").NEED_TIME, True)
  db("PATCH", "medicines", {"id": f"eq.{mid}", "user_id": f"eq.{g.user['id']}"},
     {"name": name, "dose": f.get("dose", "").strip()[:60] or None, "times": times, "notes": f.get("notes", "").strip()[:300] or None,
      "stock": ak_more.parse_stock(f.get("stock"))}, "return=minimal")
@@ -4454,4 +4445,5 @@ import ak_find  # noqa: E402  🔍 Find anything (/find: the whole app in groups
 import ak_medcal  # noqa: E402  📅 medicine times in the phone's own calendar (.ics + Google Calendar), on /meds
 import ak_bkcheck  # noqa: E402  "Check your booking" before a clinic visit is confirmed (A1) + "come 10 minutes early" (A4)
 import ak_calltest  # noqa: E402  /call-test: camera, microphone, sound and internet before a video call, with steps to fix each
+import ak_medtoday  # noqa: E402  /meds Today card: doses ticked today, "✓ Taken · time", "Not ticked yet"; only-when-needed medicines
 import ak_vcfix  # noqa: E402  six video-call booking fixes (owner 2026-12-21): doctor names, Start at the top, same steps, own picture before calling
