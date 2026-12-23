@@ -114,7 +114,19 @@ technical jargon in progress messages (the owner could not follow "the booking r
   in a separate clean copy, so the stopped prescription/108 work stayed out): Apple Health Medications (follow-up
   reminder 30 min after an unlogged dose, Critical Alerts, "As needed" medicines, logged time per dose), Tata 1mg
   (pill and refill reminders), Samsung Health "Find Care" (Feb 2026: order medicines and tests through PharmEasy and
-  Tata 1mg inside Samsung Health), MyTherapy and Medisafe (today's progress, taken/skipped per dose, snooze).
+  Tata 1mg inside Samsung Health), MyTherapy and Medisafe (today's progress, taken/skipped per dose, snooze);
+  23 Dec 2:43 AM run (no build: the owner had said Stop to the 108 work): BeatO (India: smart glucometer, colour-coded
+  readings, notes, trends and predicted HbA1c, alerts to family and doctor), OMRON connect (BP, weight and activity
+  trends in colour graphs, alerts for notable changes, share with doctor or family; premium tier), Glucose Buddy
+  (sugar, medicine and meals in one entry, day/week/month summaries, PDF/CSV report); 23 Dec 10:43 AM run (no build,
+  Stop still holds): 1800MEDICARE (Australia, the my health app renamed 1 Jan 2026: My Health Record pathology and
+  limb X-ray reports seen at once, discharge summaries, e-prescriptions, immunisations; push when new results arrive
+  planned), Android Health Connect medical records (vaccines, lab results, allergies in FHIR, Android 16), DRiefcase
+  (India: health locker, share records until a chosen date, offline viewing, scan-at-home); 23 Dec 6:43 PM run (no
+  build, Stop still holds; no reply to the offer of a small update, so the app got no update on 23 Dec): Spruce
+  Health (USA clinic messaging: photos, automatic replies that say when the clinic answers, after-hours urgent
+  flag), MyChart messages (clinics promise replies in 1–3 working days, "never for emergencies"), Lybrate (India:
+  free anonymous question answered within 24 h, paid text/voice/video consults; the iPhone listing looks archived).
   **Detail audit of EVERYTHING (owner 2026-12-20, in Hindi: "compare every small thing ... like the booking thing you
   didn't check and I had to tell you", then "not only booking, everything ... the smallest thing, everything")**: every
   run also walks one journey screen by screen in the fake backend and compares every small detail with 3–5 of the best
@@ -584,8 +596,42 @@ owner; booking and appointment changes always need the owner's yes first). Journ
      Hindi (`del_form`; the booking cancel pop-up was replaced on 20 Dec); no history of earlier days on /meds (Apple's log,
      Medisafe's calendar; the report for my doctor has 14 days); no "Skip" with a reason (Apple, MyTherapy; needs a new
      column); no "Snooze 10 minutes" in the reminder (Medisafe).
-· 7. Readings and sugar · 8. Reports, records, emergency card, report
-for my doctor, download my data · 9. Doctor chat and doctor checks · 10. Ask AI, health check, body map, teeth check ·
+7. Readings and sugar: **walked 23 Dec 2:43 AM run (BeatO, OMRON connect, Glucose Buddy, mySugr)**: /vitals and /sugar
+   as tok-p1. No build: the owner had said Stop (twice) to the 108 work just before this run.
+   - Have: a tile per reading with the latest value, a High/Low chip and a small line of earlier values; "Tap to add"
+     tiles for empty kinds; add by hand with date and time; newest 5, older folded; Bluetooth BP, heart-rate and sugar
+     meters; estimated HbA1c (mySugr); health alerts on Home; printable report for my doctor (OMRON and Glucose Buddy
+     share a report); colour meaning chips.
+   - Next (small, not bookings): a sugar reading can't say "before food / after food / at bedtime" (BeatO, Glucose Buddy,
+     mySugr; our own range note says it depends on fasting or eating; needs a new column); no note on a reading (BeatO);
+     /sugar has no chart and /vitals only tiny lines (OMRON's colour graphs, Glucose Buddy's week and month view); the
+     readings tile says "Glucose" while the rest of the app says "sugar"; "Delete" is the English-only browser pop-up.
+8. Reports, records, emergency card, report for my doctor, download my data: **walked 23 Dec 10:43 AM run (Australia's
+   1800MEDICARE / My Health Record, Android Health Connect medical records, DRiefcase, Apple Medical ID)** as tok-p1:
+   /health/records, /reports, /emergency-card, /report, /notes, /export. No build: the owner's Stop still held.
+   - Have: My records in 3 labelled parts; add a report by photo or file with type, date, doctor, drawing and notes;
+     "Let my doctors see this report" tick; emergency card (name, blood group, age, allergies, medicines, emergency
+     contact, Call, print, lock-screen tip); report for my doctor (30/90 days, print or PDF, averages, HbA1c, medicines);
+     prescriptions list; download my data.
+   - Next (small, not bookings): the report list shows its date as "2026-11-20" (ak_app.py `rcard`, around line 2383),
+     not "20 Nov 2026" like the rest of the app; "Download my data" gives only a JSON file a patient can't read (Glucose
+     Buddy gives CSV, MyChart a readable copy); the emergency card has no "medical conditions" (diabetes, BP, heart,
+     asthma) or notes line (Apple Medical ID and Android emergency information have both; needs a profile column);
+     sharing a report has no end date (DRiefcase lets you share until a chosen date); "Glucose" naming on the report.
+9. Doctor chat and doctor checks: **walked 23 Dec 6:43 PM run (Spruce Health, MyChart messages at Johns Hopkins /
+   UC Davis / Premier Health, Lybrate, HealthTap)** as tok-p1 (/chat, /chat/d/anil, /chat/d/sid, /checks) and tok-o1
+   (/chat). No build: the owner's Stop still held.
+   - Have: chat only with the booked doctor, after a paid visit, 7 days to send (Lybrate and HealthTap also tie chat to
+     a consult), typed and voice messages, unread counts, read-only view for the other owners ("Every owner account
+     can read these chats. Only the doctor the patient wrote to can answer."), a clear closed note ("You could send
+     messages for 7 days … book another appointment"), doctor checks of AI answers with "up to 3 waiting" and an
+     emergency line, teeth photo check.
+   - Next (small, not bookings): the chat page has no emergency line (/checks has "In an emergency call 112, do not wait
+     for a reply"; MyChart and every clinic guide say messages are never for emergencies); a patient can't send a photo
+     in the chat (Spruce, MyChart and Lybrate allow photos or files; needs a storage folder rule).
+   - ASK: no "when will the doctor reply" line (MyChart clinics promise 1–3 working days; Spruce sends an automatic
+     "we reply within …" message, also after hours). The doctors must choose the promise, e.g. "within 1 day".
+· 10. Ask AI, health check, body map, teeth check ·
 11. Daily trackers (water, food, sleep, walking, breathing, periods, mood) · 12. Family, vaccines, insurance ·
 13. Clinic page, X-ray and ultrasound · 14. Sign-up, sign-in, password reset, check-email page · 15. Me, settings,
 language, text size, install, help, feedback, privacy, delete account · 16. Notifications (wording, timing, quiet
@@ -961,7 +1007,13 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   2026-12-07: in the Apple Developer app (iPhone) the enrollment stopped at "This address is not valid. To continue enrolling,
   contact us." A known Apple-side block for many Indian sign-ups (forums, Nov–Dec 2026): only Apple Developer Support
   (Membership and Account → Program Enrollment, usually email) can unblock it; reply to the same case, don't make new accounts. The owner sent the support request
-  by email the same day; case ID 103036378714; waiting for Apple's reply (to the AK Healthcare Gmail).
+  by email the same day; case ID 103036378714. **Apple answered 23 Dec 3:40 PM IST** (Developer Support, to
+  Siddharth): they "reviewed your enrollment and completed the necessary updates on our end" and ask to resubmit a
+  valid address in the enrollment, Address Line 1 = street name and building number, Address Line 2 = apartment,
+  suite, floor or unit (if any). Owner's next step: in the Apple Developer app, continue the enrollment and type the
+  address again (Line 1 "Nighasan Road, Opposite Kamal Cinema", Line 2 "Indra Nagar", city Palia Kalan, state Uttar
+  Pradesh, PIN 262902, India); if it still says "not valid", reply on the same Apple email. The organization step
+  needs the D-U-N-S number (about 20 Jan 2027), so don't enrol as an individual and don't pay before it comes.
   **D-U-N-S requested 2026-12-07** on the D&B India form (reason Google Developer; contact Dr. Anil, Kapoor Clinic, Palia
   Kalan, UP; free standard route, up to 30 business days, number comes by email): reference DR120720263883431716. The form
   rejects symbols (quotes, brackets, colons, dashes, dots) in the Purpose box: use plain words.
@@ -985,10 +1037,11 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   profile** (the badge in the manager's signature), not the clinic's number: never use it. The owner asked (22 Dec):
   "if an email has to go to them, make it and keep it in Drafts so I can send it": a second DRAFT (thanks, we will
   upload within 5 days, please send the link to this address, which documents do you need?) was SENT by the clinic at
-  4:44 PM IST. No answer yet at 6:43 PM.
+  4:44 PM IST. D&B's service desk answered 22 Dec 7:34 PM IST: "you will receive the link in 19 working days through
+  the automated process. It is a system generated unique link." No list of documents was given.
   **Store mail check** (owner 2026-12-07: "check every day"): since 2026-12-07 the Gmail connector here is the
   **AK Healthcare Gmail itself** (the owner reconnected it; the owner's personal Gmail is no longer visible), so no
-  forwarding is needed. Apple's auto-reply for case 103036378714 arrived 2026-12-07; no real answer yet. Each
+  forwarding is needed. Apple's auto-reply for case 103036378714 arrived 2026-12-07; the real answer came 23 Dec (see above). Each
   improvement run (step 1b of the scheduled task) searches for D&B, Apple, Google Play, Microsoft and Samsung mail and
   reports it first. Owner 2026-12-07: "If it has come, you can start the procedure": when D&B, Apple or a store writes,
   the run does our part (saves the D-U-N-S, updates the store guide, gives the owner simple steps) and writes any reply as a
