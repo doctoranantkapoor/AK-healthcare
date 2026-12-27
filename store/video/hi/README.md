@@ -80,3 +80,9 @@ these are the clinic's, from its registration board). The guide has **11 steps**
 video-call, prescription or chat step; the end screen no longer lists "डॉक्टर को मैसेज"). Dr. Anil is **एमडी (मेडिसिन)**
 (owner) on the doctors scene, in the voice ("डॉक्टर अनिल कपूर, एम डी मेडिसिन") and in the recaptured screens. The hook
 music now moves through C G Am F (`music2.py`, LIFT). Opening 29 s, film 85 s; music args `29.73 39.44 79.2 84.95 0.1`.
+
+2026-12-27 (the app's emergency number changed from 112 to 108): only the emergency-card step changed. `capture_hi.js`
+now taps "108 पर कॉल करें" and the caption in `stage_hi.html`/`stage_tv.html` says "एक टैप में 108 पर कॉल". The voice
+never says the number, so the sound was reused: `node capture_hi.js card` (sample server with `DEMO_NAME="रिया शर्मा"
+MEMB=1 NEWF=1` + `seed.py`), then `node render_hi.js && ./make_hi.sh` and `node render_tv.js && ./make_tv.sh`. The new
+screen also shows today's back link ("← मेरे रिकॉर्ड") and the 🔍 button in the header.

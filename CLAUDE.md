@@ -504,8 +504,9 @@ technical jargon in progress messages (the owner could not follow "the booking r
   not in that list (most mobile phones send 112 to the local emergency service); WORLD_JS now swaps 108 (never a reading
   like 182/108 or "108 mg/dL"). A phone on India time (VPN) keeps 108. /abroad still says "In most other countries, 112
   works from a mobile phone." Tele-MANAS 14416 is unchanged.
-- Store listing text (`store/guide.html`): "In an emergency, call 108." The Hindi guide videos' emergency-card step
-  still showed 112 on 27 Dec (see the video notes).
+- Store listing text (`store/guide.html` and the store guide page): "In an emergency, call 108." Both Hindi guide
+  videos were remade on 27 Dec: only the emergency-card screen and its caption ("एक टैप में 108 पर कॉल") changed;
+  the voice never says the number, so the sound and timing stayed the same (`node capture_hi.js card`, then render).
 - Tests: test_world (Russia gets 112, India keeps 108, `world_pw.js` with 182/108), test_clinic, test_scans, test_find,
   test_bkcheck.
 
