@@ -10,7 +10,7 @@ const PAGES = [
 const TG = { signup: 'form button.btn >> nth=-1', home: 'a.bigb[href="/doctor"]', doctor: 'text=बीपी, शुगर या थायरॉइड', pay: 'button:has-text("पैसे दें")',
   video: 'a.btn[href="/call/1"] >> nth=-1', notes: 'button:has-text("रिमाइंडर में डालें")', meds: '.akal-ok',
   vitals: 'text=डालने के लिए दबाएँ >> nth=0', helper: 'form[action*="check"] button >> nth=0', chat: '#rec, button[aria-label*="बोलकर"], .compose button >> nth=-1',
-  card: 'text=112 पर कॉल करें >> nth=0', callbook: '#cbcall', slot: '.sp-t:not(:disabled) >> nth=2', shops: 'text=गूगल मैप्स में खोलें >> nth=-1', family: 'form button.btn >> nth=0' };
+  card: 'text=108 पर कॉल करें >> nth=0', callbook: '#cbcall', slot: '.sp-t:not(:disabled) >> nth=2', shops: 'text=गूगल मैप्स में खोलें >> nth=-1', family: 'form button.btn >> nth=0' };
 const BOX = {};
 const ONLY = process.argv[2] ? process.argv[2].split(',') : null;
 require('fs').mkdirSync(OUT, { recursive: true });

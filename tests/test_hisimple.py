@@ -47,7 +47,7 @@ check("numbers stay the same as in English", not nums, nums[:5])
 t = x.get(B + "/login").text
 check("Hindi pages carry the date and time rules", "function rx(t)" in t and "L==='hi'?rx(t)" in t)
 check("placeholders are translated too (textarea fix)",
-      ak_app.LG_JS.index("['placeholder','title','aria-label','alt']") < ak_app.LG_JS.index("if(T[n.nodeName])return;"))
+      ak_app.LG_JS.index("['placeholder','title','aria-label','alt']") < ak_app.LG_JS.index("if(T[n.nodeName]||n.getAttribute('translate')==='no')return;"))
 
 # the rules themselves, run in node with a small dictionary
 D = {ak_home._hash(k): v for k, v in (("Blood pressure", "बीपी"), ("High", "ज़्यादा"), ("Dr. Anil Kapoor", "डॉ. अनिल कपूर"))}
