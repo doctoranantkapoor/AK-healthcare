@@ -80,3 +80,11 @@ these are the clinic's, from its registration board). The guide has **11 steps**
 video-call, prescription or chat step; the end screen no longer lists "डॉक्टर को मैसेज"). Dr. Anil is **एमडी (मेडिसिन)**
 (owner) on the doctors scene, in the voice ("डॉक्टर अनिल कपूर, एम डी मेडिसिन") and in the recaptured screens. The hook
 music now moves through C G Am F (`music2.py`, LIFT). Opening 29 s, film 85 s; music args `29.73 39.44 79.2 84.95 0.1`.
+
+2026-12-27: **108 and closed on Sunday.** The emergency-card screen was recaptured with "108 पर कॉल करें" and its caption
+says "एक टैप में 108 पर कॉल" (`node capture_hi.js card`). Then the clinic closed on Sunday in the app (owner): step 4 was
+recaptured (`node capture_hi.js slot`; today's tile says "बंद" on a Sunday, and the note under "दिन चुनें" says "रविवार
+को क्लिनिक बंद रहता है।"), and its third chip says "रविवार को क्लिनिक बंद" instead of "कटे हुए समय पहले से बुक हैं" (the
+crossed-out times still show on the screen). `seed.py` now books its two taken times with `ok=1`, because a clinic
+visit first shows the "Check your booking" step (since 21 Dec). The voice and timing did not change, so only
+`python3 build_hi.py` (new page heights and tap boxes), `python3 sfx_hi.py`, then render and make were run again.

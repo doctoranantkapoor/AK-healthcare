@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_readrx` and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_readrx`, `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
   ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
   repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
@@ -523,9 +523,43 @@ technical jargon in progress messages (the owner could not follow "the booking r
   if his pad differs). The Share text starts "Prescription · Kapoor Clinic" + Dr. A.K. Kapoor's line + the address.
 - The pad's printed words are `translate="no"` (LG_JS now skips anything inside `translate="no"`, like ak_lang already
   did), so in Hindi the pad stays as printed. Hindi: "Follow-up" = "फ़ॉलो-अप" (was missing).
-- The pad says closed on Sunday ("रविवार बन्द"), but bookings still allow Sundays: ASK the owner (booking rule).
+- The pad says closed on Sunday ("रविवार बन्द"): the owner said yes to closing Sundays in the app too (27 Dec), see
+  "Closed on Sunday" below.
 - Same `visit_notes` table: **no database change**. Test: `tests/test_pad.py` (29, incl. `pad_pw.js`: Hindi keeps the
   pad as printed, print to PDF = 1 page).
+
+## Owners who are not doctors write prescriptions in the doctor's name (owner 2026-12-27: "Ans 1 yes") — `ak_visit.py`, migration `20261227120000_owners_write_rx_sunday_closed`
+- Asked: "Should Dr. Anant's and Chandni's accounts also be able to write prescriptions, in the booked doctor's name?"
+  Owner: yes. So every owner account can open ✍️ Write prescription on /manage. A doctor (`my_doc()`) writes as
+  themselves and changes only their own; an owner who is not a doctor (Dr. Anant, Chandni) writes in the BOOKED
+  doctor's name (`write_as(b, cur)`: the booking's doctor, or the existing prescription's doctor) and may change it.
+  Reception and patients still can't. The writer shows "You are writing for Dr. …. It goes to the patient in the
+  doctor's name. The clinic keeps a note that you typed it." and the signature line "The doctor's name and
+  registration go on the prescription." (`SIG_PROXY`). The patient sees only the doctor's name, push and pad included.
+- DB: `visit_notes.written_by` (uid) + `writer` (`owner_name()`), stamped by the trigger `visit_notes_stamp` on insert
+  and whenever the content changes (the follow-up cron's `follow_up_sent` update keeps them). Insert policy "clinic
+  owners write notes" (`is_owner()` and either the doctor is me or I am not a doctor; the trigger picks the booking's
+  doctor), update policy "the doctor or an owner who is not a doctor changes them". Clients can't set `writer` by hand.
+- Clinic only (/notes/<id> for owners, not the patient): "Typed by Chandni Kapoor. Only the clinic sees this."
+  (`typed_by()`), when the writer isn't the doctor. Dr. Sid can't change Dr. Anil's prescription ("Only Dr. Anil Kapoor
+  can change this prescription."). Hindi pairs in `ak_pad.HI_PAIRS`. Test: `tests/test_ownerrx.py` (31). The SQL was
+  run on a local Postgres copy first (Chandni/Anant write in the booking's doctor's name, Sid refused on Anil's,
+  patient/reception/locked owner refused, `writer` can't be set by hand, the cron keeps the writer).
+
+## Closed on Sunday (owner 2026-12-27: "Ans ... 2 yes") — `ak_slots.py`, same migration
+- The clinic's pad says "रविवार बन्द", so patients can't book a clinic visit, a video call or an X-ray/ultrasound on a
+  Sunday, or move a booking to one. `ak_slots.CLOSED = {6}` (Python weekday): the day row still shows 3 days, a Sunday
+  tile says **Closed** (Hindi बंद) with no times, and tapping it says "The clinic is closed on Sunday. Please pick
+  another day." (`SUN_MSG`); "Next free" skips Sundays; the note under "Pick a day" adds "Closed on Sunday."
+  (`CLOSED_LINE`), and `TIMES_LINE` is "Times: Monday to Saturday, 11:00 AM to 1:00 PM and 3:00 to 5:00 PM (India
+  time). Closed on Sunday." The server (`when()`, `why()`, `refused()`) and the database refuse a Sunday for patients
+  (`bookings_no_clash` after the staff check, `scan_bookings_guard` on insert). **Reception and owners can still book
+  or move to a Sunday** (owner 2026-12-14: staff may book any day and time). Existing Sunday bookings stay. To close
+  another day, change `CLOSED` and the two SQL checks (isodow 7 = Sunday) together.
+- Tests run on any weekday: the harness closes the day 4 days ahead (never in the window), and `CLOSED=0/1/2` closes
+  today/tomorrow/the day after for `tests/test_sunday.py` (34, incl. `sunday_pw.js`: the Closed tile, the message,
+  Hindi; run with `CLOSED=1`). The Hindi guide videos' step 4 was recaptured (the Sunday tile and note show) and its
+  third chip now says "रविवार को क्लिनिक बंद" (the voice is unchanged).
 
 ## "Explain every line" of a report or prescription (owner 2026-12-27) — `ak_readrx.py`
 - Owner (Hindi): when someone sends a report to read, tell everything written on it, the medicines, where and how to get
@@ -1143,7 +1177,8 @@ MFine, Pristyn Care, Mayo Clinic, DigiLocker, Aarogya Setu). Rows on the /health
   `call_doctors` and `call_invite` (labels "(Yahoo)", "(Gmail)", "(second account)") — migration
   `20261207060000_more_owners_shared_chats`. A new owner email means updating all of these + `OWNER_EMAILS`.
   Owners who are not doctors get everything an owner gets (bookings, recordings, dose calculator, settings, call rings,
-  fingerprint lock) and read chats/checks, but cannot write visit notes or articles (they need `staff_doctor()`).
+  fingerprint lock) and read chats/checks, but cannot write articles (they need `staff_doctor()`). Since 2026-12-27 they
+  can write prescriptions in the booked doctor's name (see "Owners who are not doctors write prescriptions").
 
 ## AI that beats a generic chatbot (2026-12-01) — `ak_ai.py`, `ak_checks.py`
 The owner's goal: answers ChatGPT can't give. Four parts:
@@ -1337,7 +1372,8 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   20261214090000_booking_slots_no_clash, 20261214140000_doctor_stars, 20261214160000_rate_asks_public_reviews,
   20261214170000_medicine_alarm_name, 20261215090000_scan_bookings_clinic_settings, 20261215110000_visit_will_come,
   20261215130000_pay_later_cash_and_phone (in Supabase the last two, plus the `scan_bookings_guard()` revoke from
-  20261215090000, were applied together on 2026-12-15 as one migration `will_come_pay_later_cash`).
+  20261215090000, were applied together on 2026-12-15 as one migration `will_come_pay_later_cash`), then
+  20261227120000_owners_write_rx_sunday_closed.
 - **Feedback goes to Chandni Kapoor (owner 2026-12-07: "all the feedbacks and all the problems")**: every message on
   /feedback (problems, ideas, praise, contact and payment questions) pushes "📝 <kind>" + sender + first 110 characters
   to `A.FEEDBACK_TO` = chandnikapoor.mbd@gmail.com (`fb_alert()`; arrives only on phones where she turned on
@@ -1392,8 +1428,8 @@ Timezone Asia/Kolkata.
   nothing is picked. The old typed box is hidden for patients (only phones without scripts see it); the server
   (`ak_slots.when`, `on_grid`) and the DB (`bookings_no_clash`, same list) refuse any other time from a patient.
   /manage (staff) keeps the free box and may use any time (owner confirmed 2026-12-14: reception may book any day and
-  any time). **To change the times, change `TIMES` + `GROUPS` + the SQL list together** (and the tests). Days off: none
-  yet (owner 2026-12-14: "I will tell you when I want that"). Both doctors share the same 10 times.
+  any time). **To change the times, change `TIMES` + `GROUPS` + the SQL list together** (and the tests). Days off:
+  **Sunday** since 2026-12-27 (`CLOSED`, see "Closed on Sunday"). Both doctors share the same 10 times.
 - **Book only today, tomorrow or the day after** (owner 2026-12-14: "2 दिन आगे की ही बुकिंग हो सकती है"; e.g. on a
   Tuesday: Tuesday, Wednesday or Thursday, never Friday or later). `ak_slots.AHEAD = 2` (India dates); the form says "You can
   book only today, tomorrow or the day after."; `ak_slots.when(staff)` refuses a later slot or typed time (`PICK_MSG`), also

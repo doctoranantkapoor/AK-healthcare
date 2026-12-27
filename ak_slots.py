@@ -28,7 +28,11 @@ STEP = 15                       # minutes between the times shown
 # together. Staff on /manage may use any time.
 TIMES = ((11, 0), (11, 30), (12, 0), (12, 30), (13, 0), (15, 0), (15, 30), (16, 0), (16, 30), (17, 0))
 GROUPS = (("11 AM to 1 PM", 0, 14), ("3 PM to 5 PM", 14, 24))   # (heading, from hour, to hour) for the buttons
-TIMES_LINE = "Times: 11:00 AM to 1:00 PM and 3:00 to 5:00 PM (India time)."
+TIMES_LINE = "Times: Monday to Saturday, 11:00 AM to 1:00 PM and 3:00 to 5:00 PM (India time). Closed on Sunday."
+CLOSED = {6}                    # owner 2026-12-27: closed on Sunday (the clinic's pad: "रविवार बन्द"); Python weekday(), Monday = 0.
+                                # The database refuses Sunday too (bookings_no_clash, scan_bookings_guard). Staff may still book it.
+CLOSED_LINE = "Closed on Sunday."
+SUN_MSG = "The clinic is closed on Sunday. Please pick another day."   # also the database's refusal
 AHEAD = 2                       # owner 2026-12-14: patients book only today, tomorrow or the day after
 DAYS = AHEAD + 1                # days shown in the row
 GAP = timedelta(minutes=15)     # same as bookings_no_clash in the database
@@ -71,6 +75,15 @@ def on_grid(d):
     return (t.hour, t.minute) in TIMES
 
 
+def closed(day):
+    """The clinic is closed on this India date (Sunday)."""
+    return day.weekday() in CLOSED
+
+
+def is_closed(d):
+    return closed(d.astimezone(A.TZ).date())
+
+
 def taken(t, times):
     return any(abs(b - t) < GAP for b in times)
 
@@ -102,6 +115,8 @@ def next_free(doctor, b=None):
     times = (busy(fresh=False) if b is None else b).get(doctor, [])
     lo = earliest()
     for d in days():
+        if closed(d):
+            continue
         for t in grid(d):
             if t >= lo and not taken(t, times):
                 return t
@@ -144,9 +159,24 @@ def when(staff=False):
     """The time picked on a booking form: the tapped time (`slot`, India time) or the old box (`when`). None if wrong
     or, for patients, later than the day after tomorrow (staff moving a booking on /manage may go further)."""
     d = _when()
-    if d and not staff and (too_far(d) or not on_grid(d)):
+    if d and not staff and (too_far(d) or not on_grid(d) or is_closed(d)):
         return None
     return d
+
+
+def why():
+    """What to tell a patient whose picked time was refused by when()."""
+    d = _when()
+    return SUN_MSG if d and is_closed(d) else PICK_MSG
+
+
+def refused(msg):
+    """The words for a booking the database refused because of the day (None for any other refusal)."""
+    if "closed on Sunday" in msg:
+        return SUN_MSG
+    if FAR_NOTE in msg:
+        return PICK_MSG
+    return None
 
 
 def _when():
@@ -178,7 +208,7 @@ def picker(doctors, current=None, except_id=None, docsel=None, go=None, busy_row
     pre = (request.args.get("slot") or "")[:16]
     data = {
         "days": [{"d": d.isoformat(), "w": d.strftime("%a"), "n": d.day, "m": d.strftime("%b"),
-                  "r": ("Today" if i == 0 else "Tomorrow" if i == 1 else "")} for i, d in enumerate(ds)],
+                  "r": ("Today" if i == 0 else "Tomorrow" if i == 1 else ""), "c": int(closed(d))} for i, d in enumerate(ds)],
         "grid": [t.strftime("%H:%M") for t in grid(ds[0])],
         "groups": GROUPS,
         "min": key(lo),
@@ -186,10 +216,11 @@ def picker(doctors, current=None, except_id=None, docsel=None, go=None, busy_row
         "docs": doctors,
         "cur": key(current) if current else "",
         "pre": pre if len(pre) == 16 else "",
+        "shut": SUN_MSG,
     }
     for name in dict.fromkeys(doctors.values()):
         times = b.get(name, [])
-        data["taken"][name] = [key(t) for d in ds for t in grid(d) if t >= lo and taken(t, times)]
+        data["taken"][name] = [key(t) for d in ds if not closed(d) for t in grid(d) if t >= lo and taken(t, times)]
     js = json.dumps(data, separators=(",", ":"))
     sel = f' data-docsel="{esc(docsel)}"' if docsel else ""
     gos = ""
@@ -202,7 +233,7 @@ def picker(doctors, current=None, except_id=None, docsel=None, go=None, busy_row
         '<input type="hidden" name="slot" value="">'
         '<div class="sp-away" hidden><p><span>You are not in India.</span> <span>Show the times in:</span></p>'
         '<span class="sp-mode" role="group"></span></div>'
-        '<div class="sp-lbl">Pick a day</div><p class="sp-note muted sm">You can book only today, tomorrow or the day after.</p>'
+        f'<div class="sp-lbl">Pick a day</div><p class="sp-note muted sm"><span>You can book only today, tomorrow or the day after.</span> <span>{CLOSED_LINE}</span></p>'
         '<div class="sp-days" role="group" aria-label="Pick a day"></div>'
         '<div class="sp-lbl">Pick a time <small class="muted sp-tz">(India time)</small></div>'
         '<div class="sp-body"></div>'
@@ -235,8 +266,9 @@ document.querySelectorAll('.slotpick').forEach(function(box){
   tzl=box.querySelector('.sp-tz'),mine=false,cur=0;
  function doc(){if(sel&&form&&form.elements[sel]){var v=form.elements[sel].value;if(D.docs[v])return D.docs[v]}for(var k in D.docs)return D.docs[k]}
  function tk(){return D.taken[doc()]||[]}
- function ok(k){return k>=D.min&&k!==D.cur&&tk().indexOf(k)<0}
- function free(day){var n=0;D.grid.forEach(function(g){if(ok(day+'T'+g))n++});return n}
+ function shut(day){return D.days.some(function(x){return x.d===day&&x.c})}
+ function ok(k){return k>=D.min&&k!==D.cur&&tk().indexOf(k)<0&&!shut(k.slice(0,10))}
+ function free(day){if(shut(day))return 0;var n=0;D.grid.forEach(function(g){if(ok(day+'T'+g))n++});return n}
  function first(){for(var i=0;i<D.days.length;i++)if(free(D.days[i].d))return i;return -1}
  function show(k){if(!k){pick.hidden=true;if(gos)gos.hidden=true;return}
   var d=D.days.filter(function(x){return x.d===k.slice(0,10)})[0];
@@ -250,9 +282,10 @@ document.querySelectorAll('.slotpick').forEach(function(box){
  function days(){row.textContent='';D.days.forEach(function(x,i){var n=free(x.d);
    var b=el('button','sp-day'+(n?'':' full'));b.type='button';b.setAttribute('aria-pressed',i===cur?'true':'false');
    b.appendChild(el('small',null,x.r||x.w));b.appendChild(el('b',null,String(x.n)));b.appendChild(el('small',null,x.m));
-   var f=el('i');if(n){f.appendChild(el('b',null,String(n)));f.appendChild(document.createTextNode(' '));f.appendChild(el('span',null,'free'))}else f.appendChild(el('span',null,'Full'));
+   var f=el('i');if(n){f.appendChild(el('b',null,String(n)));f.appendChild(document.createTextNode(' '));f.appendChild(el('span',null,'free'))}else f.appendChild(el('span',null,x.c?'Closed':'Full'));
    b.appendChild(f);b.onclick=function(){cur=i;days();times()};row.appendChild(b)})}
  function times(){body.textContent='';var day=D.days[cur].d,t=tk(),any=false;
+  if(D.days[cur].c){body.appendChild(el('p','muted sm sp-shut',D.shut));return}
   (D.groups||[['Morning',0,12],['Afternoon',12,17],['Evening',17,24]]).forEach(function(g){var wrap=el('div','sp-times'),n=0;
    D.grid.forEach(function(hm){var h=+hm.slice(0,2);if(h<g[1]||h>=g[2])return;var k=day+'T'+hm;if(k<D.min)return;
     var b=el('button','sp-t',mine?locLabel(k,day):ampm(hm));b.type='button';b.setAttribute('data-k',k);n++;
@@ -289,6 +322,7 @@ A.CSS_PARTS.append("""
 .sp-day>b{display:block;font-size:19px;margin:1px 0}
 .sp-day i{display:block;font-style:normal;font-size:11.5px;color:#5C1029;margin-top:3px;font-weight:600}
 .sp-day.full{opacity:.55}.sp-day.full i{color:var(--muted)}
+.sp-shut{margin:6px 0 2px}
 .sp-day[aria-pressed=true]{border-color:var(--accent);background:#FBEEF2;box-shadow:0 0 0 2px #FBEEF2}
 .sp-grp{font-size:12.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:10px 0 6px}
 .sp-times{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px}
@@ -326,6 +360,8 @@ WORDS = (
     ("You are not in India.", "आप भारत में नहीं हैं।"), ("Show the times in:", "समय दिखाएँ:"), ("Your time", "आपका समय"),
     ("You picked:", "आपने चुना:"), ("Tap a time first.", "पहले कोई समय दबाएँ।"), ("Booked now", "अभी यही बुक है"),
     ("No free times on this day. Pick another day.", "इस दिन कोई समय खाली नहीं है। कोई और दिन चुनें।"),
+    ("Closed", "बंद"), (CLOSED_LINE, "रविवार को क्लिनिक बंद रहता है।"),
+    (SUN_MSG, "रविवार को क्लिनिक बंद रहता है। कोई और दिन चुनें।"),
     ("Next free:", "अगला खाली समय:"),
     # booking forms
     ("Tap a free day and time.", "खाली दिन और समय दबाएँ।"),
@@ -343,7 +379,7 @@ WORDS = (
     ("Prescription in the app", "पर्चा ऐप में"),
     ("The doctor's notes and medicines, with reminders for each dose.", "डॉक्टर की बातें और दवाएँ, हर खुराक की याद के साथ।"),
     ("Share this doctor", "यह डॉक्टर शेयर करें"), ("Link copied", "लिंक कॉपी हो गया"),
-    (TIMES_LINE, "समय: सुबह 11 से दोपहर 1 बजे, और दोपहर 3 से शाम 5 बजे (भारत का समय)।"),
+    (TIMES_LINE, "समय: सोमवार से शनिवार, सुबह 11 से दोपहर 1 बजे, और दोपहर 3 से शाम 5 बजे (भारत का समय)। रविवार बंद।"),
     ("11 AM to 1 PM", "सुबह 11 से दोपहर 1 बजे"),
     ("3 PM to 5 PM", "दोपहर 3 से शाम 5 बजे"),
     ("Questions", "सवाल"),

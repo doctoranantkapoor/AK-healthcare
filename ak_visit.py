@@ -101,6 +101,32 @@ def my_doc():
     return ak_chat.my_doctor()
 
 
+def write_as(b, cur=None):
+    """The doctor a prescription for booking `b` is written under by the signed-in account, or None when this account
+    may not write (or change) it. A doctor writes as themselves and changes only their own. An owner who is not a doctor
+    (Dr. Anant, Chandni; owner 2026-12-27: "सारे ओनर अकाउंट्स को अलाउ कर दो") writes in the booked doctor's name and may
+    change it. The database has the same rule (visit_notes_stamp, migration 20261227120000)."""
+    if not is_owner():
+        return None
+    me = my_doc()
+    if me:
+        return me if not cur or cur["doctor"] == me else None
+    return cur["doctor"] if cur else doc_key_of(b)
+
+
+SIG_SELF = "Your name and registration go on the prescription."
+SIG_PROXY = "The doctor's name and registration go on the prescription."
+
+
+def typed_by(n):
+    """'Typed by Chandni Kapoor' for the clinic when someone other than the doctor typed the prescription (never shown
+    to the patient)."""
+    w = (n or {}).get("writer")
+    if not w or w == DOC_NAMES.get(n.get("doctor")):
+        return ""
+    return f'<p class="muted sm noprint rx-typed"><span>Typed by</span> {esc(w)}. <span>Only the clinic sees this.</span></p>'
+
+
 def doc_key_of(b):
     d = (b.get("doctor") or "").lower()
     return "sid" if "siddharth" in d else "anil"
@@ -598,7 +624,7 @@ if(!document.querySelector('[data-med][hidden]'))b.hidden=true;};})();</script>"
 @app.route("/notes/<int:bid>/write", methods=["GET", "POST"])
 @A.authed
 def notes_write(bid):
-    if not is_owner() or not my_doc():
+    if not is_owner():
         return A.go("/", "Only the clinic's doctors can write prescriptions.", True)
     b, cur, it = A.par(lambda: one("bookings", id=f"eq.{bid}"), lambda: one("visit_notes", booking_id=f"eq.{bid}"),
                        lambda: one("visit_intake", booking_id=f"eq.{bid}"))
@@ -606,7 +632,8 @@ def notes_write(bid):
         reps = [r for r in A.db_get("reports", user_id=f"eq.{b['user_id']}", shared="eq.true", order="created_at.desc", limit="6")]
     if not b:
         return A.go("/manage", "Booking not found.", True)
-    if cur and cur["doctor"] != my_doc():
+    key = write_as(b, cur)  # the doctor whose name goes on it
+    if not key:
         return A.go(f"/notes/{bid}", f"Only {DOC_NAMES.get(cur['doctor'])} can change this prescription.", True)
     if request.method == "POST":
         f = request.form
@@ -627,7 +654,7 @@ def notes_write(bid):
             A.db("PATCH", "visit_notes", {"booking_id": f"eq.{bid}"}, row, "return=minimal")
         else:
             A.db("POST", "visit_notes", body={"booking_id": bid, **row}, prefer="return=minimal")
-        doc = DOC_NAMES.get(my_doc(), "Your doctor")
+        doc = DOC_NAMES.get(key, "Your doctor")
         push_to(b["user_id"], {"t": "notes", "tag": f"notes-{bid}", "title": f"📝 {doc} " + ("changed your prescription" if cur else "sent your prescription"),
                                "body": "Your prescription is ready" + (" with after-care steps" if row["care"] else "") + ". Tap to open.",
                                "url": f"/notes/{bid}"}, ttl=86400)
@@ -658,12 +685,16 @@ def notes_write(bid):
     # लिए प्रिस्क्रिप्शन लिख के उस पेशेंट को भेज सके": the writer is a prescription pad laid out like the prescription the
     # patient gets (rx_html): clinic and doctor at the top, patient, date, consultation, allergies, then complaint,
     # diagnosis, ℞ medicines, tests, advice, follow-up and the doctor's name at the bottom. Same fields as before.
-    key = my_doc()
     p = ak_doctors.prof(key)
+    proxy = not my_doc()  # an owner who is not a doctor writes for the booked doctor
     allergy = (it or {}).get("allergies")
     body = (
         f"<h2>{'Change prescription' if cur else 'Write prescription'}</h2>"
         '<p class="muted">Write it like your paper prescription. The patient gets it on their phone at once.</p>'
+        + (f'<div class="card rx-for"><b><span>You are writing for</span> {DOC_NAMES.get(key, "the doctor")}.</b>'
+           '<div class="muted sm">It goes to the patient in the doctor\'s name. The clinic keeps a note that you typed it.</div></div>'
+           if proxy else "")
+        + (typed_by(cur) if cur else "")
         + intake
         + f'<form method="post" class="rx rxpad form{" pad-form" if ak_pad.on(key) else ""}" id="rxpad">'
         + (ak_pad.TOP if ak_pad.on(key) else  # owner 2026-12-27: Dr. Anil writes on the Kapoor Clinic pad
@@ -686,7 +717,7 @@ def notes_write(bid):
         f'<label>Advice<textarea name="advice" maxlength="1500" rows="3" placeholder="Food, rest, care at home, when to come back sooner">{esc(v.get("advice") or "")}</textarea></label>'
         f'<label>Follow-up date<input name="follow_up" type="date" min="{A.today()}" value="{esc(v.get("follow_up") or "")}"></label>'
         + _care().writer_field(v.get("care"), key)
-        + f'<div class="rx-sig"><b>{DOC_NAMES.get(key, "Doctor")}</b><small>Your name and registration go on the prescription.</small></div>'
+        + f'<div class="rx-sig"><b>{DOC_NAMES.get(key, "Doctor")}</b><small>{SIG_PROXY if proxy else SIG_SELF}</small></div>'
         + RX_ML
         + '<div class="muted sm">The patient gets a notification and sees this prescription at once. They can print it, add the medicines to their reminders and, on the follow-up date, get a reminder to book.</div>'
         f'<button class="btn">{"📤 Save and send again" if cur else "📤 Send prescription to the patient"}</button>'
@@ -805,12 +836,13 @@ def notes_view(bid):
         acts.append(f'<a class="btn ghost sm" href="{book_again_url(b)}">Book the follow-up</a>')
     if mine:
         acts.append(f'<a class="btn ghost sm" href="/chat/d/{n["doctor"]}">Ask the doctor</a>')
-    if is_owner() and n["doctor"] == my_doc():
+    if write_as(b, n):
         acts.append(f'<a class="btn ghost sm" href="/notes/{bid}/write">Change prescription</a>')
     back = "/notes" if mine else "/manage"
     body = (f'<div class="row noprint"><a class="btn ghost sm" href="{back}">Back</a></div>'
             "<h2>Prescription</h2>"
             + rx_html(n, b) + big
+            + ("" if mine else typed_by(n))
             + (__import__("ak_world").rx_note(b, n) if mine else "")
             + _care().sheets_html(n.get("care"))
             + (f'<div class="acts noprint" style="margin-top:12px">{"".join(acts)}</div>' if acts else "")

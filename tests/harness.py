@@ -7,6 +7,7 @@ import app as entry  # noqa
 import ak_app as A
 import ak_calls as C
 import ak_chat as CH
+import ak_visit as V
 # Test identities: generic addresses stand in for the two owner accounts, so the tests never use the real ones.
 ANIL_EMAIL, SID_EMAIL = "owner1@example.com", "owner2@example.com"
 SID2_EMAIL = "owner3@example.com"  # Dr. Siddharth's second account
@@ -220,9 +221,17 @@ CLASH = "That time is already booked. Please pick another time."
 FAR = "You can book only today, tomorrow or the day after."
 OFFSLOT = "Please tap one of the times shown: today, tomorrow or the day after, 11 AM to 1 PM or 3 to 5 PM."
 SLOT_TIMES = {"11:00", "11:30", "12:00", "12:30", "13:00", "15:00", "15:30", "16:00", "16:30", "17:00"}
-def _far(at):  # mirrors bookings_no_clash: later than the day after tomorrow (India dates), or not one of the 10 times
+SUNDAY = "The clinic is closed on Sunday. Please pick another day."
+import ak_slots as _SL
+# The clinic is closed on Sunday (owner 2026-12-27). The tests run on any day of the week, so the fake closes a day
+# the booking tests never use: 4 days from now (outside today, tomorrow and the day after). CLOSED=0/1/2 closes
+# today / tomorrow / the day after instead (test_sunday.py). The words still say Sunday.
+_SL.CLOSED = {(datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
+               + timedelta(days=int(os.environ.get("CLOSED") or 4))).weekday()}
+def _far(at):  # mirrors bookings_no_clash: later than the day after tomorrow (India dates), Sunday, or not one of the 10 times
     ist = timezone(timedelta(hours=5, minutes=30)); t = datetime.fromisoformat(at).astimezone(ist)
     if t.date() > NOW().astimezone(ist).date() + timedelta(days=2): return FAR
+    if t.date().weekday() in _SL.CLOSED: return SUNDAY
     if t.strftime("%H:%M") not in SLOT_TIMES: return OFFSLOT
 SCAN_TAKEN = "That time is already taken. Please pick another time."
 def fake_scans(method, params, body, u):
@@ -600,16 +609,22 @@ def fake_table(T, method, params, body, u):
         return R(_match(vis, params))
     if T == "visit_notes":
         if method == "POST":
-            if not own or not docme or set(body) - {"booking_id", "complaint", "diagnosis", "medicines", "tests", "advice", "follow_up", "care"}: return deny
+            # mirrors visit_notes_stamp + policies (20261227120000): a doctor writes as themselves; an owner who is not a
+            # doctor writes in the booked doctor's name; the database stamps who typed it (written_by, writer)
+            if not own or set(body) - {"booking_id", "complaint", "diagnosis", "medicines", "tests", "advice", "follow_up", "care"}: return deny
             if not set(body.get("care") or []) <= {"extraction", "rct", "filling", "scaling", "denture", "wound"} or len(body.get("care") or []) > 4: return R({"message": "visit_notes_care_check"}, 400)
             b = S["bookings"].get(body["booking_id"])
             if not b: return R({"message": "Booking not found"}, 400)
+            bd = (b.get("doctor") or "").lower()
+            doc = docme or ("sid" if "siddharth" in bd else "anil" if "anil" in bd else None)
+            if not doc: return R({"message": "Only the clinic doctors can write visit notes"}, 400)
             if any(r["booking_id"] == b["id"] for r in rows): return R({"message": "duplicate key"}, 409)
-            rows.append(dict(body, user_id=b["user_id"], doctor=docme, created_at=now, updated_at=now, follow_up_sent=False)); return R([], 201)
+            rows.append(dict(body, user_id=b["user_id"], doctor=doc, created_at=now, updated_at=now, follow_up_sent=False,
+                             written_by=uid, writer=V.DOC_NAMES.get(docme) or u["name"])); return R([], 201)
         if method == "PATCH":
             for r in _match(rows, params):
-                if r["doctor"] != docme or set(body) - {"complaint", "diagnosis", "medicines", "tests", "advice", "follow_up", "care"}: continue
-                r.update(body); r["updated_at"] = now
+                if not (r["doctor"] == docme or (own and not docme)) or set(body) - {"complaint", "diagnosis", "medicines", "tests", "advice", "follow_up", "care"}: continue
+                r.update(body); r["updated_at"] = now; r["written_by"] = uid; r["writer"] = V.DOC_NAMES.get(docme) or u["name"]
             return R([])
     if T == "visit_intake":
         if method == "POST":

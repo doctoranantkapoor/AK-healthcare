@@ -33,5 +33,5 @@ import datetime as _dt
 p2 = s("tok-p2")
 tom = (_dt.datetime.now(_dt.timezone(_dt.timedelta(hours=5, minutes=30))) + _dt.timedelta(days=1)).date()
 for hm in ("11:30", "15:30"):
-    r = p2.post(B + "/book", data={"service": "anil", "phone": "9876543211", "slot": f"{tom}T{hm}"}, allow_redirects=False)
+    r = p2.post(B + "/book", data={"ok": "1", "service": "anil", "phone": "9876543211", "slot": f"{tom}T{hm}"}, allow_redirects=False)
     print("busy", hm, r.status_code, r.headers.get("location"))
