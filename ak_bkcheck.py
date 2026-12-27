@@ -106,6 +106,8 @@ HI_PAIRS = (
     ("You meet the doctor at the clinic", "आप क्लिनिक पर डॉक्टर से मिलते हैं"),
     ("Clinic visits", "क्लिनिक विज़िट"),
     ("A clinic visit takes place at the clinic at the date and time you booked.", "क्लिनिक विज़िट आपके बुक किए दिन और समय पर क्लिनिक में होती है।"),
+    # owner 2026-12-21: the last line of every prescription
+    ("This prescription is not valid for medico-legal purposes.", "यह पर्चा मेडिको-लीगल (कानूनी) काम के लिए मान्य नहीं है।"),
 )
 
 

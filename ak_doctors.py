@@ -246,7 +246,7 @@ def faqs(key):
                                                "before, you get your money back in full."),
         ("Can I ask the doctor something after my visit?", f"Yes. After a paid appointment, you can write or send a voice message to "
                                                            f"the doctor in the app for {ak_chat.SEND_DAYS} days."),
-        ("What if it is an emergency?", "Do not wait for a booking. Call 112 now."),
+        ("What if it is an emergency?", "Do not wait for a booking. Call 108 now."),
     )
 
 

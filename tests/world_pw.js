@@ -20,22 +20,22 @@ const ok = (n, c, x) => console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : ' ::
   const tels = await p.$$eval('a[href^="tel:"]', a => a.map(x => x.getAttribute('href')));
   ok('USA: emergency button calls 911', tels.length && tels.every(t => t === 'tel:911'), tels);
   ok('USA: button says Call 911', (await p.textContent('.fr-sos')).includes('Call 911'), await p.textContent('.fr-sos'));
-  await p.evaluate(() => { const d = document.createElement('p'); d.id = 't1'; d.textContent = 'Your BP was 182/112. If you also have chest pain, call 112 now.';
-    const e = document.createElement('p'); e.id = 't2'; e.innerHTML = 'Glucose <b>112</b> mg/dL'; document.querySelector('main').append(d, e); });
+  await p.evaluate(() => { const d = document.createElement('p'); d.id = 't1'; d.textContent = 'Your BP was 182/108. If you also have chest pain, call 108 now.';
+    const e = document.createElement('p'); e.id = 't2'; e.innerHTML = 'Glucose <b>108</b> mg/dL'; document.querySelector('main').append(d, e); });
   await p.waitForTimeout(200);
-  ok('a reading 182/112 is untouched, the call line changes', (await p.textContent('#t1')) === 'Your BP was 182/112. If you also have chest pain, call 911 now.', await p.textContent('#t1'));
-  ok('a sugar reading of 112 is untouched', (await p.textContent('#t2')) === 'Glucose 112 mg/dL', await p.textContent('#t2'));
+  ok('a reading 182/108 is untouched, the call line changes', (await p.textContent('#t1')) === 'Your BP was 182/108. If you also have chest pain, call 911 now.', await p.textContent('#t1'));
+  ok('a sugar reading of 108 is untouched', (await p.textContent('#t2')) === 'Glucose 108 mg/dL', await p.textContent('#t2'));
   await c.close();
   // 2. USA in Hindi: the Hindi sentence arrives first, then 911 goes into it
   [c, p] = await ctx('US', 'America/New_York', null, 'hi');
   await p.goto(BASE + '/'); await p.waitForTimeout(1200);
   const sos = await p.textContent('.fr-sos');
-  ok('USA in Hindi: Hindi text with 911', /[ऀ-ॿ]/.test(sos) && sos.includes('911') && !sos.includes('112'), sos);
+  ok('USA in Hindi: Hindi text with 911', /[ऀ-ॿ]/.test(sos) && sos.includes('911') && !sos.includes('108'), sos);
   await c.close();
-  // 3. someone in India on a foreign VPN: phone on India time, so 112 stays
+  // 3. someone in India on a foreign VPN: phone on India time, so 108 stays
   [c, p] = await ctx('US', 'Asia/Kolkata');
   await p.goto(BASE + '/'); await p.waitForTimeout(300);
-  ok('VPN in India: 112 stays', (await p.$$eval('a[href^="tel:"]', a => a.map(x => x.getAttribute('href')))).every(t => t === 'tel:112'));
+  ok('VPN in India: 108 stays', (await p.$$eval('a[href^="tel:"]', a => a.map(x => x.getAttribute('href')))).every(t => t === 'tel:108'));
   await c.close();
   // 4. Nepal: 102
   [c, p] = await ctx('NP', 'Asia/Kathmandu');

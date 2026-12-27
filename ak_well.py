@@ -183,7 +183,7 @@ def move_page():
         "brisk walking, cycling, dancing, yoga, swimming, climbing stairs, sports, or heavy housework.</p>"
         '<p class="muted sm">Adults: at least 150 minutes a week (WHO). Children and teenagers: about 60 minutes every day.</p></div>'
         '<p class="muted sm">If you have a heart or lung problem, are pregnant, or are just starting after a long break, ask your doctor what is safe. '
-        "Stop and call 112 if you get chest pain, feel faint or are very short of breath.</p>"
+        "Stop and call 108 if you get chest pain, feel faint or are very short of breath.</p>"
     )
     return A.page(body, "/health", True)
 
@@ -240,7 +240,7 @@ def breathe_page():
         "<li>Let your shoulders drop. If you feel dizzy, stop and breathe normally.</li></ul></div>"
         + H.rows((("/mind", H.I_MIND, "Mood and stress check", "Private questions doctors use, 2 minutes"),
                   ("/pulse", H.I_SMILE, "Daily check-in", "How you feel today, in four taps")))
-        + '<p class="muted sm">Feeling very low or thinking of harming yourself? Call Tele-MANAS on <b>14416</b> (free, any time) or <b>112</b>.</p>'
+        + '<p class="muted sm">Feeling very low or thinking of harming yourself? Call Tele-MANAS on <b>14416</b> (free, any time) or <b>108</b>.</p>'
     )
     return A.page(body, "/health", True, BREATHE_JS)
 

@@ -198,7 +198,7 @@ def emergency_card():
               f'{esc(A.fmt_phone(p["emergency_phone"]))}</a>')
     cell = lambda lab, val, cls="": f'<div class="cell {cls}"><small>{lab}</small><b>{val}</b></div>'
     card = (
-        '<div class="ecard"><div class="top"><div><b>Emergency health card</b><small>AK Healthcare</small></div><a href="tel:112">Call 112</a></div><div class="grid">'
+        '<div class="ecard"><div class="top"><div><b>Emergency health card</b><small>AK Healthcare</small></div><a href="tel:108">Call 108</a></div><div class="grid">'
         + cell("Name", esc(g.user.get("name") or "—"), "wide")
         + cell("Blood group", esc(p.get("blood_group") or "—"), "big")
         + cell("Age", f"{age}" if age is not None else "—")

@@ -141,7 +141,7 @@ def checks_list():
                '<div class="card"><h3>No questions yet</h3><p class="muted">Ask the AI helper anything. Under the answer, tap '
                '<b>Ask the doctor to check</b> and Dr. Anil Kapoor or Dr. Siddharth Kapoor will check it.</p>'
                '<div class="row"><a class="btn" href="/helper">Ask the AI helper</a><a class="btn ghost" href="/teeth">Teeth photo check</a></div></div>')
-            + '<p class="muted sm">You can have up to 3 questions waiting at a time. In an emergency call 112, do not wait for a reply.</p>')
+            + '<p class="muted sm">You can have up to 3 questions waiting at a time. In an emergency call 108, do not wait for a reply.</p>')
     return A.page(body, "/", True)
 
 
@@ -203,7 +203,7 @@ def check_page(cid):
     elif c["status"] == "waiting":
         top = (f'<div class="card dcst"><div class="dcbadge wait">⏳ Waiting for {esc(dn)}</div>'
                '<p class="muted sm">The doctor will read your question and the AI answer. You will get a notification when they reply. '
-               'In an emergency call 112, do not wait.</p></div>')
+               'In an emergency call 108, do not wait.</p></div>')
         rest = asked + f'<div class="card dc-ai">{ai}</div>'
     elif c["verdict"] == "correct":
         note = f'<div class="lbl">Doctor\'s note</div>{A.render_answer(c["reply"])}' if c.get("reply") else ""
@@ -452,6 +452,6 @@ def teeth_page():
         '<button class="btn" id="tgo" type="button" disabled>Check my teeth</button>'
         '<div class="muted sm">Your photos are sent to Google Gemini to look at. They are saved only if you send them to Dr. Siddharth Kapoor.</div></div>'
         '<div id="tres"></div>'
-        '<p class="muted sm">This is not a diagnosis. For bad pain, a swollen face or bleeding that does not stop, see a dentist today or call 112.</p>'
+        '<p class="muted sm">This is not a diagnosis. For bad pain, a swollen face or bleeding that does not stop, see a dentist today or call 108.</p>'
     )
     return A.page(body, "/", True, TEETH_JS)

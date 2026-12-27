@@ -363,7 +363,7 @@ WORDS = (
     ("Yes. After a paid appointment, you can write or send a voice message to the doctor in the app for 7 days.",
      "हाँ। पैसे देकर दिखाने के बाद 7 दिन तक ऐप में डॉक्टर को लिखकर या बोलकर मैसेज भेज सकते हैं।"),
     ("What if it is an emergency?", "इमरजेंसी हो तो क्या करें?"),
-    ("Do not wait for a booking. Call 112 now.", "बुकिंग का इंतज़ार न करें। अभी 112 पर कॉल करें।"),
+    ("Do not wait for a booking. Call 108 now.", "बुकिंग का इंतज़ार न करें। अभी 108 पर कॉल करें।"),
     ("Add your qualifications, experience, languages and a few lines about you, so patients know who they are booking.",
      "अपनी डिग्री, अनुभव, भाषाएँ और अपने बारे में दो लाइन लिखें, ताकि मरीज़ जानें कि वे किसे दिखा रहे हैं।"),
     ("That time is already booked. Please pick another time.", "यह समय पहले से बुक है। कोई और समय चुनें।"),

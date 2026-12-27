@@ -289,8 +289,8 @@ def render(check_url="/check?symptom="):
               '<div class="card bm-pick" id="bm-pick" aria-live="polite"><div class="lbl">Where does it bother you?</div>'
               '<h3 id="bm-name">Tap a part of the body</h3><div class="muted sm" id="bm-q"></div><div class="bm-acts" id="bm-acts"></div>'
               '<div class="card" id="bm-warn" hidden style="border-color:var(--bad)"><b>Chest pain can be serious.</b>'
-              '<div class="muted sm">If it is severe, spreading to the arm or jaw, or you are short of breath or sweating, call 112 now.</div>'
-              '<div class="row"><a class="btn emergency sm" href="tel:112">Call 112</a></div></div></div>')
+              '<div class="muted sm">If it is severe, spreading to the arm or jaw, or you are short of breath or sweating, call 108 now.</div>'
+              '<div class="row"><a class="btn emergency sm" href="tel:108">Call 108</a></div></div></div>')
     script = """<script>(function(){
 var S=__SYMPTOMS__,URL=__URL__,view='b';
 var nm=document.getElementById('bm-name'),acts=document.getElementById('bm-acts'),q=document.getElementById('bm-q'),warn=document.getElementById('bm-warn'),hint=document.getElementById('bm-hint');

@@ -196,8 +196,8 @@ def clinic_page():
         '<div class="card"><h3>Registration</h3><p class="muted sm">'
         f'<span>Clinic registration</span> <span class="mono">{A.CLINIC_REG}</span><br>'
         f'<span>ABDM facility ID (HFR)</span> <span class="mono">{A.CLINIC_HFR}</span></p></div>'
-        '<div class="fr-sos"><div><b>Emergency?</b><div class="muted sm">In an emergency, call 112. Do not wait for an appointment.</div></div>'
-        '<a class="btn emergency" href="tel:112">Call 112</a></div>'
+        '<div class="fr-sos"><div><b>Emergency?</b><div class="muted sm">In an emergency, call 108. Do not wait for an appointment.</div></div>'
+        '<a class="btn emergency" href="tel:108">Call 108</a></div>'
         + D.SHARE_JS
     )
     return A.page(body, "/doctor", signed)

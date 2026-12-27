@@ -191,7 +191,7 @@ def put(lang, rows):
 SYS = ("You translate the words of a patient health app (buttons, labels and short sentences) from English into {lang}. "
        "You get a JSON object; return only a JSON object with the same keys and the {lang} translation as each value. "
        "Rules: use simple, polite words a patient understands. Keep exactly as they are: numbers and digits (write them "
-       "with 0-9), times, dates, prices with ₹, phone and emergency numbers such as 112, units (mg/dL, mmHg, bpm, kg, cm, %), "
+       "with 0-9), times, dates, prices with ₹, phone and emergency numbers such as 108 or 112, units (mg/dL, mmHg, bpm, kg, cm, %), "
        "email and web addresses, AK Healthcare, Kapoor Clinic, doctors' names (Dr. Anil Kapoor, Dr. Siddharth Kapoor), UPI, "
        "ABHA, and symbols such as →, ✓, ·, ₹. Never add words, advice, medicine names or doses that are not in the English. "
        "If a value is only a name, a code or a number, return it unchanged. If {lang} is not a real human language, "

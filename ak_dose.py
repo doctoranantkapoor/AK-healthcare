@@ -138,9 +138,9 @@ CONDS = {
                              "एंटीबायोटिक का पूरा कोर्स करें। अगर साँस तेज़ या भारी हो जाए, होंठ नीले लगें, या बच्चा पी न सके, तो तुरंत अस्पताल जाएँ।")},
     "allergy": {"syn": ["allergy", "allergic", 'itching', 'hives', 'urticaria', 'allergic rhinitis'], "name": "Allergy, itching or hives", "items": [{"med": "cetirizine", "role": "First choice"}],
                 "notes": ["Not for the common cold."],
-                "red": ["Swelling of the lips or tongue, wheeze or trouble breathing: anaphylaxis, give adrenaline and call 112."],
-                "parent": ("Call 112 at once if the lips or tongue swell or the child has trouble breathing.",
-                           "अगर होंठ या जीभ सूजे या साँस लेने में दिक्कत हो, तो तुरंत 112 पर कॉल करें।")},
+                "red": ["Swelling of the lips or tongue, wheeze or trouble breathing: anaphylaxis, give adrenaline and call 108."],
+                "parent": ("Call 108 at once if the lips or tongue swell or the child has trouble breathing.",
+                           "अगर होंठ या जीभ सूजे या साँस लेने में दिक्कत हो, तो तुरंत 108 पर कॉल करें।")},
     "cold": {"syn": ['cough', 'cold', 'common cold', 'khansi', 'खाँसी'], "name": "Cough and cold", "items": [{"med": "paracetamol", "role": "Only if fever or discomfort"}],
              "notes": ["No antibiotics. Saline nose drops, warm fluids, honey only over 1 year.", "Avoid cough and cold syrups under 4 years."],
              "red": ["Fast breathing, chest indrawing, wheeze or fever over 3 days: re-examine."],
@@ -193,8 +193,8 @@ def txt(name, en, hi, role=""):
     return {"text": True, "name": name, "en": en, "hi": hi, "role": role}
 
 
-EMERGENCY_PARENT = ("This needs hospital care now. Call 112 or go to the nearest hospital.",
-                    "इसके लिए अभी अस्पताल में इलाज ज़रूरी है। 112 पर कॉल करें या नज़दीकी अस्पताल जाएँ।")
+EMERGENCY_PARENT = ("This needs hospital care now. Call 108 or go to the nearest hospital.",
+                    "इसके लिए अभी अस्पताल में इलाज ज़रूरी है। 108 पर कॉल करें या नज़दीकी अस्पताल जाएँ।")
 HEADACHE_PARENT = ("Rest in a quiet, dark room and drink water. Come back if headaches get worse, wake the child from sleep, or come with vomiting, weakness or blurred vision.",
                    "शांत, अँधेरे कमरे में आराम करें और पानी पिएँ। अगर सिरदर्द बढ़े, नींद से जगा दे, या उल्टी, कमज़ोरी या धुंधला दिखने के साथ हो, तो फिर से दिखाएँ।")
 
@@ -307,10 +307,10 @@ CONDS.update({
     "mi": {"emergency": True, "syn": ["heart attack", "myocardial infarction", "mi", "chest pain", "dil ka daura", "दिल का दौरा"],
            "name": "Heart attack (myocardial infarction)", "items": [],
            "notes": ["Very rare in children (after Kawasaki disease or rare inherited conditions). Chest pain in children is usually from muscles, acidity or anxiety.",
-                     "Suspected heart attack: call 112, oxygen if low, ECG and troponin in hospital.",
+                     "Suspected heart attack: call 108, oxygen if low, ECG and troponin in hospital.",
                      "Adults (not children): chew aspirin 300 mg at once if not allergic, while waiting for the ambulance.",
                      "Do not give aspirin to children unless a specialist advises it (Kawasaki disease is the exception)."],
-           "red": ["Chest pain with sweating, breathlessness, fainting, or a very fast or irregular pulse: call 112 now."], "parent": EMERGENCY_PARENT},
+           "red": ["Chest pain with sweating, breathlessness, fainting, or a very fast or irregular pulse: call 108 now."], "parent": EMERGENCY_PARENT},
     "heart_failure": {"emergency": True, "syn": ["heart failure", "chf"], "name": "Heart failure", "items": [],
                       "notes": ["Signs: fast breathing, sweating and tiring during feeds, poor weight gain, big liver, swelling.",
                                 "Refer to a paediatric cardiologist; treatment (diuretics and others) is started in hospital."],
@@ -322,7 +322,7 @@ CONDS.update({
     "svt": {"emergency": True, "syn": ["svt", "fast heartbeat", "palpitations", "tachycardia"], "name": "Very fast heartbeat (SVT)", "items": [],
             "notes": ["Sudden very fast heartbeat (often over 220 a minute in babies, over 180 in children), pale, sweaty, unwell.",
                       "Hospital now: ECG; vagal manoeuvres and adenosine under monitoring."],
-            "red": ["Fainting, breathlessness or poor colour: call 112."], "parent": EMERGENCY_PARENT},
+            "red": ["Fainting, breathlessness or poor colour: call 108."], "parent": EMERGENCY_PARENT},
     # breathing and chest
     "asthma": {"syn": ["asthma", "asthma attack", "wheeze", "dama", "दमा"], "name": "Asthma attack (mild to moderate)", "items": [
         txt("Salbutamol inhaler", "Salbutamol inhaler 100 mcg with a spacer: 2–6 puffs (under 6 years) or 4–10 puffs (6 years and over), one puff at a time; repeat every 20 minutes in the first hour if needed.",

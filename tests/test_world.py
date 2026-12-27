@@ -44,8 +44,8 @@ check("no feature line names a medicine", all(ak_ai.safe_text(t) == t for t in l
 # ---------------------------------------------------------------- emergency number by country
 check("visitor from the USA gets 911 for the page script", 'window.AKSOS="911"' in G(s(cc="US"), "/").text)
 check("visitor from Nepal gets 102", 'window.AKSOS="102"' in G(s(cc="NP"), "/").text)
-check("visitor from Russia keeps 112 (not in the list)", 'window.AKSOS="' not in G(s(cc="RU"), "/").text)
-check("visitor from India keeps 112", 'window.AKSOS="' not in G(s(cc="IN"), "/").text and 'window.AKSOS="' not in f)
+check("visitor from Russia gets 112 (not in the list; India's 108 would not work there)", 'window.AKSOS="112"' in G(s(cc="RU"), "/").text)
+check("visitor from India keeps 108", 'window.AKSOS="' not in G(s(cc="IN"), "/").text and 'window.AKSOS="' not in f)
 check("signed-in pages say so to the script", "window.AKIN=1" in G(p1, "/").text and "window.AKIN=1" not in f)
 check("the script is on every page once", G(p1, "/meds").text.count("<script>window.AKIN") == 1)
 check("numbers are plain digits", all(n.isdigit() for _, n in ak_world.SOS.values()) and "IN" not in ak_world.SOS)

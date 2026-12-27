@@ -440,7 +440,15 @@ technical jargon in progress messages (the owner could not follow "the booking r
   sheet, the clinic's name, address, registration and Google Maps link at its foot (`RX_FOOT`, also on paper), then two
   big buttons **🖨️ Print** and **📤 Share** (patient only; `share_text()` = the whole prescription + clinic address as
   text → the phone's share sheet, or WhatsApp when the phone has none). Nothing is sent by the app itself.
-- Test: `tests/test_bkcheck.py` (92, incl. `bkcheck_pw.js`: tap a time → check page → confirm, Home "doctors",
+- **Medico-legal line and watermark** (owner 2026-12-21: "प्रिस्क्रिप्शन के नीचे एक लाइन ... दिस पेपर इज नॉट फॉर मेडिको
+  लीगल पर्पस" and "प्रिस्क्रिप्शन के ऊपर AK हेल्थ केयर का वाटर मार्क भी बना दो"): the last line of every prescription is
+  **"This prescription is not valid for medico-legal purposes."** (`ak_visit.NOT_ML`/`RX_ML`; Hindi "यह पर्चा मेडिको-लीगल
+  (कानूनी) काम के लिए मान्य नहीं है।"), on screen, on paper, at the end of the Share text and on the doctor's writing pad.
+  A faint AK Healthcare logo and name sit diagonally in the middle of the sheet behind the writing (`RX_WM`, opacity
+  .07, .09 on paper). The sheet's logos use their own colour id `lgrx` (`RX_LOGO`): the page header holds the first
+  `id="lg"` and is hidden on paper, which made the printed logo lose its wine square. Built 21–22 Dec; the owner said
+  Stop twice, then "Yes" again on 27 Dec, and it went live on 27 Dec together with the 108 change below.
+- Test: `tests/test_bkcheck.py` (101, incl. `bkcheck_pw.js`: tap a time → check page → confirm, Home "doctors",
   Share text, Hindi scans of the prescription, the writer and the check page).
 
 ## Test before your video call: camera, microphone, sound, internet (improvement run 2026-12-21 10:43; idea from the NHS Near Me test call) — `ak_calltest.py`
@@ -487,6 +495,19 @@ technical jargon in progress messages (the owner could not follow "the booking r
   this for?" options ("Me (name)", "name (Child)", "Add someone else"), which had no Hindi. No database change.
 - Test: `tests/test_vcfix.py` (80, incl. `vcfix_pw.js` in 3 modes: good, camera refused, Hindi; and a Hindi scan of
   /telehealth, /booking/1, /booking/4 and Home).
+
+## Emergency number 108 (owner 2026-12-22: "Change emergency 112 to 108", "Then make it live"; Stop, then "Yes" on 27 Dec; live 27 Dec) — `ak_sos.py`
+- Every "Call 112" / `tel:112` / "Emergency · 112" in the app now says **108** (India's ambulance number), so lines
+  that said "ambulance or police" now say "ambulance". Hindi: `ak_sos.py` (28 pairs, merged only where the app has no
+  Hindi yet). Search words for "112" still find the Call 108 row on Find anything.
+- **Patients outside India** (`ak_world.here_sos()`): their own country's number from `SOS`, or **112** for countries
+  not in that list (most mobile phones send 112 to the local emergency service); WORLD_JS now swaps 108 (never a reading
+  like 182/108 or "108 mg/dL"). A phone on India time (VPN) keeps 108. /abroad still says "In most other countries, 112
+  works from a mobile phone." Tele-MANAS 14416 is unchanged.
+- Store listing text (`store/guide.html`): "In an emergency, call 108." The Hindi guide videos' emergency-card step
+  still showed 112 on 27 Dec (see the video notes).
+- Tests: test_world (Russia gets 112, India keeps 108, `world_pw.js` with 182/108), test_clinic, test_scans, test_find,
+  test_bkcheck.
 
 ## Detail audits (owner 2026-12-20: compare EVERY small thing with the world's best health apps)
 Each improvement run takes the next journey not yet done, walks every screen in the fake backend tapping every button,
