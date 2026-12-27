@@ -235,7 +235,8 @@ def _view(vid, view_box, shapes_fill, deco, parts, extra, back, label_y, xl, xr,
             + _labels(back, label_y, xl, xr) + "</svg></figure>")
 
 
-def render(check_url="/check?symptom="):
+def render(check_url="/check?symptom=", hi=None):
+    """hi: the Hindi words (ak_symcheck.bodymap_hi()) when the app is in Hindi, so the feeling sent to the check is Hindi."""
     body_fill = "".join(f'<path d="{d}" fill="url(#bm-skin)" stroke="#d9a888" stroke-width=".8"/>' for d in BODY_SHAPES)
     face_fill = "".join(f'<path d="{d}" fill="url(#bm-face)" stroke="#d9a888" stroke-width=".8"/>' for d in FACE_SHAPES)
     clips = ('<clipPath id="bm-cb">' + "".join(f'<path d="{d}"/>' for d in BODY_SHAPES) + "</clipPath>"
@@ -258,8 +259,8 @@ def render(check_url="/check?symptom="):
     # two pictures side by side: front and back (body), front of the face and back of the head (head view)
     views = (
         '<div class="bm-pair" id="bm-pb">'
-        + _view("bm-bf", "28 0 184 560", body_fill, FRONT_DECO, _parts_svg(FRONT_PARTS, False, "bm-cb"), "", False, 552, 32, 208, "Front")
-        + _view("bm-bb", "28 0 184 560", body_fill, BACK_DECO, _parts_svg(BACK_PARTS, True, "bm-cb"), "", True, 552, 32, 208, "Back")
+        + _view("bm-bf", "28 0 184 560", body_fill, FRONT_DECO, _parts_svg(FRONT_PARTS, False, "bm-cb"), "", False, 552, 32, 208, "Front view")
+        + _view("bm-bb", "28 0 184 560", body_fill, BACK_DECO, _parts_svg(BACK_PARTS, True, "bm-cb"), "", True, 552, 32, 208, "Back view")
         + '</div><div class="bm-pair face" id="bm-pf" hidden>'
         + _view("bm-ff", "30 24 180 276", face_fill, hair_front + FACE_DECO, _parts_svg(FACE_FRONT_PARTS, False, "bm-cf"),
                 hair_part + ears_front + teeth, False, 296, 34, 206, "Face")
@@ -292,24 +293,25 @@ def render(check_url="/check?symptom="):
               '<div class="muted sm">If it is severe, spreading to the arm or jaw, or you are short of breath or sweating, call 108 now.</div>'
               '<div class="row"><a class="btn emergency sm" href="tel:108">Call 108</a></div></div></div>')
     script = """<script>(function(){
-var S=__SYMPTOMS__,URL=__URL__,view='b';
+var S=__SYMPTOMS__,URL=__URL__,H=__HI__,view='b';
 var nm=document.getElementById('bm-name'),acts=document.getElementById('bm-acts'),q=document.getElementById('bm-q'),warn=document.getElementById('bm-warn'),hint=document.getElementById('bm-hint');
 var bW=document.getElementById('bm-whole'),pb=document.getElementById('bm-pb'),pf=document.getElementById('bm-pf');
 var GEN=['Pain','Swelling','Injury','Stiffness','Itching or rash','Numbness or tingling','Redness','Cramps','Bloating','Burning','Muscle spasm','Itching','Clicking or locking','Tightness or pressure'];
 function show(){pb.hidden=view!=='b';pf.hidden=view!=='f';bW.hidden=view!=='f';
 hint.textContent=view==='f'?'Tap a small part, like an eye, ear, the teeth or the hair.':'Tap the head to choose a smaller part, like an eye, ear or teeth.';}
 function clear(){[].forEach.call(document.querySelectorAll('.bmv .pt.on'),function(e){e.classList.remove('on');});[].forEach.call(document.querySelectorAll('.bmv .glow'),function(g){g.innerHTML='';});}
-function phrase(k,part){var p=part.toLowerCase();return GEN.indexOf(k)>-1?k+' in the '+p.replace(/^the /,''):k+' ('+p+')';}
+function phrase(k,part){if(H){return (H.s[k]||k)+' ('+(H.p[part]||part)+')';}var p=part.toLowerCase();return GEN.indexOf(k)>-1?k+' in the '+p.replace(/^the /,''):k+' ('+p+')';}
 function pick(el){var g=el.getAttribute('data-g'),n=el.getAttribute('data-n');
 if(g==='zoom'){clear();view='f';show();nm.textContent='Tap a part of the head';acts.innerHTML='';q.textContent='';warn.hidden=true;pf.scrollIntoView({block:'start'});return;}
 clear();el.classList.add('on');var c=el.cloneNode(false);c.removeAttribute('tabindex');c.removeAttribute('role');c.setAttribute('class','gl');
 el.ownerSVGElement.querySelector('.glow').appendChild(c);
 nm.textContent=n;q.textContent='What do you feel there?';warn.hidden=g!=='chest';
 acts.innerHTML='';(S[g]||S.gen).concat(['Something else']).forEach(function(k){var a=document.createElement('a');a.className=k==='Something else'?'btn ghost sm':'btn sm';
-a.textContent=k;a.href=URL+encodeURIComponent(k==='Something else'?'Problem with the '+n.toLowerCase():phrase(k,n));acts.appendChild(a);});
+a.textContent=k;a.href=URL+encodeURIComponent(k==='Something else'?(H?'तकलीफ़ ('+(H.p[n]||n)+')':'Problem with the '+n.toLowerCase()):phrase(k,n));acts.appendChild(a);});
 if(window.innerWidth<700){document.getElementById('bm-pick').scrollIntoView({behavior:'smooth',block:'nearest'});}}
 [].forEach.call(document.querySelectorAll('.bmv .pt'),function(el){el.addEventListener('click',function(){pick(el);});
 el.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(el);}});});
 bW.onclick=function(){view='b';clear();show();nm.textContent='Tap a part of the body';acts.innerHTML='';q.textContent='';warn.hidden=true;};
 show();})();</script>"""
-    return html, script.replace("__SYMPTOMS__", json.dumps(SYMPTOMS)).replace("__URL__", json.dumps(check_url))
+    return html, (script.replace("__SYMPTOMS__", json.dumps(SYMPTOMS)).replace("__URL__", json.dumps(check_url))
+                  .replace("__HI__", json.dumps(hi, ensure_ascii=False) if hi else "null"))

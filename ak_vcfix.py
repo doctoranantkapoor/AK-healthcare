@@ -52,7 +52,7 @@ def tele_back(dk, chosen):
     return f"/telehealth?doc={dk}" if chosen else "/telehealth"
 
 
-BACKS = ("/visits", "/telehealth", "/telehealth?doc=anil", "/telehealth?doc=sid")
+BACKS = ("/visits", "/telehealth", "/telehealth?doc=anil", "/telehealth?doc=sid", "/check")  # /check: the health check (ak_symcheck)
 
 A.CSS_PARTS.append(
     ".bk .callnow{margin-top:12px;display:flex;flex-direction:column;gap:6px}"
