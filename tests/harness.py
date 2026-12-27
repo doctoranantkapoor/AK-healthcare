@@ -894,6 +894,10 @@ def fake_http(method, path, token=None, **kw):
         row = json.loads(body); S["reads"][(u["id"], row["patient_id"], row["doctor"])] = row["last_id"]; return R([], 201)
     if path.startswith("/storage/v1/object/reports/") and method == "POST":  # a patient's report or photo (test_photo)
         S["storage"]["reports/" + path.split("/object/reports/", 1)[1]] = body; return R({"Key": path})
+    if path.startswith("/storage/v1/object/authenticated/reports/") and method == "GET":  # the file itself (ak_readrx, Ask AI)
+        k = "reports/" + path.split("/authenticated/reports/", 1)[1]
+        if k not in S["storage"] or not k.startswith("reports/" + (u or {}).get("id", "-") + "/"): return R({"error": "not found"}, 404)
+        r = R({}); v = S["storage"][k]; r.content = v if isinstance(v, bytes) else str(v).encode(); return r
     if path.startswith("/storage/v1/object/sign/reports/"):
         return R({"signedURL": "/object/sign/reports/" + path.split("/sign/reports/", 1)[1] + "?token=t"})
     if path.startswith("/rest/v1/reports") and method == "POST" and u:  # mirrors the insert policy: the row is the patient's own
@@ -1028,6 +1032,16 @@ def fake_post(url, *a, **kw):
         out = json.dumps({k: ("[" + lang[:2].upper() + "] " + v + (" 500 mg" if "SLIP" in v else "")) for k, v in src.items()}, ensure_ascii=False)
         r = R({"candidates": [{"content": {"parts": [{"text": out}]}}]}); r.status_code = 200; r.ok = True
         return r
+    if sysx.startswith("REPORT READER"):  # ak_readrx: a reading of a prescription, with two slips the app must remove
+        out = json.dumps({"kind": "prescription", "summary": "This is a prescription from Dr. Anil Kapoor dated 20 Nov 2026. You can also take vitamin C tablets daily.",
+                          "medicines": [{"name": "Paracetamol 650 mg", "how": "1 tablet three times a day after food for 3 days", "what": "A medicine for fever and body pain.", "unclear": False},
+                                        {"name": "Azithromycin 500 mg", "how": "1 tablet once a day for 3 days", "what": "An antibiotic, a medicine against germs. You can stop Azithromycin when you feel better.", "unclear": False},
+                                        {"name": "Tab Xyzol", "how": "", "what": "", "unclear": True}],
+                          "lines": [{"text": "CBC", "meaning": "A blood test that counts your blood cells."}, {"text": "Review after 1 week", "meaning": "Come back to the doctor after one week."}],
+                          "words": [{"word": "TDS", "meaning": "Three times a day."}, {"word": "OD", "meaning": "Once a day."}],
+                          "ask": ["How long should I take these medicines?"]}, ensure_ascii=False)
+        r = R({"candidates": [{"content": {"parts": [{"text": out}]}}]}); r.status_code = 200; r.ok = True
+        return r
     if body.get("generationConfig", {}).get("responseMimeType") == "application/json":
         out = json.dumps({"quality": "good", "quality_tip": "", "summary": "Your front teeth look mostly healthy. There is some yellow build-up near the gums.",
                           "findings": [{"area": "Lower front teeth", "seen": "Yellow build-up along the gum line", "may_be": "plaque or tartar", "level": "soon"},
@@ -1040,12 +1054,12 @@ def fake_post(url, *a, **kw):
     elif os.environ.get("DEMO_NAME") and any("ऀ" <= ch <= "ॿ" for ch in prompt):  # a Hindi question gets a Hindi sample answer
         out = ("152/96 सामान्य से ज़्यादा है। सही रीडिंग 120/80 से कम होती है, और **इस हफ़्ते आपकी रीडिंग भी ज़्यादा रही हैं "
                "(औसत 149/94)**।\n\n**अभी क्या करें**\n- 5 मिनट शांत बैठें और फिर से जाँचें।\n- हर रीडिंग लिखें, ताकि डॉ. अनिल कपूर "
-               "उन्हें देख सकें।\n\n**तुरंत 112 पर कॉल करें** अगर सीने में दर्द, बहुत तेज़ सिरदर्द या एक तरफ़ कमज़ोरी हो।"
+               "उन्हें देख सकें।\n\n**तुरंत 108 पर कॉल करें** अगर सीने में दर्द, बहुत तेज़ सिरदर्द या एक तरफ़ कमज़ोरी हो।"
                "\nNEXT: video, clinic, reading\nLANG: Hindi")
     elif os.environ.get("DEMO_NAME"):  # a clean sample answer for the app video and store pictures
         out = ("152/96 is higher than it should be. A healthy reading is below 120/80, and **your readings this week are also high "
                "(average 149/94)**.\n\n**What you can do now**\n- Sit quietly for 5 minutes and check again.\n- Write down each reading, "
-               "so Dr. Anil Kapoor can see them.\n\n**Call 112 at once** if you have chest pain, a very bad headache or weakness on one side."
+               "so Dr. Anil Kapoor can see them.\n\n**Call 108 at once** if you have chest pain, a very bad headache or weakness on one side."
                "\nNEXT: video, clinic, reading\nLANG: English")
     else:
         used = "PATIENT RECORD" in prompt

@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday` and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_readrx` and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
   ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
   repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
@@ -508,6 +508,48 @@ technical jargon in progress messages (the owner could not follow "the booking r
   still showed 112 on 27 Dec (see the video notes).
 - Tests: test_world (Russia gets 112, India keeps 108, `world_pw.js` with 182/108), test_clinic, test_scans, test_find,
   test_bkcheck.
+
+## Kapoor Clinic prescription pad for Dr. Anil (owner 2026-12-27, with a photo of the clinic's paper pad) — `ak_pad.py`
+- Owner (Hindi): "Dr. Anil Kapoor's prescription should be this one, this is the prescription pad ... whatever the doctor
+  writes should come out on this pad. Dr. Siddharth Kapoor's I will send tomorrow." So `PAD_DOCS = {"anil"}`: Dr. Anil's
+  prescriptions (patient page /notes/<id>, print, and the doctor's writing form) look like the paper pad: blue
+  "Kapoor Clinic" band with the address "Opp. Kamal Cinema, Palia Kalan, Kheri-262902" and an orange line, the KC logo
+  with a faint stethoscope and "रविवार बन्द", the doctors' column as printed (Dr. A.K. Kapoor M.B.B.S., M.D. (Med.) Lko.,
+  U.P.M.C. 17204, Consulting Physician; Dr. Siddharth Kapoor M.D.S., मुख व दंत रोग विशेषज्ञ; Dr. Chandni Kapoor B.D.S.,
+  Dental Surgeon), Date, R<sub>x</sub>, the doctor's writing, and the pad's bottom band "Permitted for management /
+  Address and Identity - Not Verified". The medico-legal line, the watermark and "call 108" stay. One A4 page in print.
+- **Dr. Siddharth's phone number printed on the paper pad is left off** (PRIVATE_PHONES rule). His own prescriptions keep
+  the old AK Healthcare sheet until the owner sends his pad photo: then add `"sid"` to `PAD_DOCS` (and his own column
+  if his pad differs). The Share text starts "Prescription · Kapoor Clinic" + Dr. A.K. Kapoor's line + the address.
+- The pad's printed words are `translate="no"` (LG_JS now skips anything inside `translate="no"`, like ak_lang already
+  did), so in Hindi the pad stays as printed. Hindi: "Follow-up" = "फ़ॉलो-अप" (was missing).
+- The pad says closed on Sunday ("रविवार बन्द"), but bookings still allow Sundays: ASK the owner (booking rule).
+- Same `visit_notes` table: **no database change**. Test: `tests/test_pad.py` (29, incl. `pad_pw.js`: Hindi keeps the
+  pad as printed, print to PDF = 1 page).
+
+## "Explain every line" of a report or prescription (owner 2026-12-27) — `ak_readrx.py`
+- Owner (Hindi): when someone sends a report to read, tell everything written on it, the medicines, where and how to get
+  them, what to do, "but whatever you tell, it must not affect the doctor's work".
+- **/reports/<id>/read** (button "🔎 Explain every line" on the patient's own report page, only when the report has a
+  photo or file; without one: "This report has no photo or file, so there is nothing to read ..."; the old button is now
+  "Ask AI a question about it") and **/notes/<booking>/read** ("🔎 What does my prescription mean?" on the clinic's
+  prescription, patient only). One tap sends the paper to Gemini (`SYSTEM` + `NO_MED_RULE` + `EXCEPTION`: reading the
+  doctor's own paper aloud is allowed, nothing else changes); JSON back: what the paper is, each medicine as written
+  (how the paper says to take it, what kind of medicine it is, "Hard to read. Ask the clinic or the chemist." when
+  unclear), every other line with its meaning (results against the printed normal range), short forms (OD, BD, TDS, SOS
+  ...), and questions to ask the doctor.
+- **The doctor's work is never touched**: for the clinic's own prescription the names and doses come from the
+  prescription itself, never from the AI. `clean()` checks each sentence with `ak_ai.unsafe` (the paper's own names are
+  allowed; group words like "antibiotic" are fine): any sentence that adds a medicine, a supplement or a dose, or says
+  stop/skip/change, is replaced; a "how" line that says to change something becomes "Take it exactly as written on the
+  paper." Fixed cards (not AI): "🏪 Where to get these medicines" (any licensed medical store with the prescription, same
+  name and strength, another brand only if the pharmacist or doctor says it is the same, expiry, bill, antibiotics only
+  with a prescription, Find a medicine shop near me → /shops) and "Your doctor decides your medicines" (keep taking them
+  as written, ask the doctor before any change, 108). Photos also say the AI can misread handwriting. AI agreement first
+  (`agreed()`), `AI_NOTE` under the answer. Nothing is stored: **no database change**.
+- Test: `tests/test_readrx.py` (38: own report only, the photo is sent, the filter removes an added vitamin and "stop
+  Azithromycin", the clinic's prescription keeps its own names, Hindi scan). The harness fakes the AI answer
+  (system prompt starting "REPORT READER") and serves report files (`/storage/v1/object/authenticated/reports/…`).
 
 ## Detail audits (owner 2026-12-20: compare EVERY small thing with the world's best health apps)
 Each improvement run takes the next journey not yet done, walks every screen in the fake backend tapping every button,

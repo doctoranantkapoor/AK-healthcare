@@ -2509,7 +2509,8 @@ def report_page(rid):
  '<label>Replace the file (optional)<input name="file" type="file" accept="image/*,application/pdf" data-shrink></label>'
  f'<label style="flex-direction:row;align-items:center;gap:10px;font-weight:500"><input type="checkbox" name="shared" style="width:auto"{" checked" if r["shared"] else ""}>Let my doctors at AK Healthcare see this report</label>'
  '<button class="btn">Save changes</button></form>'
- f'<div class="row"><a class="btn ghost" href="/helper?report={rid}">Ask AI to explain this</a>'
+ f'<div class="row">' + (f'<a class="btn" href="/reports/{rid}/read">🔎 Explain every line</a>' if r.get("file_path") else "")  # owner 2026-12-27 (ak_readrx; only with a photo or file to read)
+ + f'<a class="btn ghost" href="/helper?report={rid}">Ask AI a question about it</a>'
  f'<form class="inline" method="post" action="/reports/{rid}/delete" onsubmit="return confirm(\'Delete this report and its file?\')"><button class="btn ghost">Delete report</button></form></div>'
  + RPT_JS
  )
@@ -4242,10 +4243,10 @@ LG_JS = (
  "var D=null,T={SCRIPT:1,STYLE:1,TEXTAREA:1,CODE:1,NOSCRIPT:1};"
  "function tr(s){var t=s.replace(/\\s+/g,' ').trim();if(t.length<2)return s;var v=D[h(t)]||(L==='hi'?rx(t):'');if(!v)return s;return s.replace(s.trim(),function(){return v})}"
  + HI_RULES_JS +
- "function w(n){if(n.nodeType===3){var p=n.parentNode;if(p&&T[p.nodeName])return;var v=n.nodeValue,r=tr(v);if(r!==v)n.nodeValue=r}"
+ "function w(n){if(n.nodeType===3){var p=n.parentNode;if(p&&(T[p.nodeName]||p.closest&&p.closest('[translate=\"no\"]')))return;var v=n.nodeValue,r=tr(v);if(r!==v)n.nodeValue=r}"
  "else if(n.nodeType===1){"
  "['placeholder','title','aria-label','alt'].forEach(function(a){var v=n.getAttribute(a);if(v){var r=tr(v);if(r!==v)n.setAttribute(a,r)}});"
- "if(T[n.nodeName])return;"
+ "if(T[n.nodeName]||n.getAttribute('translate')==='no')return;"  # translate="no": kept as written (the clinic pad's printed words)
  "if(n.nodeName==='INPUT'&&/^(submit|button)$/.test(n.type)){var q=n.value,z=tr(q);if(z!==q)n.value=z}"
  "for(var c=n.firstChild;c;c=c.nextSibling)w(c)}}"
  "fetch('/i18n/'+L+'.json?v=1').then(function(r){return r.json()}).then(function(d){D=d;w(document.body);document.dispatchEvent(new Event('akl'));"
@@ -4437,6 +4438,7 @@ import ak_place  # noqa: E402  where the patient lives (sign-up, /my-place): int
 import ak_world  # noqa: E402  patients outside India: local emergency number, their own clock, AI in their language (/abroad)
 import ak_lang  # noqa: E402  the app in each country's and Indian state's main language (AI-translated once, shared by everyone)
 import ak_slots  # noqa: E402  tap-a-time booking: day row, free times, taken times greyed, no double booking, next free
+import ak_readrx  # noqa: E402,F401  explain every line of a report or prescription, medicines as written, where to get them
 import ak_shops  # noqa: E402  find a medicine shop anywhere: Google map, the way there, open or closed, minutes by car/bike/walk/run
 import ak_alarmapp  # noqa: E402  the Android app's loud medicine alarm: rings and opens by itself, even over other apps
 import ak_clinic  # noqa: E402  /clinic: what Kapoor Clinic has (check-ups, teeth, X-ray, ultrasound) and the way there

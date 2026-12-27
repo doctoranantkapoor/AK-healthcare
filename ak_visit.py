@@ -21,6 +21,7 @@ from flask import g, request
 
 import ak_app as A
 import ak_doctors
+import ak_pad
 import ak_rx
 from ak_app import app, esc
 from ak_calls import push_to, server_secret
@@ -664,12 +665,13 @@ def notes_write(bid):
         f"<h2>{'Change prescription' if cur else 'Write prescription'}</h2>"
         '<p class="muted">Write it like your paper prescription. The patient gets it on their phone at once.</p>'
         + intake
-        + f'<form method="post" class="rx rxpad form" id="rxpad">'
-        f'<div class="rx-head"><div class="rx-brand">{A.LOGO}<div><b>AK Healthcare</b><small>{A.CLINIC_NAME}</small></div></div>'
-        f'<div class="rx-doc"><b>{DOC_NAMES.get(key, "Doctor")}</b>'
-        + (f'<small>{esc(p["qualifications"])}</small>' if p.get("qualifications") else "")
-        + (f'<small><span>Reg.</span> {esc(p["registration"])}</small>' if p.get("registration") else "") + "</div></div>"
-        '<div class="rx-pt">'
+        + f'<form method="post" class="rx rxpad form{" pad-form" if ak_pad.on(key) else ""}" id="rxpad">'
+        + (ak_pad.TOP if ak_pad.on(key) else  # owner 2026-12-27: Dr. Anil writes on the Kapoor Clinic pad
+           f'<div class="rx-head"><div class="rx-brand">{A.LOGO}<div><b>AK Healthcare</b><small>{A.CLINIC_NAME}</small></div></div>'
+           f'<div class="rx-doc"><b>{DOC_NAMES.get(key, "Doctor")}</b>'
+           + (f'<small>{esc(p["qualifications"])}</small>' if p.get("qualifications") else "")
+           + (f'<small><span>Reg.</span> {esc(p["registration"])}</small>' if p.get("registration") else "") + "</div></div>")
+        + '<div class="rx-pt">'
         f'<div><small>Patient</small><b>{esc(b.get("patient_name") or "Patient")}</b></div>'
         f'<div><small>Date</small><b>{date_word(A.parse_ts(b["starts_at"]).date().isoformat())}</b></div>'
         f'<div><small>Consultation</small><b>{A.kind_label(b)}</b></div>'
@@ -687,7 +689,8 @@ def notes_write(bid):
         + f'<div class="rx-sig"><b>{DOC_NAMES.get(key, "Doctor")}</b><small>Your name and registration go on the prescription.</small></div>'
         + RX_ML
         + '<div class="muted sm">The patient gets a notification and sees this prescription at once. They can print it, add the medicines to their reminders and, on the follow-up date, get a reminder to book.</div>'
-        f'<button class="btn">{"📤 Save and send again" if cur else "📤 Send prescription to the patient"}</button></form>'
+        f'<button class="btn">{"📤 Save and send again" if cur else "📤 Send prescription to the patient"}</button>'
+        + (ak_pad.FOOT if ak_pad.on(key) else "") + '</form>'
         + shared + hist
     )
     return A.page(VCSS + body, "/", True, MORE_JS + ak_rx.WRITER_JS + _care().WRITER_JS)
@@ -708,6 +711,14 @@ def rx_html(n, b):
                               + (f'<div class="sm">{esc(m["note"])}</div>' if m.get("note") else "") + "</li>" for m in meds)
                     + "</ol></div>")
     fu = f'<div class="rx-sec"><small>Follow-up</small><p><b>{date_word(n["follow_up"])}</b></p></div>' if n.get("follow_up") else ""
+    if ak_pad.on(key):  # owner 2026-12-27: Dr. Anil's prescriptions on the Kapoor Clinic pad (photo of the paper pad)
+        inner = (sec("Complaint", n.get("complaint")) + sec("Findings and diagnosis", n.get("diagnosis")) + med_list
+                 + sec("Tests to do", n.get("tests")) + sec("Advice", n.get("advice")) + fu
+                 + f'<div class="rx-sig"><b>{DOC_NAMES.get(key, "Doctor")}</b><small><span>Written on</span> {A.fmt_dt(n["updated_at"])}</small></div>'
+                 '<p class="muted sm">Written by your doctor after your consultation. Take medicines only as written here. '
+                 'If you feel worse, contact the clinic, and in an emergency call 108.</p>' + RX_ML)
+        return ak_pad.sheet(date_word(A.parse_ts(b["starts_at"]).date().isoformat()), b.get("patient_name") or "Patient",
+                            A.kind_label(b), inner, RX_WM)
     return (
         f'<div class="rx">{RX_WM}<div class="rx-head"><div class="rx-brand">{RX_LOGO}<div><b>AK Healthcare</b><small>akhealthcare.site</small></div></div>'
         f'<div class="rx-doc"><b>{DOC_NAMES.get(key, "Doctor")}</b>{quals}{reg}</div></div>'
@@ -747,7 +758,7 @@ def share_text(n, b):
     key = n["doctor"]
     p = ak_doctors.prof(key)
     doc = DOC_NAMES.get(key, "Doctor") + "".join(f", {v}" for v in (p.get("qualifications"), ("Reg. " + p["registration"]) if p.get("registration") else None) if v)
-    out = ["Prescription · AK Healthcare", doc,
+    out = (ak_pad.share_head(key) if ak_pad.on(key) else ["Prescription · AK Healthcare", doc]) + [
            f'Patient: {b.get("patient_name") or "Patient"}',
            f'Date: {date_word(A.parse_ts(b["starts_at"]).date().isoformat())} · {A.kind_label(b)}']
     for lab, k in (("Complaint", "complaint"), ("Findings and diagnosis", "diagnosis")):
@@ -786,6 +797,8 @@ def notes_view(bid):
            + ('<button type="button" class="btn ghost" id="rxshare">📤 Share</button>' if mine else "") + "</div>"
            + ('<p class="muted sm noprint rx-share-note">Share sends the whole prescription and the clinic address. You choose WhatsApp, SMS or email, and who gets it.</p>' if mine else ""))
     acts = []
+    if mine:  # owner 2026-12-27: the AI explains every line, each medicine as written and where to get it (ak_readrx)
+        acts.append(f'<a class="btn sm" href="/notes/{bid}/read">🔎 What does my prescription mean?</a>')
     if mine and n.get("medicines"):
         acts.append(f'<form class="inline" method="post" action="/notes/{bid}/to-meds"><button class="btn ghost sm">Add these medicines to my reminders</button></form>')
     if mine and n.get("follow_up"):
