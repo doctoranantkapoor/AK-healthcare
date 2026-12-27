@@ -2887,7 +2887,8 @@ def urgency_chip(text):
  if not m:
   return text, ""
  u = m.group(1).strip().strip("*")
- cls = "bad" if u.lower().startswith("emergency") else "good" if u.lower().startswith(("self", "not urgent")) else "warn"
+ cls = ("bad" if u.lower().startswith("emergency") or "इमरजेंसी" in u or "आपात" in u
+        else "good" if u.lower().startswith(("self", "not urgent")) or "जल्दी नहीं" in u else "warn")
  rest = text[m.end():].lstrip()
  return rest, f'<span class="chip {cls}" style="font-size:14px;padding:5px 14px">{esc(u[:40])}</span>'
 @app.route("/check", methods=["GET", "POST"])
@@ -2905,7 +2906,8 @@ def check():
    error = "Tell us what is bothering you first."
   else:
    urgent = bool(URGENT.search(symptom + " " + cond))
-   lines = [f"Age: {f.get('age', '').strip()[:3] or 'not given'}", f"Sex: {other_val(f, 'sex', 'sex_other', 30) or f.get('sex', 'not given')[:10]}", f"Main problem: {symptom}", f"For how long: {f.get('dur', 'not given')[:30]}", f"How bad: {f.get('sev', 'not given')[:12]}", f"Other symptoms: {', '.join(extras) or 'none'}", f"Existing conditions: {cond or 'none'}"]
+   who, baby = ak_symcheck.who_lines(f)  # who the check is for (never a name); a baby's age in months
+   lines = who + [f"Age: {baby or f.get('age', '').strip()[:3] or 'not given'}", f"Sex: {other_val(f, 'sex', 'sex_other', 30) or f.get('sex', 'not given')[:10]}", f"Main problem: {symptom}", f"For how long: {f.get('dur', 'not given')[:30]}", f"How bad: {f.get('sev', 'not given')[:12]}", f"Other symptoms: {', '.join(extras) or 'none'}", f"Existing conditions: {cond or 'none'}"]
    content = "Person's answers:\n" + "\n".join(lines)
    if f.get("data") == "on":
     content += "\n\nApp data:\n" + health_context(load_vitals(), db_get("medicines", order="created_at"), db_get("appointments", order="starts_at"))
@@ -2915,24 +2917,27 @@ def check():
    else:
     rest, chip = urgency_chip(text)
     rest = ak_ai.safe_text(rest, ak_ai.own_med_names())
+    sos = ak_symcheck.is_emergency(chip)  # NHS 111 style: an emergency result starts with Call 108
     result = (
- '<div class="card"><div class="between"><h3>Your result</h3>' + chip + '</div>' + render_answer(rest)
- + '<div class="row"><a class="btn" href="/telehealth?doc=anil">Video call Dr. Anil Kapoor</a><a class="btn ghost" href="/visits">Book a visit</a></div>'
+ (ak_symcheck.EMERGENCY if sos and not urgent else "")
+ + '<div class="card"><div class="between"><h3>Your result</h3>' + chip + '</div>' + render_answer(rest)
+ + ak_symcheck.next_buttons(symptom + " " + cond)
  + ak_ai.AI_NOTE + '<p class="muted sm">It is not a diagnosis. In an emergency call 108.</p></div>'
  )
  banner = ""
  if urgent:
   banner = '<div class="card" style="border-color:var(--bad)"><b>If this is happening now, call 108 first.</b><div class="row"><a class="btn emergency" href="tel:108">Call 108</a></div></div>'
- def opt(name, vals, cur):
-  return "".join(f'<option{" selected" if v == cur else ""}>{esc(v)}</option>' for v in vals)
+ def opt(name, vals, cur):  # a fixed value, so the Hindi words on screen never change what is sent
+  return "".join(f'<option value="{esc(v)}"{" selected" if v == cur else ""}>{esc(v)}</option>' for v in vals)
  chips = "".join(f'<label><input type="checkbox" name="extra" value="{v}"{" checked" if v in f.getlist("extra") else ""}><span>{l}</span></label>' for v, l in (("fever", "Fever"), ("headache", "Headache"), ("cough", "Cough"), ("breathlessness", "Short of breath"), ("vomiting", "Vomiting"), ("dizziness", "Dizzy"), ("weakness", "Weak"), ("rash", "Rash"), ("pain", "Pain")))
  sev = "".join(f'<label><input type="radio" name="sev" value="{v}"{" checked" if (f.get("sev", "moderate") == v) else ""}><span>{l}</span></label>' for v, l in (("mild", "Mild"), ("moderate", "Medium"), ("severe", "Severe")))
  body = (
  '<div class="row" style="flex-wrap:nowrap;gap:14px;align-items:center">' + MASCOT + '<div><h1 style="font-size:26px">Smart health check</h1><div class="muted sm">Answer a few quick questions. The AI tells you how urgent it is and what to do next.</div></div></div>'
  + banner + error_card(error) + result
  + '<form method="post" class="card form" onsubmit="var b=this.querySelector(\'[data-go]\');b.disabled=true;b.textContent=\'Checking…\'">'
+ + ak_symcheck.who_field(f) +
  f'<label>What is bothering you?<input name="symptom" maxlength="300" required placeholder="For example: headache since morning" value="{esc(f.get("symptom") or request.args.get("symptom", "")[:300])}"></label>'
- '<div class="two"><label>Age<input name="age" type="number" min="0" max="120" inputmode="numeric" value="' + esc(f.get("age", "")) + '"></label>'
+ '<div class="two"><label>Age<input name="age" type="number" min="0" max="120" inputmode="numeric" value="' + esc(ak_symcheck.my_age_default(f)) + '"></label>'
  '<label>Sex<select name="sex" data-other="sex_other">' + opt("sex", ["Male", "Female", "Other"], f.get("sex", "")) + '</select></label></div>'
  + other_box("sex_other", "Write it in your own words", f.get("sex_other", ""), SEX_WORDS, maxlen=30, show=f.get("sex") == "Other") +
  '<label>For how long?<select name="dur">' + opt("dur", ["Since today", "1 to 3 days", "About a week", "More than a week", "On and off for months"], f.get("dur", "")) + '</select></label>'
@@ -2943,7 +2948,7 @@ def check():
  '<button class="btn" data-go>Check now</button></form>'
  '<p class="muted sm">Your answers are sent to Google Gemini to get the result. They are not saved. It does not replace a doctor.</p>'
  )
- return page(body, "/helper", True)
+ return page(body, "/helper", True, ak_symcheck.WHO_JS)
 def error_card(e):
  return f'<div class="card"><p>{esc(e)}</p></div>' if e else ""
 @app.route("/insights", methods=["GET", "POST"])
@@ -3401,7 +3406,7 @@ def bodymap():
  import ak_bodymap
  def lk(s):
   return "/check?symptom=" + quote(s)
- html, script = ak_bodymap.render("/check?symptom=")
+ html, script = ak_bodymap.render("/check?symptom=", ak_symcheck.bodymap_hi() if cur_lang() == "hi" else None)
  chips = "".join(f'<a class="chip" style="padding:7px 14px;font-size:14px;text-decoration:none" href="{lk(s)}">{esc(s)}</a>' for s in [p[0] for p in BODY_PARTS] + BODY_MORE)
  body = (PULSE_CSS + '<div class="row" style="flex-wrap:nowrap;gap:14px;align-items:center">' + MASCOT
          + '<div><h1 style="font-size:26px">Tap where it hurts</h1><div class="muted sm">Touch the exact part that bothers you. It lights up, then tell us what you feel there.</div></div></div>'
@@ -4434,6 +4439,7 @@ import ak_world  # noqa: E402  patients outside India: local emergency number, t
 import ak_lang  # noqa: E402  the app in each country's and Indian state's main language (AI-translated once, shared by everyone)
 import ak_slots  # noqa: E402  tap-a-time booking: day row, free times, taken times greyed, no double booking, next free
 import ak_readrx  # noqa: E402,F401  explain every line of a report or prescription, medicines as written, where to get them
+import ak_symcheck  # noqa: E402  health check for a family member, Call 108 first on an emergency result, the body map in Hindi
 import ak_shops  # noqa: E402  find a medicine shop anywhere: Google map, the way there, open or closed, minutes by car/bike/walk/run
 import ak_clinic  # noqa: E402  /clinic: what Kapoor Clinic has (check-ups, teeth, X-ray, ultrasound) and the way there
 import ak_scans  # noqa: E402  /scans: book an X-ray or ultrasound time at the clinic, pay there; the clinic confirms on /manage

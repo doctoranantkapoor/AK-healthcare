@@ -1035,6 +1035,11 @@ def fake_post(url, *a, **kw):
                           "ask": ["How long should I take these medicines?"]}, ensure_ascii=False)
         r = R({"candidates": [{"content": {"parts": [{"text": out}]}}]}); r.status_code = 200; r.ok = True
         return r
+    if sysx.startswith("You are the Smart Health Check"):  # ak_symcheck: an urgency line first, like the real prompt asks
+        lvl = "Emergency now" if "EMERG" in prompt else "Not urgent" if "MILD" in prompt else "See a doctor this week"
+        out = f"Urgency: {lvl}\n**What this may be**\n- A common problem.\n**What to do now**\n- Rest and drink water.\n**Get help fast if**\n- It gets much worse."
+        r = R({"candidates": [{"content": {"parts": [{"text": out}]}}]}); r.status_code = 200; r.ok = True
+        return r
     if body.get("generationConfig", {}).get("responseMimeType") == "application/json":
         out = json.dumps({"quality": "good", "quality_tip": "", "summary": "Your front teeth look mostly healthy. There is some yellow build-up near the gums.",
                           "findings": [{"area": "Lower front teeth", "seen": "Yellow build-up along the gum line", "may_be": "plaque or tartar", "level": "soon"},

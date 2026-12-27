@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_readrx`, `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_readrx`, `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
   ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
   repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
@@ -126,7 +126,14 @@ technical jargon in progress messages (the owner could not follow "the booking r
   build, Stop still holds; no reply to the offer of a small update, so the app got no update on 23 Dec): Spruce
   Health (USA clinic messaging: photos, automatic replies that say when the clinic answers, after-hours urgent
   flag), MyChart messages (clinics promise replies in 1–3 working days, "never for emergencies"), Lybrate (India:
-  free anonymous question answered within 24 h, paid text/voice/video consults; the iPhone listing looks archived).
+  free anonymous question answered within 24 h, paid text/voice/video consults; the iPhone listing looks archived);
+  28 Dec 2:43 AM run (built: health check for the family, Call 108 first, body map in Hindi): Ada (assessments for
+  family members, assessment history, report to share with a doctor, typed symptoms in own words US-only), Symptomate
+  (Infermedica: children and adults, a mode for parents and carers, 5 care levels, MDR certification in 2026), NHS 111
+  online ("call 999 now" for life-threatening signs; median triage 79 s), ChatGPT Health (7 Jan 2026: a Health space
+  with recent data, suggested questions next to it and past health chats; US records only), Ubie (Japan/US: sex and
+  age first, about 20 yes/no questions), teeth photo apps (Scan My Teeth 3 photos, MouthCAM sends photos to a dentist,
+  Brushmo plaque map).
   **Detail audit of EVERYTHING (owner 2026-12-20, in Hindi: "compare every small thing ... like the booking thing you
   didn't check and I had to tell you", then "not only booking, everything ... the smallest thing, everything")**: every
   run also walks one journey screen by screen in the fake backend and compares every small detail with 3–5 of the best
@@ -585,6 +592,25 @@ technical jargon in progress messages (the owner could not follow "the booking r
   Azithromycin", the clinic's prescription keeps its own names, Hindi scan). The harness fakes the AI answer
   (system prompt starting "REPORT READER") and serves report files (`/storage/v1/object/authenticated/reports/…`).
 
+## Health check for the family, Call 108 first, body map in Hindi (improvement run 2026-12-28 2:43 AM; ideas from Ada, Symptomate, NHS 111 online) — `ak_symcheck.py`
+- **/check "Who is this for?"** (`who_field`): Me (age from `profiles.birth_date`), each My family member
+  (`data-age`/`data-sex` fill the boxes, `WHO_JS`), Someone else; "Checking for your child or parent? Add them to My
+  family" (`/family?next=/check` comes back here: `/check` is in `ak_vcfix.BACKS`). The AI gets `who_lines()`: "Who this
+  is for: the person's child" and a baby's age in months, **never a name**. The check's own options now have fixed
+  values (`opt()`), so Hindi words on screen don't change what is sent.
+- **Emergency first**: when the AI's urgency is Emergency now (also Hindi इमरजेंसी/आपात in `urgency_chip`), the result
+  starts with `EMERGENCY` ("This may be an emergency." + Call 108), unless the typed words already showed the 108 banner.
+- **Teeth go to the dentist**: `next_buttons()` uses `ak_checks.DENTAL` (tooth, gum, jaw, दाँत, मसूड़ …): Video call
+  Dr. Siddharth Kapoor, Clinic visit with Dr. Siddharth Kapoor, Teeth photo check; else Dr. Anil as before. These are
+  links to the existing booking forms; no booking page changed.
+- **Body map in Hindi** (`parts_hi()`, `SYMPTOMS_HI`, `BODYMAP_UI`, merged into the Hindi dictionary at import): every
+  part (both sides, right word forms: दायाँ घुटना, दाईं आँख, बाएँ घुटने का पिछला हिस्सा), every feeling, every line. The
+  pictures are "Front view"/"Back view" (आगे से / पीछे से; "Back" was वापस). `ak_bodymap.render(url, hi)` gets the
+  Hindi words when the app is in Hindi, so the feeling sent to the check is Hindi ("दर्द (बायाँ घुटना)", "तकलीफ़ (…)").
+- Nothing stored: **no database change**. Test: `tests/test_symcheck.py` (65, incl. `symcheck_pw.js`: tap parts in
+  English and Hindi, no English left on the Hindi body map and check, the baby fills age 0 and Female, the Hindi
+  emergency card). The harness answers the health check with an "Urgency:" line (EMERG / MILD in the words).
+
 ## Detail audits (owner 2026-12-20: compare EVERY small thing with the world's best health apps)
 Each improvement run takes the next journey not yet done, walks every screen in the fake backend tapping every button,
 and compares each small detail with 3–5 of the best apps. Mark each detail: have it / fixed (date) / ASK (needs the
@@ -728,7 +754,29 @@ owner; booking and appointment changes always need the owner's yes first). Journ
      in the chat (Spruce, MyChart and Lybrate allow photos or files; needs a storage folder rule).
    - ASK: no "when will the doctor reply" line (MyChart clinics promise 1–3 working days; Spruce sends an automatic
      "we reply within …" message, also after hours). The doctors must choose the promise, e.g. "within 1 day".
-· 10. Ask AI, health check, body map, teeth check ·
+10. Ask AI, health check, body map, teeth check: **walked 28 Dec 2:43 AM run (Ada, Symptomate/Infermedica, NHS 111
+   online, ChatGPT Health (Jan 2026), Ubie, teeth apps Scan My Teeth / MouthCAM / Brushmo)** as tok-p1 in English and
+   Hindi: /ai-agree, /helper (ask, answer, Listen, next steps, doctor check), /health/unwell, /check (form, result),
+   /bodymap (front, back, head, every part), /teeth, /checks, /insights.
+   - Have: one-time AI agreement, answers that use the patient's record (untick for privacy), voice questions in many
+     languages, Listen, next-step buttons, "Get this answer checked by a real doctor" (free), urgency chip on the health
+     check (Symptomate has 5 levels, we have 4), Call 108 banner for urgent words, stricter rule for children, pregnancy
+     and over 65, body map with 77 parts and a chest-pain warning, teeth photo check with photo tips and "send to
+     Dr. Siddharth" (like MouthCAM), the no-blame medicine filter everywhere.
+   - Fixed 28 Dec (`ak_symcheck.py`): the body map was English for Hindi users (77 part names, 49 feelings, every line;
+     the back picture was called "वापस", the word for going back) → all Hindi, and the feeling sent to the check is
+     Hindi ("दर्द (बायाँ घुटना)"); the check had no "Who is this for?" (Ada: assessments for family members; Symptomate:
+     a mode for parents and carers) → me / a family member / someone else, fills age and sex, the AI gets "the person's
+     child" and a baby's age in months, never a name; an "Emergency now" result showed no Call 108 button unless the
+     typed words sounded urgent (NHS 111 online puts "call 999 now" first) → the Call 108 card comes first; a tooth
+     problem pointed to Dr. Anil → Dr. Siddharth (video, clinic visit) and the teeth photo check; in Hindi the sex and
+     "how long" choices sent the Hindi words (the options had no value) → fixed values; the age starts filled from the
+     date of birth.
+   - Next (small, not bookings): health-check results are not kept (Ada keeps assessment history and a report to share
+     with the doctor; needs a table); no "Ask the doctor to check" under a health-check result (Ask AI has it); Ask AI's
+     "Try asking" chips are fixed (ChatGPT Health suggests questions next to the person's latest data, e.g. "What does
+     my BP 150/95 mean?"); the health check, body map and teeth check are only under My health → Something wrong?, not
+     on the Ask AI tab; an Ask AI conversation is gone after leaving the page (ChatGPT Health keeps past conversations).
 11. Daily trackers (water, food, sleep, walking, breathing, periods, mood) · 12. Family, vaccines, insurance ·
 13. Clinic page, X-ray and ultrasound · 14. Sign-up, sign-in, password reset, check-email page · 15. Me, settings,
 language, text size, install, help, feedback, privacy, delete account · 16. Notifications (wording, timing, quiet
