@@ -16,7 +16,8 @@ for u in ("/manage", "/dose", "/recordings", "/refs", "/rx-pairs", "/security", 
     r = G(o4, u)
     check(f"opens {u}", r.status_code in (200, 302, 303) and "Something went wrong" not in r.text, (r.status_code, r.text[:200]))
 r = G(o4, "/notes/1/write")
-check("visit notes: sent away politely (not a doctor)", r.status_code in (302, 303), r.status_code)
+check("prescriptions: an owner who is not a doctor writes in the booked doctor's name (owner 2026-12-27)",
+      r.status_code == 200 and "<span>You are writing for</span> Dr." in r.text, r.status_code)
 r = G(o4, "/articles/new")
 check("articles: cannot write (not a doctor)", r.status_code in (302, 303), r.status_code)
 check("patient still has no clinic tools", 'href="/dose"' not in G(p1, "/").text and G(p1, "/dose").status_code in (302, 303))

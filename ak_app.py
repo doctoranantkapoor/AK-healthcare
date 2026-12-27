@@ -1719,7 +1719,7 @@ def book():
  if not ph:
   return go(back, "Enter your mobile number so the doctor can reach you. Outside India, start with + and your country code.", True)
  if not sv or not d:
-  return go(back, ak_slots.PICK_MSG, True)
+  return go(back, ak_slots.why(), True)  # "closed on Sunday" or "tap a free time"
  import ak_place
  place = ak_place.my_place()  # where the patient lives: needed for every booking (owner 2026-12-08)
  if not place.get("country") and g.user["email"].lower() not in OWNER_EMAILS:
@@ -1745,8 +1745,8 @@ def book():
  except Fail as e:
   if ak_slots.HOLD_NOTE in e.msg:  # another patient took this time a moment ago (bookings_no_clash)
    return go(back, TAKEN_MSG, True)
-  if ak_slots.FAR_NOTE in e.msg:  # later than the day after tomorrow (bookings_no_clash)
-   return go(back, ak_slots.PICK_MSG, True)
+  if ak_slots.refused(e.msg):  # Sunday, or later than the day after tomorrow (bookings_no_clash)
+   return go(back, ak_slots.refused(e.msg), True)
   raise
  if ak_paylater.by_phone(rows[0]):
   return go(f"/booking/{rows[0]['id']}#callnow", "Booking started. Call the clinic to confirm it.")
@@ -1866,7 +1866,7 @@ def booking_move(bid):
   return stop
  d = ak_slots.when(staff)
  if not d:
-  return go(next_url(bid), "Choose a time from 10 minutes from now up to 90 days ahead." if staff else ak_slots.PICK_MSG, True)
+  return go(next_url(bid), "Choose a time from 10 minutes from now up to 90 days ahead." if staff else ak_slots.why(), True)
  if rows[0]["kind"] == "video" and next_url(bid) != "/manage":  # staff may still move a call outside the hours
   late = day_hours_err(d)
   if late:
@@ -1880,8 +1880,8 @@ def booking_move(bid):
  except Fail as e:
   if ak_slots.HOLD_NOTE in e.msg:
    return go(next_url(bid), TAKEN_MSG, True)
-  if ak_slots.FAR_NOTE in e.msg:
-   return go(next_url(bid), ak_slots.PICK_MSG, True)
+  if ak_slots.refused(e.msg):  # Sunday, or later than the day after tomorrow (bookings_no_clash)
+   return go(next_url(bid), ak_slots.refused(e.msg), True)
   raise
  return go(next_url(bid), ak_bkchange.after_move(rows[0], d))  # the clinic or the patient gets a push
 @app.post("/booking/<int:bid>/cancel")

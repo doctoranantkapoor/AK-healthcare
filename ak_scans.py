@@ -216,7 +216,7 @@ def scans_book():
         return A.go("/scans#book", "Choose X-ray or ultrasound.", True)
     d = SL.when()
     if not d:
-        return A.go(f"/scans?kind={kind}#book", SL.PICK_MSG, True)
+        return A.go(f"/scans?kind={kind}#book", SL.why(), True)
     for_name, err = T.who_name(f)
     if err:
         return A.go(f"/scans?kind={kind}#book", err, True)

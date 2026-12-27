@@ -9,6 +9,6 @@ import base64
 k=ec.generate_private_key(ec.SECP256R1())
 pub=k.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
 print(base64.urlsafe_b64encode(pub).decode().rstrip('='))")
-(env EXTRA=1 NEWF=${NEWF:-} MEMB=${MEMB:-} VAPID_PUBLIC_KEY=$K nohup python3 harness.py > srv_more.log 2>&1 &)
+(env EXTRA=1 NEWF=${NEWF:-} MEMB=${MEMB:-} CLOSED=${CLOSED:-} VAPID_PUBLIC_KEY=$K nohup python3 harness.py > srv_more.log 2>&1 &)
 for i in $(seq 1 40); do curl -s -o /dev/null http://localhost:5056/login && exit 0; sleep 0.5; done
 tail -20 srv_more.log; exit 1

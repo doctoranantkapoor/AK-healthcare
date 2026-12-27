@@ -102,7 +102,13 @@ def share_head(key):
 
 
 # Hindi for labels on the pad that had none (the pad's printed words stay as on paper)
-HI_PAIRS = (("Follow-up", "फ़ॉलो-अप"),)
+HI_PAIRS = (("Follow-up", "फ़ॉलो-अप"),
+            # owner 2026-12-27: owners who are not doctors write prescriptions in the booked doctor's name (ak_visit.write_as)
+            ("You are writing for", "आप इनके लिए लिख रहे हैं:"),
+            ("It goes to the patient in the doctor's name. The clinic keeps a note that you typed it.",
+             "यह पर्चा डॉक्टर के नाम से मरीज़ को जाता है। क्लिनिक यह लिखकर रखता है कि इसे आपने टाइप किया।"),
+            ("The doctor's name and registration go on the prescription.", "डॉक्टर का नाम और रजिस्ट्रेशन पर्चे पर आता है।"),
+            ("Typed by", "टाइप किया:"), ("Only the clinic sees this.", "यह सिर्फ़ क्लिनिक देखता है।"))
 
 
 def _merge():
