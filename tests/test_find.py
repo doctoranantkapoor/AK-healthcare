@@ -45,7 +45,7 @@ want = ["See a doctor", "Talk to your doctor", "At Kapoor Clinic", "Read and lea
 check("patient groups, in order", heads(t) == want, heads(t))
 check("patients see no clinic rows", not {"/manage", "/dose", "/recordings", "/rx-pairs"} & set(h1), set(h1) & {"/manage", "/dose"})
 check("'Nothing found' card is there but hidden", '<div class="card" id="fnone" hidden>' in t and 'href="/helper"' in t)
-check("ends with the emergency line", "In an emergency, call 112." in t)
+check("ends with the emergency line", "In an emergency, call 108." in t)
 check("no tab is lit on Find anything", "aria-current=page><svg" not in t.split('<nav class="tabs"')[-1].split("</nav>")[0])
 check("extra words for search on rows (Hindi kept readable)", 'data-k="bp blood pressure' in t and "dawa" in t and "बीपी" in t)
 # everything on the hubs is on Find anything
@@ -74,7 +74,7 @@ check("every search word list belongs to a listed place", not stale, stale)
 for who, sess in (("patient", p1), ("owner", o1), ("reception", s1)):
     hm = G(sess, "/").text
     gi, fi = hm.find('<div class="hero-card home-hi">'), hm.find('<form class="fbox fhome"')
-    end = hm.find("</div>", hm.find("Emergency · 112"))
+    end = hm.find("</div>", hm.find("Emergency · 108"))
     check(f"Home ({who}): Find anything right under the greeting block", 0 < gi < end < fi and hm[end + 6:fi] == "", (gi, end, fi))
     check(f"Home ({who}): it searches on Find anything", 'action="/find" method="get"' in hm[fi:fi + 200] and 'name="q"' in hm[fi:fi + 600]
           and 'placeholder="Find anything, like doctor, medicine or BP"' in hm)

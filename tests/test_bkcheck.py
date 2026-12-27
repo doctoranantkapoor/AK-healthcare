@@ -102,7 +102,7 @@ for en in ("Check your booking", "Look at the details. Nothing is booked until y
 # ------------------------------------------------------------------ 2. find anything
 t = G(p1, "/find?frag=1").text
 for href in ("/doctors/anil", "/doctors/sid", "/visits?service=anil#book", "/visits?service=sid#book", "/telehealth?doc=sid",
-             "/scans?kind=xray#book", "/scans?kind=ultrasound#book", "tel:112", "/aftercare/"):
+             "/scans?kind=xray#book", "/scans?kind=ultrasound#book", "tel:108", "/aftercare/"):
     check(f"find: extra place {href}", f'href="{href}' in html.unescape(t), href)
 check("find: extra rows with their own search words", t.count('class="mrow fxr"') >= 8 and 'data-k="doctor doctors anil' in t)
 t = G(p1, "/find").text
@@ -148,6 +148,20 @@ check("patient: big Print and Share buttons right under the sheet", '🖨️ Pri
 st = json.loads(html.unescape(re.search(r'<script type="application/json" id="rxtext">(.*?)</script>', v, re.S).group(1)))
 check("share text: the whole prescription + clinic address", all(x in st for x in ("Prescription · AK Healthcare", "Dr. Siddharth Kapoor",
       "Tooth decay, lower molar", "1. Amoxicillin 500 mg · 1 capsule · Morning · Night · 5 days", "Warm salt water rinse", A.CLINIC_ADDR)), st)
+# owner 2026-12-21: a medico-legal line at the bottom, and an AK Healthcare watermark on the prescription
+ML = "This prescription is not valid for medico-legal purposes."
+check("medico-legal line: the last line of the sheet, after the clinic address", f'<p class="rx-ml">{ML}</p></div>' in v
+      and v.find('class="rx-ml"') > v.find("rx-foot") and v.find('class="rx-ml"') < v.find('id="rxshare"'))
+check("medico-legal line: also at the end of the Share text", st.rstrip().endswith(ML), st[-120:])
+check("medico-legal line: on the doctor's writing pad too", ML in w and w.find(ML) > w.find('class="rx-sig"'))
+check("watermark: faint AK Healthcare logo and name inside the sheet, hidden from screen readers",
+      '<div class="rx-wm" aria-hidden="true"><svg' in v and v.find('class="rx-wm"') > v.find('<div class="rx">')
+      and "AK Healthcare</b></div>" in v[v.find('class="rx-wm"'):v.find('class="rx-head"')])
+check("watermark + top logo use their own colour id (the header's is hidden on paper)",
+      v.count('id="lgrx"') == 2 and "url(#lgrx)" in v[v.find('class="rx-wm"'):])
+check("watermark sits behind the writing, faint, and prints", ".rx-wm{position:absolute;z-index:-1" in v and "opacity:.07" in v
+      and "isolation:isolate" in v and "@media print{.rx-wm{opacity:.09" in v)
+check("Hindi: the medico-legal line", HI.get(h(ML)) == "यह पर्चा मेडिको-लीगल (कानूनी) काम के लिए मान्य नहीं है।")
 check("patient: Change prescription only for the doctor", "Change prescription" not in v)
 check("patient: still add to reminders / ask the doctor", "Add these medicines to my reminders" in v and "Ask the doctor" in v)
 vd = G(o2, "/notes/5").text

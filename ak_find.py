@@ -178,7 +178,7 @@ def extras():
         ("/telehealth?doc=sid", H.I_VIDEO, "Video call with Dr. Siddharth Kapoor", "From home, at the time you book", "doctor dentist online डॉक्टर वीडियो कॉल"),
         ("/scans?kind=xray#book", __import__("ak_scans").I_SCANS, "Book an X-ray", "At Kapoor Clinic · pay in cash at the clinic", "xray x-ray x ray एक्स-रे"),
         ("/scans?kind=ultrasound#book", __import__("ak_scans").I_SCANS, "Book an ultrasound", "At Kapoor Clinic · pay in cash at the clinic", "ultrasound sonography अल्ट्रासाउंड"),
-        ("tel:112", H.I_HEART, "Call 112", "Emergency: ambulance, police or fire", "emergency ambulance इमरजेंसी एम्बुलेंस"),
+        ("tel:108", H.I_HEART, "Call 108", "Emergency ambulance", "emergency ambulance 112 एम्बुलेंस इमरजेंसी"),
     ]
     out += [("/help", H.I_HELP, q, "Help · a quick answer", "help faq मदद") for q, _ in A.HELP_FAQ]
     out += [(f"/aftercare/{k}", s[2], s[0][0], s[1][0], "after care treatment देखभाल") for k, s in ak_care.SHEETS.items()]
@@ -236,7 +236,7 @@ def find_page():
         '<p class="muted sm">Try another word, or ask your question.</p><div class="row">'
         '<a class="btn" href="/helper">Ask a health question</a><a class="btn ghost" href="/feedback">Tell the clinic what you were looking for</a></div></div>'
         + sections()
-        + '<p class="muted sm">In an emergency, call 112. Do not wait for an appointment.</p>'
+        + '<p class="muted sm">In an emergency, call 108. Do not wait for an appointment.</p>'
     )
     return A.page(body, None, True, FIND_JS)
 
@@ -395,8 +395,8 @@ HI_PAIRS = (
     ("Book an X-ray", "एक्स-रे बुक करें"),
     ("Book an ultrasound", "अल्ट्रासाउंड बुक करें"),
     ("At Kapoor Clinic · pay in cash at the clinic", "कपूर क्लिनिक में · पैसे क्लिनिक पर नकद दें"),
-    ("Call 112", "112 पर कॉल करें"),
-    ("Emergency: ambulance, police or fire", "इमरजेंसी: एम्बुलेंस, पुलिस या फ़ायर"),
+    ("Call 108", "108 पर कॉल करें"),
+    ("Emergency ambulance", "इमरजेंसी एम्बुलेंस"),
     ("Help · a quick answer", "मदद · छोटा सा जवाब"),
     ("Health article by our doctors", "हमारे डॉक्टरों का सेहत का लेख"),
     ("Nothing found for this word.", "इस शब्द से कुछ नहीं मिला।"),

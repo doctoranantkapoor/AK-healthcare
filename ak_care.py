@@ -6,7 +6,7 @@ post-treatment instructions and the "after visit summary" care pages in MyChart 
   and prescription, in print too.
 - Everyone can read them at /aftercare and /aftercare/<key> (no sign-in), like the doctors' articles.
 - No-blame rule: a sheet never names, doses or changes a medicine. It only says "take only the medicines your doctor
-  prescribed, exactly as written". Danger signs send people to the clinic or to 112.
+  prescribed, exactly as written". Danger signs send people to the clinic or to 108.
 - Every sentence has its Hindi here (HI_SHEETS); they are merged into ak_home.HI at import.
 A doctor should read these once (they are general steps; the doctor's own advice always comes first).
 """
@@ -25,10 +25,10 @@ I_BAND = "M4.5 14.5l10-10a3.5 3.5 0 0 1 5 5l-10 10a3.5 3.5 0 0 1-5-5zM9 9l6 6M11
 
 MEDS_DOC = ("Take only the medicines your doctor prescribed, exactly as written.",
             "सिर्फ़ वही दवाएँ लें जो आपके डॉक्टर ने लिखी हैं, ठीक वैसे ही जैसे लिखा है।")
-URGENT_GEN = ("Trouble breathing, very heavy bleeding or fainting: call 112 now.",
-              "साँस लेने में दिक्कत, बहुत ज़्यादा खून बहना या बेहोशी: अभी 112 पर कॉल करें।")
-URGENT_MOUTH = ("Trouble breathing or swallowing, or swelling that spreads to the eye or neck: call 112 now.",
-                "साँस लेने या निगलने में दिक्कत हो, या सूजन आँख या गले तक फैले: अभी 112 पर कॉल करें।")
+URGENT_GEN = ("Trouble breathing, very heavy bleeding or fainting: call 108 now.",
+              "साँस लेने में दिक्कत, बहुत ज़्यादा खून बहना या बेहोशी: अभी 108 पर कॉल करें।")
+URGENT_MOUTH = ("Trouble breathing or swallowing, or swelling that spreads to the eye or neck: call 108 now.",
+                "साँस लेने या निगलने में दिक्कत हो, या सूजन आँख या गले तक फैले: अभी 108 पर कॉल करें।")
 
 # key: (title, short line, icon, dental?, what to do, come back if, urgent line). Each text is (English, Hindi).
 SHEETS = {

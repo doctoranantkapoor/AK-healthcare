@@ -6,7 +6,7 @@
 - alerts(): simple rules on the patient's own readings and doses (high BP this week, low sugar, missed doses ...).
   Shown on the dashboard and given to the AI. They are prompts to act, not a diagnosis.
 - NEXT_RULE / split_next(): the AI ends its answer with "NEXT: codes"; we turn those into buttons
-  (book a video call, see the dentist, set a reminder, call 112 ...).
+  (book a video call, see the dentist, set a reminder, call 108 ...).
 - NO_MED_RULE / safe_text(): the AI never names or doses a medicine; a server filter replaces any sentence that does.
 - agreed() / the /ai-agree page: a one-time "general information, not a doctor's advice" agreement before AI use.
 """
@@ -87,9 +87,9 @@ def alerts(vitals, meds, logs):
     recent = lambda kind, days=3: next((v for v in vitals if v["kind"] == kind and A.parse_ts(v["measured_at"]) >= A.now() - timedelta(days=days)), None)
     bp = recent("blood_pressure")
     if bp and (float(bp["value"]) >= 180 or float(bp.get("value2") or 0) >= 120):
-        out.append(("bad", f"Your last blood pressure was very high ({A.fmt_v(bp)}). If you also have chest pain, breathlessness, weakness or a bad headache, call 112 now.",
+        out.append(("bad", f"Your last blood pressure was very high ({A.fmt_v(bp)}). If you also have chest pain, breathlessness, weakness or a bad headache, call 108 now.",
                     f"My blood pressure was {A.fmt_v(bp)}. What should I do?",
-                    f"आपका पिछला ब्लड प्रेशर बहुत ज़्यादा था ({A.fmt_v(bp)})। अगर सीने में दर्द, साँस फूलना, कमज़ोरी या तेज़ सिरदर्द भी है, तो अभी 112 पर कॉल करें।"))
+                    f"आपका पिछला ब्लड प्रेशर बहुत ज़्यादा था ({A.fmt_v(bp)})। अगर सीने में दर्द, साँस फूलना, कमज़ोरी या तेज़ सिरदर्द भी है, तो अभी 108 पर कॉल करें।"))
     week, before = _within(vitals, "blood_pressure", 0, 7), _within(vitals, "blood_pressure", 7, 14)
     if len(week) >= 2:
         s, d = _avg([float(v["value"]) for v in week]), _avg([float(v.get("value2") or 0) for v in week])
@@ -150,7 +150,7 @@ def alerts_card():
     items = "".join(
         f'<div class="alrt {lvl}"><span class="alrt-i" aria-hidden="true">{"!" if lvl == "bad" else "i"}</span><div class="alrt-b"><b>{esc(hindi if hi else text)}</b>'
         f'<div class="row"><a class="btn sm" href="/helper?q={quote(ask)}">Ask AI about this</a>'
-        + ('<a class="btn emergency sm" href="tel:112">Call 112</a>' if lvl == "bad" and ("112" in text) else '<a class="btn ghost sm" href="/telehealth?doc=anil">Talk to Dr. Anil</a>')
+        + ('<a class="btn emergency sm" href="tel:108">Call 108</a>' if lvl == "bad" and ("108" in text) else '<a class="btn ghost sm" href="/telehealth?doc=anil">Talk to Dr. Anil</a>')
         + "</div></div></div>"
         for lvl, text, ask, hindi in al[:3])
     return (f'<div class="card alerts"><div class="between"><h3>Health alerts</h3><span class="chip bad n">{len(al)}</span></div>{items}'
@@ -271,10 +271,10 @@ NEXT_RULE = (
     "separated by commas: video (video call with Dr. Anil Kapoor), clinic (clinic visit with Dr. Anil Kapoor), "
     "dentist (visit Dr. Siddharth Kapoor, the dentist), teeth (teeth photo check), reminder (set a reminder for a medicine "
     "the patient already takes), reading (add a health reading), "
-    "sugar (log blood sugar), checkin (daily check-in), emergency (call 112 now). Write nothing after that line."
+    "sugar (log blood sugar), checkin (daily check-in), emergency (call 108 now). Write nothing after that line."
 )
 ACTIONS = {
-    "emergency": ("🚑", "Call 112", "tel:112"),
+    "emergency": ("🚑", "Call 108", "tel:108"),
     "video": ("📹", "Video call Dr. Anil", "/telehealth?doc=anil"),
     "clinic": ("🏥", "Clinic visit with Dr. Anil", "/visits?service=anil#book"),
     "dentist": ("🦷", "See the dentist", "/visits?service=sid#book"),
@@ -312,7 +312,7 @@ def actions_html(acts):
     if not acts:
         return ""
     return '<div class="nexts"><div class="lbl">Next steps</div><div class="row">' + "".join(
-        f'<a class="btn {"emergency " if h == "tel:112" else "ghost "}sm" href="{esc(h)}"><span aria-hidden="true">{i}</span><span>{esc(lab)}</span></a>'
+        f'<a class="btn {"emergency " if h == "tel:108" else "ghost "}sm" href="{esc(h)}"><span aria-hidden="true">{i}</span><span>{esc(lab)}</span></a>'
         for i, lab, h in acts) + "</div></div>"
 
 
@@ -377,7 +377,7 @@ NO_MED_RULE = (
     "that only their doctor can decide that after checking them, and point them to a video call or a clinic visit. You may "
     "explain in general what a medicine already in the PATIENT RECORD is for, and remind them to take it exactly as their doctor "
     "prescribed, but never its dose and never whether to change it. For a baby or child, a pregnant or breastfeeding woman, an "
-    "older person, or anything that could be serious, do not give self-care steps: say to see the doctor today, or to call 112 "
+    "older person, or anything that could be serious, do not give self-care steps: say to see the doctor today, or to call 108 "
     "in an emergency. Simple steps that are not medicines are fine for adults (rest, drink water, sit down, check the reading "
     "again, note when it started)."
 )
@@ -539,7 +539,7 @@ AGREE_V = 1
 AGREE_POINTS = (
     "The AI gives general health information. It is not a doctor's advice, a diagnosis or a prescription.",
     "I will not take, stop or change any medicine, or give any medicine to a child, because of something the AI says.",
-    "For any medicine, I will ask my doctor. In an emergency I will call 112.",
+    "For any medicine, I will ask my doctor. In an emergency I will call 108.",
 )
 
 

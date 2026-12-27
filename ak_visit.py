@@ -47,6 +47,11 @@ VCSS = """<style>
 .rx-sig{text-align:right;border-top:1px dashed var(--line);padding-top:10px}.rx-sig small{display:block;color:var(--muted)}
 .rx-foot{display:flex;gap:10px;align-items:flex-start;border-top:2px solid var(--brand);padding-top:10px}.rx-pin{font-size:20px;line-height:1.2}
 .rx-foot b{display:block}.rx-foot small{display:block;color:var(--muted);font-size:12.5px}.rx-foot a{display:inline-block;margin-top:4px;font-weight:700;color:var(--brand)}
+.rx-ml{margin:0;padding-top:8px;border-top:1px dashed var(--line);text-align:center;font-size:12.5px;font-style:italic;color:var(--muted)}
+.rx{position:relative;isolation:isolate}.rx-wm{position:absolute;z-index:-1;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-24deg);
+display:flex;flex-direction:column;align-items:center;gap:6px;opacity:.07;pointer-events:none;user-select:none;white-space:nowrap}
+.rx-wm svg{width:min(220px,52vw);height:auto}.rx-wm b{font-size:clamp(30px,9vw,48px);font-weight:800;color:var(--brand);letter-spacing:.02em}
+@media print{.rx-wm{opacity:.09;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .rx-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.rx-btns .btn{width:100%;justify-content:center;font-size:17px;padding:14px}
 .rx-btns .btn:only-child{grid-column:1/-1}.rx-share-note{margin:6px 2px 0}
 .rxpad label{display:flex;flex-direction:column;gap:4px;font-weight:600}.rx-rx{display:flex;align-items:center;border-top:1px solid var(--line);padding-top:10px}
@@ -680,7 +685,8 @@ def notes_write(bid):
         f'<label>Follow-up date<input name="follow_up" type="date" min="{A.today()}" value="{esc(v.get("follow_up") or "")}"></label>'
         + _care().writer_field(v.get("care"), key)
         + f'<div class="rx-sig"><b>{DOC_NAMES.get(key, "Doctor")}</b><small>Your name and registration go on the prescription.</small></div>'
-        '<div class="muted sm">The patient gets a notification and sees this prescription at once. They can print it, add the medicines to their reminders and, on the follow-up date, get a reminder to book.</div>'
+        + RX_ML
+        + '<div class="muted sm">The patient gets a notification and sees this prescription at once. They can print it, add the medicines to their reminders and, on the follow-up date, get a reminder to book.</div>'
         f'<button class="btn">{"📤 Save and send again" if cur else "📤 Send prescription to the patient"}</button></form>'
         + shared + hist
     )
@@ -703,7 +709,7 @@ def rx_html(n, b):
                     + "</ol></div>")
     fu = f'<div class="rx-sec"><small>Follow-up</small><p><b>{date_word(n["follow_up"])}</b></p></div>' if n.get("follow_up") else ""
     return (
-        f'<div class="rx"><div class="rx-head"><div class="rx-brand">{A.LOGO}<div><b>AK Healthcare</b><small>akhealthcare.site</small></div></div>'
+        f'<div class="rx">{RX_WM}<div class="rx-head"><div class="rx-brand">{RX_LOGO}<div><b>AK Healthcare</b><small>akhealthcare.site</small></div></div>'
         f'<div class="rx-doc"><b>{DOC_NAMES.get(key, "Doctor")}</b>{quals}{reg}</div></div>'
         '<div class="rx-pt">'
         f'<div><small>Patient</small><b>{esc(b.get("patient_name") or "Patient")}</b></div>'
@@ -713,8 +719,8 @@ def rx_html(n, b):
         + sec("Tests to do", n.get("tests")) + sec("Advice", n.get("advice")) + fu
         + f'<div class="rx-sig"><b>{DOC_NAMES.get(key, "Doctor")}</b><small><span>Written on</span> {A.fmt_dt(n["updated_at"])}</small></div>'
         '<p class="muted sm">Written by your doctor after your consultation. Take medicines only as written here. '
-        'If you feel worse, contact the clinic, and in an emergency call 112.</p>'
-        + RX_FOOT + '</div>'
+        'If you feel worse, contact the clinic, and in an emergency call 108.</p>'
+        + RX_FOOT + RX_ML + '</div>'
     )
 
 
@@ -723,6 +729,17 @@ def rx_html(n, b):
 RX_FOOT = (f'<div class="rx-foot"><span class="rx-pin" aria-hidden="true">📍</span><div><b>{A.CLINIC_NAME}</b>'
            f'<small>{A.CLINIC_ADDR}</small><small><span>Clinic registration</span> {A.CLINIC_REG} · akhealthcare.site</small>'
            f'<a class="noprint sm" href="{ak_doctors.MAP_URL}" target="_blank" rel="noopener">Open in Google Maps</a></div></div>')
+
+# owner 2026-12-21: "प्रिस्क्रिप्शन के नीचे एक लाइन लिखी होनी चाहिए, जैसे कि दिस पेपर इज नॉट फॉर मेडिको लीगल पर्पस": the last
+# line of every prescription (on screen, on paper, in the Share text and on the doctor's writing pad).
+NOT_ML = "This prescription is not valid for medico-legal purposes."
+RX_ML = f'<p class="rx-ml">{NOT_ML}</p>'
+# owner 2026-12-21: "प्रिस्क्रिप्शन के ऊपर AK हेल्थ केयर का वाटर मार्क भी बना दो": a faint AK Healthcare logo and name in the
+# middle of the sheet, behind the writing (on screen and on paper; an inline picture, so printers keep it).
+# The logo with its own colour id: the page header (hidden on paper) holds the first id="lg", and a hidden one paints
+# nothing when printed, so on paper the logo lost its wine square.
+RX_LOGO = A.LOGO.replace('id="lg"', 'id="lgrx"').replace("url(#lg)", "url(#lgrx)")
+RX_WM = f'<div class="rx-wm" aria-hidden="true">{RX_LOGO}<b>AK Healthcare</b></div>'
 
 
 def share_text(n, b):
@@ -747,7 +764,7 @@ def share_text(n, b):
             out.append(f"{lab}: {n[k]}")
     if n.get("follow_up"):
         out.append(f'Follow-up: {date_word(n["follow_up"])}')
-    out += ["", f"{A.CLINIC_NAME}, {A.CLINIC_ADDR}", ak_doctors.MAP_URL]
+    out += ["", f"{A.CLINIC_NAME}, {A.CLINIC_ADDR}", ak_doctors.MAP_URL, "", NOT_ML]
     return "\n".join(out)
 
 

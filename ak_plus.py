@@ -11,7 +11,7 @@ supabase/migrations/20261203140000_abha_insurance_articles_mind_food.sql (patien
   accounts write (the database stamps the doctor); a doctor can start from an AI first draft (NO_MED_RULE + safe_obj)
   that they must check, edit and publish under their own name.
 - /mind: PHQ-9 (low mood) and GAD-7 (worry) questionnaires, free to use. Scores and plain next steps; Tele-MANAS
-  14416 and 112 shown first when the self-harm question is answered above "not at all". Never names a medicine.
+  14416 and 108 shown first when the self-harm question is answered above "not at all". Never names a medicine.
 - /food: what the patient ate, by meal, today and the last 7 days.
 """
 import re
@@ -489,7 +489,7 @@ def article_view(aid):
         f'<div class="muted sm">{quals}{" · " if quals else ""}{when}</div></div></a>'
         f'<div class="art-body">{render_body(a["body"])}</div>'
         '<p class="muted sm">This is general health information, not advice for you personally. '
-        "Do not start, stop or change a medicine because of an article. For your own health, book a consultation. In an emergency, call 112.</p>"
+        "Do not start, stop or change a medicine because of an article. For your own health, book a consultation. In an emergency, call 108.</p>"
         "</article>"
         + share
         + '<div class="card noprint"><b>Have a question about your own health?</b><div class="row" style="margin-top:8px">'
@@ -583,7 +583,7 @@ def article_ai_draft():
               f"The author is {role}, who will check and edit it before publishing. Plain, warm, simple English for people "
               "with little medical knowledge; short sentences; no jargon (explain any medical word). 350 to 550 words. "
               "Structure: two or three short opening sentences, then 3 to 5 sections, each starting with a line '## Heading', "
-              "using '- ' bullet lines where helpful. Include a section on when to see a doctor soon, and when to call 112 in an "
+              "using '- ' bullet lines where helpful. Include a section on when to see a doctor soon, and when to call 108 in an "
               "emergency. Indian context (food, climate, habits) where it helps. Do not invent statistics or studies. "
               "Return JSON only: {\"title\": \"...\", \"summary\": \"one sentence\", \"body\": \"...\"}." + ak_ai.NO_MED_RULE)
     out, err = ak_ai.gemini_parts(system, [{"text": f"Topic: {topic_text}\nArea: {area}"}], json_mode=True, max_tokens=4000)
@@ -653,7 +653,7 @@ HELP_CARD = ('<div class="card urgent" role="alert"><h3>Please talk to someone t
              '<p><b>Tele-MANAS</b> <span>is free, open 24 hours, and you can talk in your own language.</span></p>'
              '<a class="btn" href="tel:14416">Call Tele-MANAS 14416</a>'
              '<p class="sm"><span>Or call</span> <a class="link" href="tel:18008914416">1-800-891-4416</a>. '
-             '<span>If you might act on these thoughts now, call</span> <a class="link" href="tel:112">112</a> '
+             '<span>If you might act on these thoughts now, call</span> <a class="link" href="tel:108">108</a> '
              '<span>or go to the nearest hospital. Tell someone you trust.</span></p></div>')
 
 
@@ -723,7 +723,7 @@ def mind_page():
             '<button class="btn">See my result</button></form>'
             + hist_html
             + '<div class="card"><b>Need to talk to someone now?</b><p class="sm"><span>Tele-MANAS is free, open 24 hours, in your language:</span> '
-            '<a class="link" href="tel:14416">14416</a>. <span>In an emergency, call</span> <a class="link" href="tel:112">112</a>.</p></div>')
+            '<a class="link" href="tel:14416">14416</a>. <span>In an emergency, call</span> <a class="link" href="tel:108">108</a>.</p></div>')
     return A.page(PLUS_CSS + body, "/health", True)
 
 

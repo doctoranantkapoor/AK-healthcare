@@ -3,10 +3,10 @@ continent ... patients should feel happy, and the doctor should not be blamed").
 
 The app was opened as visitors from Russia, Nepal, the USA, the UK, the UAE, Australia, Nigeria, Brazil and Japan
 (Playwright with each country's time zone, language and Vercel country header). What was wrong for them, and the fix:
-1. "Call 112" everywhere. 112 does not reach an ambulance everywhere (USA 911, Nepal 102, UAE 998, Australia 000 ...).
+1. "Call 112" everywhere (108 since 2026-12-22). India's number does not reach an ambulance everywhere (USA 911, Nepal 102, UAE 998, Australia 000 ...).
    SOS (from Wikipedia's "List of emergency telephone numbers", read 2026-12-08; only clear entries, the rest keep 112,
    which most mobile phones still route to the local service) + WORLD_JS swap the number on every page, only when the
-   visitor's country (Vercel) AND the phone's clock are outside India, so someone in India on a VPN still sees 112.
+   visitor's country (Vercel) AND the phone's clock are outside India, so someone in India on a VPN still sees 108.
 2. Booking times are India time with no label: a patient in Moscow picking "10:00 AM" meant their own morning. Every
    time box now says "This is India time" with the same moment on their clock, and bookings show "Your time (city)".
 3. Medicine reminders came on India time. The phone's time zone goes to the cookie aktz (A.my_tz / A.my_today for the
@@ -33,7 +33,7 @@ from ak_plus import maybe_user
 
 app = A.app
 
-# Country -> (name, number to call for an ambulance or any emergency). Countries not listed keep 112.
+# Country -> (name, number to call for an ambulance or any emergency). Countries not listed get 112 (here_sos).
 SOS = {
     "NP": ("Nepal", "102"), "BD": ("Bangladesh", "999"), "PK": ("Pakistan", "1122"), "MM": ("Myanmar", "192"),
     "AE": ("United Arab Emirates", "998"), "SA": ("Saudi Arabia", "997"), "QA": ("Qatar", "999"), "OM": ("Oman", "9999"),
@@ -55,10 +55,15 @@ def country():
 
 
 def here_sos():
-    """(country name, number) when the visitor is in a country where 112 is not the number to call: where the visitor
-    is (Vercel's country), else the country the patient gave for their account (ak_place)."""
+    """(country name, number) for a visitor outside India: where the visitor is (Vercel's country), else the country the
+    patient gave for their account (ak_place). The app says 108, India's ambulance number (owner 2026-12-22: "Change
+    emergency 112 to 108"); abroad it becomes the country's own number, or 112 where SOS has none (most mobile phones
+    send 112 to the local emergency service)."""
     import ak_place
-    return SOS.get(ak_place.where_cc())
+    cc = ak_place.where_cc()
+    if not cc or cc == "IN":
+        return None
+    return SOS.get(cc) or ((ak_place.COUNTRIES.get(cc) or (cc,))[0], "112")
 
 
 def far(b=None):
@@ -112,17 +117,17 @@ if(away){
     dn.lastChild.textContent=hm(a.getHours(),a.getMinutes())+' – '+hm(b.getHours(),b.getMinutes());box.classList.toggle('yt-bad',bad)}}
   var l=i.closest('label')||i,w=l.nextElementSibling;((w&&w.getAttribute('aria-live'))?w:l).insertAdjacentElement('afterend',box);
   i.addEventListener('input',upd);i.addEventListener('change',upd);upd()})}
-/* 3. the local emergency number instead of 112 (after the Hindi words are in place) */
+/* 3. the local emergency number instead of 108 (after the Hindi words are in place) */
 var S=window.AKSOS;if(!S||IN)return;
-var RX=/(^|[^\d\/.,:₹])112(?!\s?(?:[\d\/.,:]|mg|mm|bpm|kg|%|°))/g,W=/call|emergency|ambulance|कॉल|इमरजेंसी|एम्बुलेंस|आपात/i;
+var RX=/(^|[^\d\/.,:₹])108(?!\s?(?:[\d\/.,:]|mg|mm|bpm|kg|%|°))/g,W=/call|emergency|ambulance|कॉल|इमरजेंसी|एम्बुलेंस|आपात/i;
 /* other languages (ak_lang): the words are checked in English before they are swapped for the translation */
 window.AKSOSFIX=function(en,tx){return W.test(en)?tx.replace(RX,function(m,a){return a+S}):tx};
 function fix(root){if(!root||!root.querySelectorAll)return;
- if(root.matches&&root.matches('a[href="tel:112"]'))root.setAttribute('href','tel:'+S);
- root.querySelectorAll('a[href="tel:112"]').forEach(function(a){a.setAttribute('href','tel:'+S)});
- var t=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),n,L=[];while((n=t.nextNode()))if(n.nodeValue.indexOf('112')>=0)L.push(n);
+ if(root.matches&&root.matches('a[href="tel:108"]'))root.setAttribute('href','tel:'+S);
+ root.querySelectorAll('a[href="tel:108"]').forEach(function(a){a.setAttribute('href','tel:'+S)});
+ var t=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),n,L=[];while((n=t.nextNode()))if(n.nodeValue.indexOf('108')>=0)L.push(n);
  L.forEach(function(n){var p=n.parentElement,v=n.nodeValue;if(!p||/^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName))return;
-  if(p.closest('a[href^="tel:"]')||W.test(v)||(v.trim()==='112'&&p.parentElement&&W.test(p.parentElement.textContent)))n.nodeValue=v.replace(RX,function(m,a){return a+S})})}
+  if(p.closest('a[href^="tel:"]')||W.test(v)||(v.trim()==='108'&&p.parentElement&&W.test(p.parentElement.textContent)))n.nodeValue=v.replace(RX,function(m,a){return a+S})})}
 var on=false,hi=false;function start(){if(on)return;on=true;fix(document.body);
  new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(function(x){fix(x.nodeType===1?x:x.parentElement)})})}).observe(document.body,{childList:true,subtree:true})}
 document.addEventListener('akl',function(){hi=true;start()});

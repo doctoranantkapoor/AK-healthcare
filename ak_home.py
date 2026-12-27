@@ -1,7 +1,7 @@
 """The simple layout for patients (1 Dec 2026): a one-screen home and two hub pages.
 
 - Bottom menu: Home · Doctor · My health · Ask AI · Me (TABS / tab_of() in ak_app.py).
-- Home: greeting + 112, health alerts (only when there are any), the next booking, four big buttons
+- Home: greeting + 108, health alerts (only when there are any), the next booking, four big buttons
   (see a doctor, ask a question, medicines, readings) and doctor messages only when there are some.
   Owner accounts and clinic staff get their clinic tools at the top.
 - /doctor: everything about seeing a doctor (book, bookings, chat, doctor checks, care team).
@@ -197,7 +197,7 @@ def doctor_hub():
         + __import__("ak_front").problem_card()
         + A.doctors_card()
         + "".join(sec(t) + rows(items) for t, items in doctor_groups())
-        + '<p class="muted sm">In an emergency, call 112. Do not wait for an appointment.</p>'
+        + '<p class="muted sm">In an emergency, call 108. Do not wait for an appointment.</p>'
     )
     return A.page(body, "/doctor", True)
 
@@ -356,7 +356,7 @@ HI_PAIRS = (
     ("Opens after a paid appointment", "भुगतान वाली अपॉइंटमेंट के बाद खुलती है"),
     ("AI answers checked by a real doctor", "असली डॉक्टर द्वारा जाँचे गए AI जवाब"),
     ("Your doctors and emergency contacts", "आपके डॉक्टर और इमरजेंसी संपर्क"),
-    ("In an emergency, call 112. Do not wait for an appointment.", "इमरजेंसी में 112 पर कॉल करें। अपॉइंटमेंट का इंतज़ार न करें।"),
+    ("In an emergency, call 108. Do not wait for an appointment.", "इमरजेंसी में 108 पर कॉल करें। अपॉइंटमेंट का इंतज़ार न करें।"),
     ("Your readings, medicines and reports, all in one place.", "आपकी रीडिंग, दवाइयाँ और रिपोर्ट, सब एक जगह।"),
     ("Blood pressure, heart rate, oxygen, weight", "ब्लड प्रेशर, धड़कन, ऑक्सीजन, वज़न"),
     ("Log your sugar from a glucose meter", "ग्लूकोज़ मीटर से अपनी शुगर लिखें"),
@@ -411,9 +411,9 @@ HI_PAIRS = (
     ("The call happens inside this app, not on your phone line.", "कॉल इसी ऐप के अंदर होती है, आपकी फ़ोन लाइन पर नहीं।"),
     ("This is low.", "यह कम है।"),
     ("If you feel shaky, sweaty, confused or faint, act as Dr. Anil Kapoor has advised and call him, "
-     "or call 112 if you cannot stay awake or think clearly.",
+     "or call 108 if you cannot stay awake or think clearly.",
      "अगर आपको कंपकंपी, पसीना, उलझन या बेहोशी जैसा लगे, तो डॉ. अनिल कपूर की दी हुई सलाह मानें और उन्हें कॉल करें, "
-     "या अगर आप जागे नहीं रह पा रहे या साफ़ सोच नहीं पा रहे, तो 112 पर कॉल करें।"),
+     "या अगर आप जागे नहीं रह पा रहे या साफ़ सोच नहीं पा रहे, तो 108 पर कॉल करें।"),
     ("The top layer soaks up the drop. A filter layer holds back red blood cells so the liquid part with the sugar reaches "
      "the reaction chamber. There an enzyme (glucose oxidase or glucose dehydrogenase) reacts with the glucose, and a mediator "
      "such as ferricyanide passes the freed electrons on. That makes a tiny electric current, which gold or palladium tracks on "
@@ -500,8 +500,8 @@ HI_PAIRS = (
      "AI सेहत की सामान्य जानकारी देता है। यह डॉक्टर की सलाह, बीमारी की पहचान या दवा का पर्चा नहीं है।"),
     ("I will not take, stop or change any medicine, or give any medicine to a child, because of something the AI says.",
      "AI की किसी बात की वजह से कोई दवा न लेनी है, न बंद करनी है, न बदलनी है, और किसी बच्चे को कोई दवा नहीं देनी है।"),
-    ("For any medicine, I will ask my doctor. In an emergency I will call 112.",
-     "किसी भी दवा के लिए अपने डॉक्टर से पूछना है। इमरजेंसी में 112 पर कॉल करना है।"),
+    ("For any medicine, I will ask my doctor. In an emergency I will call 108.",
+     "किसी भी दवा के लिए अपने डॉक्टर से पूछना है। इमरजेंसी में 108 पर कॉल करना है।"),
     ("I have read this and I agree", "मैंने यह पढ़ लिया है और मैं सहमत हूँ"),
     ("Agree and continue", "सहमत हूँ, आगे बढ़ें"),
     ("Talk to a doctor instead", "इसकी जगह डॉक्टर से बात करें"),
@@ -509,7 +509,7 @@ HI_PAIRS = (
      "आपकी सहमति की तारीख और समय सेव होता है। आपसे दोबारा नहीं पूछा जाएगा। पूरी जानकारी यहाँ पढ़ें:"),
     ("General information, not a doctor's advice. Don't take, stop or change any medicine, or give one to a child, because of it. Ask your doctor first.",
      "यह सामान्य जानकारी है, डॉक्टर की सलाह नहीं। इसकी वजह से कोई दवा न लें, न बंद करें, न बदलें, और किसी बच्चे को कोई दवा न दें। पहले अपने डॉक्टर से पूछें।"),
-    ("It is not a diagnosis. In an emergency call 112.", "यह बीमारी की पहचान नहीं है। इमरजेंसी में 112 पर कॉल करें।"),
+    ("It is not a diagnosis. In an emergency call 108.", "यह बीमारी की पहचान नहीं है। इमरजेंसी में 108 पर कॉल करें।"),
     ("Only your doctor can say which medicine is right for you.", "कौन-सी दवा लेनी है, यह सिर्फ़ आपके डॉक्टर बता सकते हैं।"),
     ("Please tick the box to agree.", "सहमति के लिए बॉक्स पर टिक करें।"),
     ("Could not save. Try again.", "सेव नहीं हो सका। फिर से कोशिश करें।"),
@@ -1100,8 +1100,8 @@ HI_PAIRS = (
     ("Two blood thinners: higher risk of bleeding.", "खून पतला करने की दो दवाएँ: खून बहने का खतरा बढ़ता है।"),
     ("Medicine pairs the app checks", "ऐप जिन दवा-जोड़ियों को जाँचता है"),
     ("The interaction alerts patients and doctors see", "दवा-मेल की चेतावनियाँ जो मरीज़ और डॉक्टर देखते हैं"),
-    ("This is general health information, not advice for you personally. Do not start, stop or change a medicine because of an article. For your own health, book a consultation. In an emergency, call 112.",
-     "यह सेहत की आम जानकारी है, आपके लिए निजी सलाह नहीं। किसी लेख की वजह से कोई दवा शुरू, बंद या बदलें नहीं। अपनी सेहत के लिए कंसल्टेशन बुक करें। इमरजेंसी में 112 पर कॉल करें।"),
+    ("This is general health information, not advice for you personally. Do not start, stop or change a medicine because of an article. For your own health, book a consultation. In an emergency, call 108.",
+     "यह सेहत की आम जानकारी है, आपके लिए निजी सलाह नहीं। किसी लेख की वजह से कोई दवा शुरू, बंद या बदलें नहीं। अपनी सेहत के लिए कंसल्टेशन बुक करें। इमरजेंसी में 108 पर कॉल करें।"),
     # ---- ABHA
     ("Add my ABHA", "मेरा ABHA जोड़ें"),
     ("ABHA health ID", "ABHA हेल्थ ID"),
@@ -1350,9 +1350,9 @@ HI_PAIRS = (
     ("Stomach, skin or pain", "पेट, त्वचा या दर्द"),
     ("Stress, sleep or mood", "तनाव, नींद या मन"),
     ("Tooth pain or teeth", "दाँत दर्द या दाँत"),
-    ("Chest pain, breathing trouble or fainting: call 112", "सीने में दर्द, साँस में तकलीफ़ या बेहोशी: 112 पर कॉल करें"),
+    ("Chest pain, breathing trouble or fainting: call 108", "सीने में दर्द, साँस में तकलीफ़ या बेहोशी: 108 पर कॉल करें"),
     ("this doctor can help you.", "ये डॉक्टर आपकी मदद कर सकते हैं।"),
-    ("If it is very bad or sudden, call 112.", "अगर बहुत ज़्यादा या अचानक हो, तो 112 पर कॉल करें।"),
+    ("If it is very bad or sudden, call 108.", "अगर बहुत ज़्यादा या अचानक हो, तो 108 पर कॉल करें।"),
     ("Or first do the private mood and stress check", "या पहले मन और तनाव की निजी जाँच करें"),
     # ---- membership (ak_member.py)
     ("Membership", "सदस्यता"),
@@ -1584,9 +1584,9 @@ HI_PAIRS = (
     ("Adults: at least 150 minutes a week (WHO). Children and teenagers: about 60 minutes every day.",
      "बड़े: हफ़्ते में कम से कम 150 मिनट (WHO)। बच्चे और किशोर: हर दिन लगभग 60 मिनट।"),
     ("If you have a heart or lung problem, are pregnant, or are just starting after a long break, ask your doctor what "
-     "is safe. Stop and call 112 if you get chest pain, feel faint or are very short of breath.",
+     "is safe. Stop and call 108 if you get chest pain, feel faint or are very short of breath.",
      "अगर आपको दिल या फेफड़ों की समस्या है, आप गर्भवती हैं, या लंबे समय बाद शुरू कर रहे हैं, तो अपने डॉक्टर से पूछें कि "
-     "क्या सुरक्षित है। सीने में दर्द, बेहोशी जैसा लगे या साँस बहुत फूले, तो रुकें और 112 पर कॉल करें।"),
+     "क्या सुरक्षित है। सीने में दर्द, बेहोशी जैसा लगे या साँस बहुत फूले, तो रुकें और 108 पर कॉल करें।"),
     ("Calm breathing", "शांत साँस"),
     ("Slow breathing to calm your body and mind.", "शरीर और मन को शांत करने के लिए धीमी साँस।"),
     ("Two minutes to slow down and relax", "धीमे होने और आराम के लिए दो मिनट"),

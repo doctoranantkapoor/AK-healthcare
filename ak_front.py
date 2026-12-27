@@ -186,7 +186,7 @@ def landing3():
         + art_html +
         '<section class="fr-end"><h2>Start in one minute</h2><div>Free to join. You pay only when you book a doctor.</div>'
         '<div class="row" style="justify-content:center"><a class="btn" href="/login?mode=up">Create free account</a><a class="btn ghost" href="/login">Sign in</a></div></section>'
-        '<div class="fr-sos"><div><b>Emergency?</b><div class="muted sm">Call 112 for an ambulance or police.</div></div><a class="btn emergency" href="tel:112">Call 112</a></div>'
+        '<div class="fr-sos"><div><b>Emergency?</b><div class="muted sm">Call 108 for an ambulance.</div></div><a class="btn emergency" href="tel:108">Call 108</a></div>'
         '<p class="muted sm" style="text-align:center">AI answers can be wrong and are not a diagnosis. Only your doctor decides your medicines. '
         '<a class="link" href="/privacy">How we protect your privacy</a></p>'
         "</div>"
@@ -322,7 +322,7 @@ A.CSS_PARTS.append(FRONT_CSS + HELP_CSS)  # ships in the one cached style sheet 
 def problem_card():
     pick = request.args.get("for", "")
     chips = "".join(f'<a href="/doctor?for={k}#need"{" aria-current=true" if k == pick else ""}>{lab}</a>' for k, lab, _d in PROBLEMS)
-    chips += '<a class="sos" href="tel:112">Chest pain, breathing trouble or fainting: call 112</a>'
+    chips += '<a class="sos" href="tel:108">Chest pain, breathing trouble or fainting: call 108</a>'
     found = next((p for p in PROBLEMS if p[0] == pick), None)
     res = ""
     if found:
@@ -332,7 +332,7 @@ def problem_card():
         res = (f'<div class="pick"><div class="who">{D.avatar(doc)}<div><b>{name}</b><div class="muted sm"><span>{role}</span></div></div></div>'
                f'<div><span>{lab}</span>: <span>this doctor can help you.</span></div>'
                f'<div class="row">{D.book_btns(doc)}</div>{extra}'
-               '<div class="muted sm">If it is very bad or sudden, call 112.</div></div>')
+               '<div class="muted sm">If it is very bad or sudden, call 108.</div></div>')
     return ('<div class="card need" id="need"><h3>What do you need help with?</h3>'
             '<p class="muted sm">Tap one and we show you the right doctor.</p>'
             f'<div class="chips">{chips}</div>{res}</div>')

@@ -35,7 +35,7 @@ check("Google Maps opens in a new tab safely", 'target="_blank" rel="noopener"' 
 check("share button (shown by script)", 'id="dshare" hidden' in t and "Share the clinic" in t)
 check("booking times line", "11:00 AM to 1:00 PM and 3:00 to 5:00 PM" in t)
 check("registration and HFR shown", "RMEE2108430" in t and "IN0911572051" in t)
-check("emergency 112 in danger red", 'class="btn emergency" href="tel:112"' in t)
+check("emergency 108 in danger red", 'class="btn emergency" href="tel:108"' in t)
 check("no price on the page until an owner sets scan prices (Clinic settings, test_scans)", "₹" not in t.split("<main")[1].split("</main>")[0], "₹ found")
 check("no doctor's phone number anywhere", not re.search(r"94152|\b[6-9]\d{9}\b", t))
 check("signed out: Book goes to sign-up", 'href="/login?mode=up">Book a clinic visit' in t)
@@ -90,8 +90,8 @@ import ak_clinic as C
 d = hidict()
 miss = [en for en, _ in C.HI_PAIRS if h(en) not in d]
 check("every new English line has Hindi", not miss, miss)
-for en in ("Kapoor Clinic", "Open in Google Maps", "Add a report", "Our clinic", "Clinic registration", "Call 112",
-           "In an emergency, call 112. Do not wait for an appointment.", A.ak_slots.TIMES_LINE):
+for en in ("Kapoor Clinic", "Open in Google Maps", "Add a report", "Our clinic", "Clinic registration", "Call 108",
+           "In an emergency, call 108. Do not wait for an appointment.", A.ak_slots.TIMES_LINE):
     check(f"existing Hindi for: {en}", h(en) in d, en)
 check("Hindi uses everyday words (no 'सुविधा' jargon in tiles)", d[h("Doctor's check-up")] == "डॉक्टर से जाँच" and d[h("X-ray")] == "एक्स-रे")
 check("Hindi hint quotes the Hindi tick box, not English",

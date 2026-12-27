@@ -194,8 +194,8 @@ def scans_page():
         + mylist + book + before_card() + report
         + f'<div class="card"><h3>Where</h3><p class="cl-addr"><b>{A.CLINIC_NAME}</b><br><span>{A.CLINIC_ADDR}</span></p>'
           f'<div class="row">{C.DIRECTIONS_BTN}<a class="btn ghost sm" href="/clinic">See the clinic</a></div></div>'
-          '<div class="fr-sos"><div><b>Emergency?</b><div class="muted sm">In an emergency, call 112. Do not wait for an appointment.</div></div>'
-          '<a class="btn emergency" href="tel:112">Call 112</a></div>'
+          '<div class="fr-sos"><div><b>Emergency?</b><div class="muted sm">In an emergency, call 108. Do not wait for an appointment.</div></div>'
+          '<a class="btn emergency" href="tel:108">Call 108</a></div>'
     )
     return A.page(body, "/doctor", signed)
 
