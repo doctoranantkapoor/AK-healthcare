@@ -256,6 +256,7 @@ def group_rows(key):
         ),
         "unwell": (
             ("/check", I_CLIP, "Smart health check", "Answer a few questions and know what to do"),
+            ("/check/history", I_DOC, "My health checks", "Checks you saved, to read again or show a doctor"),  # 2026-12-28
             ("/bodymap", I_BODY, "Tap where it hurts", "Pick the place on a body picture"),
             ("/teeth", A.TOOTH, "Teeth photo check", "Photos of your teeth, checked by the AI and the dentist"),
             ("/shops", I_PIN, "Find a medicine shop", "Nearby shops that are open now"),

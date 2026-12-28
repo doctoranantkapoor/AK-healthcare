@@ -317,8 +317,13 @@ def actions_html(acts):
 
 
 # ------------------------------------------------------------------ calling Gemini with text and photos
-def gemini_parts(system, parts, json_mode=False, max_tokens=3000):
-    """One Gemini call with text and/or images. Returns (text or parsed JSON, error message)."""
+FAST_MODELS = ("gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite")
+
+
+def gemini_parts(system, parts, json_mode=False, max_tokens=3000, models=FAST_MODELS, think=1024, wait=45, each=40):
+    """One Gemini call with text and/or images. Returns (text or parsed JSON, error message).
+    models are tried in order (the next one when a model is missing, busy or refuses); think = thinking budget;
+    wait = stop trying further models after this many seconds; each = read timeout of one try."""
     import json
     import os
     import time
@@ -328,38 +333,50 @@ def gemini_parts(system, parts, json_mode=False, max_tokens=3000):
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
         return None, "The AI is not switched on yet. The app owner needs to add GEMINI_API_KEY in the Vercel project settings."
-    cfg = {"maxOutputTokens": max_tokens, "thinkingConfig": {"thinkingBudget": 1024}}
+    cfg = {"maxOutputTokens": max_tokens, "thinkingConfig": {"thinkingBudget": think}}
     if json_mode:
         cfg["responseMimeType"] = "application/json"
     body = {"systemInstruction": {"parts": [{"text": system + A.lang_note()}]}, "contents": [{"role": "user", "parts": parts}], "generationConfig": cfg}
-    t0, r = time.time(), None
-    for model in ("gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite"):
-        if time.time() - t0 > 45:
+    t0, r, last = time.time(), None, None
+
+    def read(r):  # (answer, error) from one reply
+        cands = r.json().get("candidates") or [{}]
+        t = "".join(p.get("text", "") for p in ((cands[0].get("content") or {}).get("parts") or [])).strip()
+        if not t:
+            return None, "The AI had no answer. Try again with clearer photos."
+        if not json_mode:
+            return t, None
+        if t.startswith("```"):
+            t = t.split("\n", 1)[-1].rsplit("```", 1)[0]
+        try:
+            return json.loads(t), None
+        except ValueError:  # cut off or not JSON: the next model may do better
+            return None, "The AI answer was not clear. Please try again."
+
+    for model in models:
+        if time.time() - t0 > wait:
             break
         try:
             r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                              headers={"x-goog-api-key": key, "content-type": "application/json"}, json=body, timeout=(6, 40))
+                              headers={"x-goog-api-key": key, "content-type": "application/json"}, json=body, timeout=(6, each))
         except requests.RequestException:
             r = None
             continue
-        if r.status_code not in (400, 404, 429, 500, 503):
+        if r.status_code in (400, 404, 429, 500, 503):
+            continue
+        if not r.ok:
             break
+        try:
+            last = read(r)
+        except ValueError:
+            last = (None, "The AI answer was not clear. Please try again.")
+        if last[0] is not None:
+            return last
+    if last is not None:
+        return last
     if r is None:
         return None, "The AI could not be reached. Try again in a minute."
-    if not r.ok:
-        return None, f"The AI could not answer right now (error {r.status_code}). Try again in a minute."
-    cands = r.json().get("candidates") or [{}]
-    t = "".join(p.get("text", "") for p in ((cands[0].get("content") or {}).get("parts") or [])).strip()
-    if not t:
-        return None, "The AI had no answer. Try again with clearer photos."
-    if not json_mode:
-        return t, None
-    if t.startswith("```"):
-        t = t.split("\n", 1)[-1].rsplit("```", 1)[0]
-    try:
-        return json.loads(t), None
-    except ValueError:
-        return None, "The AI answer was not clear. Please try again."
+    return None, f"The AI could not answer right now (error {r.status_code}). Try again in a minute."
 
 
 # ------------------------------------------------------------------ no medicine advice from the AI (owner's rule 2026-12-02)

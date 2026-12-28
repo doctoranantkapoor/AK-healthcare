@@ -213,9 +213,14 @@ _AP.fetch_rates = lambda: {"USD": 0.0108, "RUB": 0.897, "NPR": 1.6, "AED": 0.039
 def _holds(b, n_):
     """mirrors busy_times/bookings_no_clash: an unpaid booking holds its time for 30 minutes"""
     return b["status"] != "cancelled" and (b["status"] != "awaiting_payment" or datetime.fromisoformat(b["created_at"]) > n_ - timedelta(minutes=30))
+def _seed(b):
+    """the fake's starting bookings (ids 1-6) sit at times counted from when the fake started (now + 2 hours ...), so at
+    some hours of the day they fell within 15 minutes of one of the 10 booking times and the booking tests failed
+    (28 Dec, 9 AM). They don't take a time from the booking tests; bookings the tests make still do."""
+    return b["id"] < 7
 def _clash(doctor, at, me_id=None):
     n_, t = NOW(), datetime.fromisoformat(at)
-    return any(b["doctor"] == doctor and b["id"] != me_id and _holds(b, n_)
+    return any(b["doctor"] == doctor and b["id"] != me_id and _holds(b, n_) and not _seed(b)
                and abs(datetime.fromisoformat(b["starts_at"]) - t) < timedelta(minutes=15) for b in S["bookings"].values())
 CLASH = "That time is already booked. Please pick another time."
 FAR = "You can book only today, tomorrow or the day after."
@@ -281,7 +286,7 @@ def rpc(fn, a, u):
         n_ = NOW()
         S.setdefault("busy_calls", []).append(a.get("p_except"))
         return [{"doctor": b["doctor"], "starts_at": b["starts_at"]} for b in sorted(S["bookings"].values(), key=lambda b: b["starts_at"])
-                if _holds(b, n_) and b["id"] != a.get("p_except")
+                if _holds(b, n_) and b["id"] != a.get("p_except") and not _seed(b)
                 and n_ - timedelta(minutes=15) < datetime.fromisoformat(b["starts_at"]) < n_ + timedelta(days=92)]
     if fn == "doctor_stars":  # like the SQL: only each doctor's average and number of ratings, never who or what
         agg = {}
@@ -610,6 +615,20 @@ def fake_table(T, method, params, body, u):
         if method == "DELETE":
             for r in _match(mine, params): rows.remove(r)
             return R([])
+    if T == "health_checks":  # mirrors 20261228090000: own rows, insert-column grants, checks, no update, at most 300
+        mine = [r for r in rows if r["user_id"] == uid]
+        if method == "GET": return R(_match(mine, params))
+        if method == "POST":
+            if set(body) - {"for_who", "age", "sex", "symptom", "how_long", "how_bad", "other_symptoms", "conditions", "urgency", "result"}: return deny
+            if not (1 <= len(body.get("for_who") or "") <= 120 and 1 <= len(body.get("symptom") or "") <= 300 and 1 <= len(body.get("result") or "") <= 12000) \
+                    or (body.get("age") is not None and not 0 <= int(body["age"]) <= 120) or len(body.get("urgency") or "") > 40: return R({"message": "health_checks check"}, 400)
+            if len(mine) >= 300: return R({"message": "You can keep up to 300 of these."}, 400)
+            S["nid"] += 1
+            row = dict(body, id=S["nid"] + 5000, user_id=uid, created_at=now); rows.append(row); return R([row], 201)
+        if method == "DELETE":
+            for r in _match(mine, params): rows.remove(r)
+            return R([])
+        return R({"message": "permission denied for table health_checks"}, 403)
     if T in ("insurance_policies", "mind_checks", "food_logs"):
         mine = [r for r in rows if r["user_id"] == uid]
         if method == "GET": return R(_match(mine, params))
@@ -895,7 +914,7 @@ def fake_http(method, path, token=None, **kw):
     T = path.split("/rest/v1/")[1].split("?")[0] if path.startswith("/rest/v1/") else ""
     if T in ("visit_notes", "visit_intake", "visit_ratings", "family_members", "medicine_logs", "profiles", "med_buddies", "visit_arrivals", "visit_confirms",
              "water_logs", "cycle_logs", "vaccinations", "feedback", "insurance_policies", "mind_checks", "food_logs", "sleep_logs", "activity_logs",
-             "alarm_devices") or (T == "medicines" and method == "PATCH"):
+             "alarm_devices", "health_checks") or (T == "medicines" and method == "PATCH"):
         res = fake_table(T, method, kw.get("params") or {}, json.loads(body) if body else None, u)
         return res
     if path.startswith("/rest/v1/medicines") and method == "POST":
@@ -1047,8 +1066,19 @@ def fake_post(url, *a, **kw):
         out = json.dumps({k: ("[" + lang[:2].upper() + "] " + v + (" 500 mg" if "SLIP" in v else "")) for k, v in src.items()}, ensure_ascii=False)
         r = R({"candidates": [{"content": {"parts": [{"text": out}]}}]}); r.status_code = 200; r.ok = True
         return r
-    if sysx.startswith("REPORT READER"):  # ak_readrx: a reading of a prescription, with two slips the app must remove
+    if sysx.startswith("REPORT READER"):  # ak_readrx: a reading of a prescription, with slips the app must remove
+        S.setdefault("read_models", []).append(url.split("/models/", 1)[-1].split(":", 1)[0])
+        if "CUTOFF" in prompt and "pro" in url:  # a strong model's answer cut off: the app must try the next model
+            r = R({"candidates": [{"content": {"parts": [{"text": '{"kind": "prescription", "summary": "This is'}]}}]}); r.status_code = 200; r.ok = True
+            return r
         out = json.dumps({"kind": "prescription", "summary": "This is a prescription from Dr. Anil Kapoor dated 20 Nov 2026. You can also take vitamin C tablets daily.",
+                          "steps": ["Take Paracetamol 650 mg, 1 tablet three times a day after food, for 3 days.",
+                                    "Also take vitamin C every day.", "Get the CBC blood test done at Shree Pathology.",
+                                    "Come back after 1 week."],
+                          "places": [{"name": "Gupta Medical Store", "address": "Main Road, Palia Kalan", "phone": "05871-234567", "kind": "medical store", "why": "Buy the medicines."},
+                                     {"name": "Shree Pathology", "address": "Station Road, Palia Kalan", "phone": "", "kind": "lab", "why": "Get the CBC blood test done."},
+                                     {"name": "Dr. Siddharth Kapoor", "address": "", "phone": "94152 32231", "kind": "clinic", "why": ""},
+                                     {"name": "City Hospital", "address": "", "phone": "", "kind": "hospital", "why": "Go there if the fever does not go down."}],
                           "medicines": [{"name": "Paracetamol 650 mg", "how": "1 tablet three times a day after food for 3 days", "what": "A medicine for fever and body pain.", "unclear": False},
                                         {"name": "Azithromycin 500 mg", "how": "1 tablet once a day for 3 days", "what": "An antibiotic, a medicine against germs. You can stop Azithromycin when you feel better.", "unclear": False},
                                         {"name": "Tab Xyzol", "how": "", "what": "", "unclear": True}],
@@ -1106,6 +1136,10 @@ if os.environ.get("DEMO_NAME"):  # sample patient name for store pictures and th
 @A.app.get("/fake/shop-calls")
 def fake_shop_calls():
     return json.dumps(SHOP_CALLS)
+
+@A.app.get("/fake/read-models")
+def fake_read_models():
+    return json.dumps(S.get("read_models", []))
 
 @A.app.get("/fake/gemini-last")
 def fake_gemini_last():

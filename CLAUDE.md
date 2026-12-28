@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_readrx`, `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_readrx`, `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_chkhist` (+ `chkhist_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
   ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
   repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
@@ -612,6 +612,29 @@ technical jargon in progress messages (the owner could not follow "the booking r
   English and Hindi, no English left on the Hindi body map and check, the baby fills age 0 and Female, the Hindi
   emergency card). The harness answers the health check with an "Urgency:" line (EMERG / MILD in the words).
 
+## My health checks: saved health-check results (owner 2026-12-28: "Yes" to "Shall I add the health-check history?"; idea from Ada) — `ak_chkhist.py`, migration `20261228090000_health_check_history`
+- /check has a tick box **"Save this check in My health checks (only you can see it)"**, ticked at first. Ticked, the
+  result is saved after the no-blame filter (exactly what the patient saw) and the result card says "✓ Saved. Only you
+  can see it. Open it in My health checks"; unticked, nothing is kept. The note under the form now says "The app keeps
+  the result only when Save is ticked". Once one is saved, /check shows a "📋 My health checks" button.
+- **/check/history** "My health checks" (row on My health → Something wrong?, right after Smart health check; Find
+  anything words history/इतिहास …): newest first (60, then "Show older checks"), each row the problem, the time, who it
+  was for (Me / the My family name and relation / Someone else) and the urgency chip; "+ New health check".
+- **/check/history/<id>**: the answers (for, age, sex, how long, how bad, other symptoms, existing conditions), the
+  result with `AI_NOTE`, who to see next (`ak_symcheck.next_buttons`, teeth → Dr. Siddharth), a not-printed "call 108
+  first" card on an Emergency check, **🖨️ Print** (header, tabs and buttons hidden on paper), **📤 Share** (the whole
+  check as text → the phone's share sheet, else WhatsApp; ends "It is not a diagnosis … call 108", the local number
+  abroad) and an in-page **Delete this check** step (Yes, delete this check / No, keep it). Back link → My health checks.
+- The **Report for my doctor** gets a "Health checks in the app" card: the patient's own checks ("Me" only, not a
+  child's or someone else's) in the report's 30/90 days, newest 10. /export, Delete my account ("health checks" in its
+  list) and /privacy ("Saved health checks are private.") include them.
+- DB `health_checks`: own rows only (RLS "health checks: own"), insert only the form columns (the database stamps
+  `user_id` and `created_at`), no update, at most 300 (`per_user_limit`), length checks; `delete_my_account()` deletes
+  them. The name of a family member is stored for the patient only; the AI still never gets it. The SQL was run on a
+  local Postgres copy first (own rows, other patient sees none, anon none, no update/backdating, 300 limit, delete account).
+- Test: `tests/test_chkhist.py` (65, incl. `chkhist_pw.js`: Share sheet text, print view, the delete step, Hindi scans
+  of the list, a saved check and /check). The harness fakes `health_checks` with the same rules.
+
 ## Detail audits (owner 2026-12-20: compare EVERY small thing with the world's best health apps)
 Each improvement run takes the next journey not yet done, walks every screen in the fake backend tapping every button,
 and compares each small detail with 3–5 of the best apps. Mark each detail: have it / fixed (date) / ASK (needs the
@@ -773,8 +796,9 @@ owner; booking and appointment changes always need the owner's yes first). Journ
      problem pointed to Dr. Anil → Dr. Siddharth (video, clinic visit) and the teeth photo check; in Hindi the sex and
      "how long" choices sent the Hindi words (the options had no value) → fixed values; the age starts filled from the
      date of birth.
-   - Next (small, not bookings): health-check results are not kept (Ada keeps assessment history and a report to share
-     with the doctor; needs a table); no "Ask the doctor to check" under a health-check result (Ask AI has it); Ask AI's
+   - Fixed 28 Dec (owner said yes, `ak_chkhist.py`): health-check results were not kept (Ada keeps assessment history
+     and a report to share with the doctor) → "My health checks" with Print, Share and delete.
+   - Next (small, not bookings): no "Ask the doctor to check" under a health-check result (Ask AI has it); Ask AI's
      "Try asking" chips are fixed (ChatGPT Health suggests questions next to the person's latest data, e.g. "What does
      my BP 150/95 mean?"); the health check, body map and teeth check are only under My health → Something wrong?, not
      on the Ask AI tab; an Ask AI conversation is gone after leaving the page (ChatGPT Health keeps past conversations).
@@ -1336,10 +1360,10 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
     buttons** (`HEALTH_GROUPS`, `.bigs.h5`, the last one full width) and then the health score + today's tip. Each
     button opens its own small page `/health/<key>` (`health_group()`, `group_rows(key)`, "← My health" back link,
     the My health tab stays lit): Every day `daily` (readings, sugar, medicines, water, food), Body and mind `body`
-    (check-in, sleep, walking, calm breathing, periods), Something wrong? `unwell` (smart health check, tap where it
-    hurts, teeth photo check, medicine shop), Check yourself `tests` (BMI, diabetes risk, mood check), My records
-    `records` (report for my doctor, reports, vaccines, ABHA, insurance, emergency card, health plan, AI insights,
-    download my data). 26 rows over the five pages; `tests/test_organized.py` checks nothing is lost. A new health
+    (check-in, sleep, walking, calm breathing, periods), Something wrong? `unwell` (smart health check, My health checks,
+    tap where it hurts, teeth photo check, medicine shop), Check yourself `tests` (BMI, diabetes risk, mood check), My
+    records `records` (report for my doctor, reports, doctor's prescription, vaccines, ABHA, insurance, emergency card,
+    health plan, AI insights, download my data). 28 rows over the five pages (since 2026-12-28); `tests/test_organized.py` checks nothing is lost. A new health
     feature goes into one of these groups, not onto /health itself.
   - **Bottom menu stays at 5 tabs** (owner offered more tabs on 2026-12-07; declined for now): phone guidelines say
     3–5, and a 6th tab doesn't fit with Hindi labels or Extra large text. Split a crowded hub into sub-pages instead.
@@ -1402,7 +1426,7 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   feedback, app_reports, staff, health_plans, pulse_logs, doctor_chat (text/voice with doctors `anil`/`sid`), doctor_checks
   (+ bucket `dental-photos`), doctor_profiles (public read, owners edit), ai_agreements, visit_notes, visit_intake,
   visit_ratings, family_members, dose_reminders, med_buddies, visit_arrivals, water_logs, cycle_logs, vaccinations,
-  sleep_logs, activity_logs, app_code*, app_secret.
+  sleep_logs, activity_logs, health_checks, app_code*, app_secret.
 - Migrations (in order): core_schema, care_team, feedback, app_reports, bookings_payment_first_and_staff, relax_utr_length,
   profiles_private_details, razorpay_auto_payment_confirm, bookings_contact_phone, staff_two_owners, patient_reports_and_storage,
   reports_doctor_column, app_code_store, health_plans, pulse_logs, doctor_chat, doctor_chat_window, doctor_chat_video_too,
@@ -1422,7 +1446,7 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   20261214170000_medicine_alarm_name, 20261215090000_scan_bookings_clinic_settings, 20261215110000_visit_will_come,
   20261215130000_pay_later_cash_and_phone (in Supabase the last two, plus the `scan_bookings_guard()` revoke from
   20261215090000, were applied together on 2026-12-15 as one migration `will_come_pay_later_cash`), then
-  20261227120000_owners_write_rx_sunday_closed.
+  20261227120000_owners_write_rx_sunday_closed, 20261228090000_health_check_history.
 - **Feedback goes to Chandni Kapoor (owner 2026-12-07: "all the feedbacks and all the problems")**: every message on
   /feedback (problems, ideas, praise, contact and payment questions) pushes "📝 <kind>" + sender + first 110 characters
   to `A.FEEDBACK_TO` = chandnikapoor.mbd@gmail.com (`fb_alert()`; arrives only on phones where she turned on

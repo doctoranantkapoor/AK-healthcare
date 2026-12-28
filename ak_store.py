@@ -19,7 +19,7 @@ esc = A.esc
 GONE = (
     "Your readings, sugar, medicines and reminders",
     "Your reports and the files you added",
-    "Your check-ins, sleep, walking, water, food, periods, mood checks and vaccines",
+    "Your check-ins, sleep, walking, water, food, periods, health checks, mood checks and vaccines",
     "Your family list, insurance, ABHA and personal details",
     "Your sign-in: this email and password will stop working",
 )
