@@ -828,8 +828,6 @@ def notes_view(bid):
            + ('<button type="button" class="btn ghost" id="rxshare">📤 Share</button>' if mine else "") + "</div>"
            + ('<p class="muted sm noprint rx-share-note">Share sends the whole prescription and the clinic address. You choose WhatsApp, SMS or email, and who gets it.</p>' if mine else ""))
     acts = []
-    if mine:  # owner 2026-12-27: the AI explains every line, each medicine as written and where to get it (ak_readrx)
-        acts.append(f'<a class="btn sm" href="/notes/{bid}/read">🔎 What does my prescription mean?</a>')
     if mine and n.get("medicines"):
         acts.append(f'<form class="inline" method="post" action="/notes/{bid}/to-meds"><button class="btn ghost sm">Add these medicines to my reminders</button></form>')
     if mine and n.get("follow_up"):

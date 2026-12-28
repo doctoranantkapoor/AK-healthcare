@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_readrx`, `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
   ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
   repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
@@ -576,52 +576,15 @@ technical jargon in progress messages (the owner could not follow "the booking r
   Hindi; run with `CLOSED=1`). The Hindi guide videos' step 4 was recaptured (the Sunday tile and note show) and its
   third chip now says "रविवार को क्लिनिक बंद" (the voice is unchanged).
 
-## "Explain every line" of a report or prescription (owner 2026-12-27) — `ak_readrx.py`
-- Owner (Hindi): when someone sends a report to read, tell everything written on it, the medicines, where and how to get
-  them, what to do, "but whatever you tell, it must not affect the doctor's work".
-- **/reports/<id>/read** (button "🔎 Explain every line" on the patient's own report page, only when the report has a
-  photo or file; without one: "This report has no photo or file, so there is nothing to read ..."; the old button is now
-  "Ask AI a question about it") and **/notes/<booking>/read** ("🔎 What does my prescription mean?" on the clinic's
-  prescription, patient only). One tap sends the paper to Gemini (`SYSTEM` + `NO_MED_RULE` + `EXCEPTION`: reading the
-  doctor's own paper aloud is allowed, nothing else changes); JSON back: what the paper is, each medicine as written
-  (how the paper says to take it, what kind of medicine it is, "Hard to read. Ask the clinic or the chemist." when
-  unclear), every other line with its meaning (results against the printed normal range), short forms (OD, BD, TDS, SOS
-  ...), and questions to ask the doctor.
-- **The doctor's work is never touched**: for the clinic's own prescription the names and doses come from the
-  prescription itself, never from the AI. `clean()` checks each sentence with `ak_ai.unsafe` (the paper's own names are
-  allowed; group words like "antibiotic" are fine): any sentence that adds a medicine, a supplement or a dose, or says
-  stop/skip/change, is replaced; a "how" line that says to change something becomes "Take it exactly as written on the
-  paper." Fixed card "Your doctor decides your medicines" (keep taking them as written, ask the doctor before any change,
-  108). Photos also say the AI can misread handwriting. AI agreement first (`agreed()`), `AI_NOTE` under the answer.
-  Nothing is stored: **no database change**.
-- **Owner 2026-12-28: "AI prescription sahi se read nahi kar raha" + only places written on the prescription**
-  (Hindi: tell how to do everything written and where to go; show where a place is only if it is on the prescription
-  itself, "किसी और कंपनी या जगह का नहीं बताना"; if the paper names a medicine shop, "ये मेडिसिन आप ये शॉप से ले सकते हो,
-  एक बार कॉल करके कंफर्म कर लेना"). Built the same day:
-  - Reading: `READ_MODELS` = gemini-pro-latest → gemini-2.5-pro → gemini-2.5-flash → gemini-flash-latest (the strongest
-    model reads handwriting best), thinking 4096, 16,000 output tokens (4,000 used to cut long Hindi answers off and
-    break the JSON), up to ~2 minutes (Vercel allows 300 s). `ak_ai.gemini_parts` now takes `models/think/wait/each`
-    and tries the next model when an answer is empty or cut off. The prompt lists Indian prescription short forms and
-    dose patterns (Rx, C/o, O/E, Adv, 1-0-1, 0-0-1, ½, x 5d, BD, TDS, HS, SOS, AC/PC, Hindi lines). A wait line shows
-    after the tap ("Reading your paper carefully. This can take up to a minute.").
-  - **✅ What to do**: the paper's steps in order (a step that brings in another medicine or supplement, or says stop/
-    skip/change, is dropped). For the clinic's own prescription the steps come from the prescription itself
-    (`clinic_steps`), never from the AI.
-  - **Places: only what is printed or written on the paper** (prompt rule + `places_of`): name, address, phone, kind,
-    why. A medical store on the paper goes in "🏪 Where to get these medicines" with "Your paper names this medical
-    store. You can get these medicines there. Call them once to check that they have them." + 📞 Call (only a number
-    written on the paper) + 📍 Map (Google Maps search of the written name + address; **no map when no address is
-    written**, a name alone could be any shop). Without a store: "Your paper does not name a medical store. Ask the
-    clinic or the doctor who wrote it where to get these medicines." Other places: "📍 Places written on your paper"
-    ("Only places written on your paper are shown here."). **No "Find a medicine shop near me", no "any licensed
-    medical store" on this page.** The clinic's own prescription: Kapoor Clinic with its map (`clinic_place`).
-  - The doctors' personal numbers (PRIVATE_PHONES) printed on the clinic's paper pad are removed from every line
-    (`hide_private`) and never get a Call button.
-- Test: `tests/test_readrx.py` (51: own report only, the photo is sent, the strongest model first with room to think,
-  the filter removes an added vitamin and "stop Azithromycin", what to do, the store with Call and Map, no other shop,
-  no map without an address, private numbers hidden, a cut-off answer tries the next model, the clinic's prescription
-  keeps its own names, steps and place, Hindi scan). The harness fakes the AI answer (system prompt starting "REPORT
-  READER"; "CUTOFF" in the notes cuts off the Pro answer; `/fake/read-models`) and serves report files.
+## "Explain every line" was REMOVED (owner 2026-12-28) — `ak_readrx.py` is now only two redirects
+- Owner (Hindi, with a screenshot of the live page showing "The AI could not answer right now (error 503)"): "ये सब
+  डुप्लीकेट्स मत बनाओ। जब आस्क एआई कर रहा है तो ये क्यों डाला ... ये चीज़ हटा दो। अगर कोई भी डुप्लीकेट चीज़ मत रखो ऐप में".
+  So the "🔎 Explain every line" button (report page) and "🔎 What does my prescription mean?" (clinic prescription)
+  are gone. Ask AI is the one place to ask about a paper: the report page's button is "Ask AI a question about it"
+  (`/helper?report=<id>`). Old links: `/reports/<id>/read` → `/helper?report=<id>`, `/notes/<id>/read` → Ask AI with
+  "Please explain my prescription in simple words." `tests/test_readrx.py` was deleted.
+- **Rule from now on: never build a second page that does what an existing feature already does** (check Find
+  anything and the hubs first). The harness still has the unused "REPORT READER" fake answer.
 
 ## Health check for the family, Call 108 first, body map in Hindi (improvement run 2026-12-28 2:43 AM; ideas from Ada, Symptomate, NHS 111 online) — `ak_symcheck.py`
 - **/check "Who is this for?"** (`who_field`): Me (age from `profiles.birth_date`), each My family member
