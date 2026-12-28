@@ -2533,7 +2533,7 @@ def report_page(rid):
  '<label>Replace the file (optional)<input name="file" type="file" accept="image/*,application/pdf" data-shrink></label>'
  f'<label style="flex-direction:row;align-items:center;gap:10px;font-weight:500"><input type="checkbox" name="shared" style="width:auto"{" checked" if r["shared"] else ""}>Let my doctors at AK Healthcare see this report</label>'
  '<button class="btn">Save changes</button></form>'
- f'<div class="row"><a class="btn ghost" href="/helper?report={rid}">Ask AI a question about it</a>'
+ f'<div class="row"><a class="btn ghost" href="/helper?report={rid}">Ask AI a question about it</a>'  # the one AI place (owner 2026-12-28: no "Explain every line" next to Ask AI)
  f'<form class="inline" method="post" action="/reports/{rid}/delete" data-ask>{ask("Delete this report and its file?")}<button class="btn ghost">Delete report</button></form></div>'
  + RPT_JS
  )
