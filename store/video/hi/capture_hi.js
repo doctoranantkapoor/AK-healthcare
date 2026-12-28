@@ -2,12 +2,12 @@
 const { chromium } = require('playwright');
 const BASE = 'http://localhost:5056', OUT = '/tmp/claude-0/video/hi/shots/';
 const PAGES = [
-  ['signup', '/login?mode=up', null], ['home', '/', 'tok-p1'], ['doctor', '/doctor', 'tok-p1'], ['slot', '/doctors/anil', 'tok-p1'], ['callbook', '/doctor', 'tok-p1'], ['pay', '/booking/2', 'tok-p1'],
+  ['signup', '/login?mode=up', null], ['home', '/', 'tok-p1'], ['doctor', '/doctor', 'tok-p1'], ['slot', '/doctors/anil', 'tok-p1'], ['callbook', '/doctor', 'tok-p1'], ['pay', '/doctor', 'tok-p1'],
   ['video', '/booking/1', 'tok-p1'], ['notes', '/notes/5', 'tok-p1'], ['meds', '/meds/alarm?m=2&s=20:00', 'tok-p1'], ['vitals', '/vitals', 'tok-p1'],
   ['helper', '/helper', 'tok-p1'], ['chat', '/chat/d/anil', 'tok-p1'], ['card', '/emergency-card', 'tok-p1'], ['shops', '/shops', 'tok-p1'],
   ['family', '/family', 'tok-p1'], ['health', '/health', 'tok-p1'], ['tele', '/telehealth', 'tok-p1'], ['visits', '/visits?service=anil#book', 'tok-p1'],
 ];
-const TG = { signup: 'form button.btn >> nth=-1', home: 'a.bigb[href="/doctor"]', doctor: 'text=बीपी, शुगर या थायरॉइड', pay: 'button:has-text("पैसे दें")',
+const TG = { signup: 'form button.btn >> nth=-1', home: 'a.bigb[href="/doctor"]', doctor: 'text=बीपी, शुगर या थायरॉइड', pay: 'button:has-text("बुकिंग पक्की करें")',
   video: 'a.btn[href="/call/1"] >> nth=-1', notes: 'button:has-text("रिमाइंडर में डालें")', meds: '.akal-ok',
   vitals: 'text=डालने के लिए दबाएँ >> nth=0', helper: 'form[action*="check"] button >> nth=0', chat: '#rec, button[aria-label*="बोलकर"], .compose button >> nth=-1',
   card: 'text=108 पर कॉल करें >> nth=0', callbook: '#cbcall', slot: '.sp-t:not(:disabled) >> nth=2', shops: 'text=गूगल मैप्स में खोलें >> nth=-1', family: 'form button.btn >> nth=0' };
@@ -40,7 +40,7 @@ require('fs').mkdirSync(OUT, { recursive: true });
         if (ph) { const h = ph.querySelector('h1,h2'); if (h) h.textContent = 'अपॉइंटमेंट लें'; const sub = ph.querySelector('p,.sub,small,.muted'); if (sub) sub.textContent = 'ऐप से या फ़ोन से'; }
         const doc = (k, n, r, v, c) => `<div class="cbd"><img src="/photos/${k}.jpg?v=1" alt=""><div><b>${n}</b><small>${r}</small><small>वीडियो कॉल <i>₹${v}</i> · क्लिनिक में <i>₹${c}</i></small></div></div>`;
         const box = document.createElement('div'); box.className = 'cbw';
-        box.innerHTML = `<div class="card"><h3>📱 ऐप से बुकिंग</h3><p class="muted sm">डॉक्टर चुनें, समय चुनें, ऑनलाइन पैसे दें।</p>`
+        box.innerHTML = `<div class="card"><h3>📱 ऐप से बुकिंग</h3><p class="muted sm">डॉक्टर चुनें, समय चुनें, बुकिंग पक्की करें।</p>`
           + doc('anil', 'डॉ. अनिल कपूर', 'एमडी (मेडिसिन)', '1,500', '1,000') + doc('sid', 'डॉ. सिद्धार्थ कपूर', 'दाँतों के डॉक्टर', '500', '250') + `</div>`
           + `<div class="cbor">या</div>`
           + `<div class="card cbc"><h3>📞 फ़ोन करके अपॉइंटमेंट</h3><div class="cbn">94152 32231</div><a class="btn" id="cbcall">📞 कॉल करें</a>`
@@ -48,6 +48,16 @@ require('fs').mkdirSync(OUT, { recursive: true });
         [...m.children].forEach(e => { if (e !== ph) e.remove(); }); m.appendChild(box);
       });
       await p.waitForTimeout(800);
+    }
+    if (name === 'pay') {  // 2026-12-28: no online payment for a clinic visit any more; show "Check your booking" (tomorrow 12:00 with Dr. Anil, the time tapped in step 4)
+      const tom = new Date(Date.now() + 5.5 * 3600e3 + 86400e3).toISOString().slice(0, 10);
+      await Promise.all([p.waitForNavigation({ waitUntil: 'networkidle' }), p.evaluate(sl => {
+        const f = document.createElement('form'); f.method = 'post'; f.action = '/book';
+        for (const [k, v] of Object.entries({ service: 'anil', phone: '9876543210', slot: sl })) { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; f.appendChild(i); }
+        document.body.appendChild(f); f.submit(); }, tom + 'T12:00')]);
+      await p.waitForTimeout(1500);  // step 4 (captured on Sun 27 Dec) picks Mon 28 Dec at 12:00: show the same day here
+      await p.evaluate(() => { const w = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT); let n;
+        while ((n = w.nextNode())) if (/\d+ दिसंबर/.test(n.nodeValue)) n.nodeValue = 'सोम, 28 दिसंबर'; });
     }
     if (name === 'shops') { await p.click('#useloc').catch(() => {}); await p.waitForTimeout(7000); }
     if (name === 'helper') {

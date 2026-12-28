@@ -79,7 +79,7 @@ check("My readings: the paper's BP (dated as the paper)", "140/90" in vt and "Pa
 check("allergy from the paper in my details", "Sulpha drugs" in txt(p1.get(B + "/emergency-card").text))
 n_reads = len(reads())
 j2 = p1.post(B + f"/api/reports/{rid}/read").json()
-check("a paper is read only once", not j2.get("ok") and len(reads()) == n_reads, (j2, len(reads())))
+check("a paper is read only once (asking again just opens it, no second AI call)", j2.get("go") == f"/reports/{rid}" and len(reads()) == n_reads, (j2, len(reads())))
 
 # ---- the same paper again: not saved twice -------------------------------------------------------------------------
 n_rep = len([x for x in requests.get(B + "/fake/reports").json() if x.get("user_id") == "11111111-1111-4111-8111-111111111111"])

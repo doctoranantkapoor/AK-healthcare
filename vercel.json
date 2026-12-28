@@ -1,1 +1,1 @@
-{"framework":"flask","regions":["syd1"]}
+{"framework": "flask", "regions": ["syd1"], "functions": {"app.py": {"maxDuration": 300}}}

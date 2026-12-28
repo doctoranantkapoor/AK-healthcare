@@ -2768,9 +2768,9 @@ def helper():
     parts_in[0]["text"] = ak_papers.ASK_NOTE + parts_in[0]["text"]
     parts_in.append({"inline_data": {"mime_type": paper[1], "data": base64.b64encode(paper[0]).decode()}})
    body = {
- "systemInstruction": {"parts": [{"text": HELPER_SYSTEM + ak_ai.RECORD_RULE + ak_ai.NO_MED_RULE + ak_ai.NEXT_RULE + lang_note() + ak_world.LANG_RULE}]},
+ "systemInstruction": {"parts": [{"text": HELPER_SYSTEM + ak_ai.RECORD_RULE + ak_ai.NO_MED_RULE + (ak_papers.PAPER_RULE if chosen or paper else "") + ak_ai.NEXT_RULE + lang_note() + ak_world.LANG_RULE}]},
  "contents": [m for qa in hist for m in ({"role": "user", "parts": [{"text": qa[0]}]}, {"role": "model", "parts": [{"text": qa[1]}]})] + [{"role": "user", "parts": parts_in}],
- "generationConfig": {"maxOutputTokens": 2000},
+ "generationConfig": {"maxOutputTokens": 3500 if chosen or paper else 2000},  # a paper's medicines are read out one by one
  }
    try:
     r = None
@@ -2817,8 +2817,8 @@ def helper():
   answer, ai_lang = ak_world.pop_lang(answer)  # the language the question was written in (LANG_RULE)
   answer, acts = ak_ai.split_next(answer, urgent)
   # the safety net: no sentence that names or doses a medicine reaches the patient (or the doctor-check signature)
-  answer = ak_ai.safe_text(answer, ak_ai.own_med_names(), rx=bool(chosen and chosen.get("kind") == "prescription")
-                           or ak_papers.is_rx(paper_res))
+  # a paper the patient attached or chose: its medicines may be read out as "Written on the paper: ..." (PAPER_RULE)
+  answer = ak_ai.safe_text(answer, ak_ai.own_med_names(), rx=bool(chosen or paper) or ak_papers.is_rx(paper_res))
   # questions in other languages (Nepali, Russian, Arabic ...): the AI answers in English, the checked English is
   # translated, so the medicine filter above always sees the words; the doctor check signs the English it read
   en_answer = answer

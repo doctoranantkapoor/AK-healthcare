@@ -46,6 +46,7 @@ run "NEWF=1" test_medtoday.py
 run "NEWF=1" test_pad.py
 run "NEWF=1" test_rxfull.py
 run "NEWF=1" test_papers.py
+run "NEWF=1" test_paperfix.py
 run "NEWF=1" test_voice.py
 run "NEWF=1" test_daily.py
 run "NEWF=1" test_famedit.py

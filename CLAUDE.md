@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`), `test_rxfull` (+ `rxfull_pw.js`), `test_papers`, `test_voice` (+ `voice_pw.js`), `test_famedit` (+ `famedit_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`), `test_rxfull` (+ `rxfull_pw.js`), `test_papers`, `test_voice` (+ `voice_pw.js`), `test_famedit` (+ `famedit_pw.js`), `test_paperfix` and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
   ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
   repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
@@ -649,6 +649,31 @@ technical jargon in progress messages (the owner could not follow "the booking r
   another is removed, like a new one. The clinic's own prescriptions changed with the migration (`rx_report_sync`).
 - Report titles keep the kind word in its own `<span>` (`title_html()`: "पर्चा: Fever and cough" in Hindi); the
   report list shows the paper's date as "Mon 28 Dec 2026" (it said "2026-12-28").
+
+## Paper reading fixed: eye papers, eye drops in Ask AI (owner 2026-12-28 10:19 PM) — `ak_papers.py`, `ak_ai.py`
+- Owner (Hindi, 3 screenshots): "ना ही AI ये सही से पढ़ रहा है, इसमें आई ड्रॉप्स मेडिसिन बता नहीं रहा है ... ये आई चेकअप वाला ...
+  तुमने बोला था ये पैड में आ जाएंगे, कुछ आया ही नहीं है". Dr. Anil's account had 6 "Eyes check up" photos (reports 2–7,
+  an eye-hospital prescription and eye-field printouts); none was ever read (no `read_at`), and Ask AI said "several eye
+  drops and capsules" without names.
+- Found in the live logs: about 20 reads in half an hour, each answered 200 with an error: `gemini-2.5-pro` was still
+  writing at the 60 s read timeout (it copied every number of the eye-field charts), and the other models were refused
+  at once (many papers read at the same time). The real AI path for papers had only been tested with the fake AI.
+- Fixed: the reader prompt keeps `lines` to 25 and reads a printout with charts (eye field, hearing, ECG) as its summary
+  numbers and printed result, and eye/ear drops say which eye and how many drops; `read()` waits up to 95 s for the
+  first model (100 s in all, later models 60 s); `gemini_parts` tries a busy model (429/503) once more after 3 s, uses a
+  cut-off JSON answer (`loads_loose`), and with `log="paper"` writes each failed try to the server log ("[ai paper]
+  gemini-2.5-pro: error 429 …", no patient data); `api_read` reads one paper at a time per report (`READING`, "busy")
+  and at most two at once per server (`GATE`), prints why a paper was not read, and a paper already read just opens;
+  the page waits while another open page reads the same paper and has **Try again now**; the old-papers loop uses a new
+  next-day key (`akold2-`), so papers that failed before are tried again at once; `vercel.json` lets the app run up to
+  300 s (`functions.app.py.maxDuration`).
+- **Ask AI reads out the medicines written on the patient's own paper** (attached or chosen): `PAPER_RULE` (the one
+  exception to `NO_MED_RULE`): every medicine as written, one line each, "Written on the paper: …" (Hindi "पर्चे पर लिखा
+  है: …") with a few words on what that kind of medicine is for, then tests, results, advice and follow-up; never a new
+  medicine, never a dose change. `safe_text(rx=True)` for any attached or chosen paper, so those lines pass and anything
+  else that names a medicine is still replaced. Answers with a paper may be 3,500 tokens.
+- Test: `tests/test_paperfix.py` (25; the harness's "EYEDROPS" answer has two paper lines and one medicine not on the
+  paper, which must be removed).
 
 ## Ask AI about a prescription, the loud voice, the AI's name hidden (owner 2026-12-28) — `ak_voice.py`, `ak_visit.py`, `ak_app.py`
 - Owner (Hindi, with a screenshot of the prescription page): "एक ऑप्शन आना चाहिए आस्क द एआई। और कुछ लोगों को कम

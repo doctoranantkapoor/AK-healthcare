@@ -1277,6 +1277,13 @@ def fake_post(url, *a, **kw):
     elif str(body.get("systemInstruction", {}).get("parts", [{}])[0].get("text", "")).startswith("Translate this answer"):
         # fake translation: Cyrillic prefix + the text; a translator that slips in a dose must still be filtered
         out = "ПЕРЕВОД: " + prompt + ("\nДайте парацетамол 500 mg." if "SLIP" in prompt else "")
+    elif "EYEDROPS" in prompt:  # tests/test_paperfix.py: Ask AI reads out the medicines written on the patient's own paper
+        out = ("This is a prescription from an eye hospital.\n"
+               "- Written on the paper: Timolol 0.5% eye drops, 1 drop twice a day in both eyes - drops that lower the pressure in the eye.\n"
+               "- Written on the paper: Cap Vitamin A 1 a day for 30 days - a vitamin for the eyes.\n"
+               "- You can also take Crocin 500 mg for pain.\n"
+               "Follow the paper and ask the doctor who wrote it about any doubt."
+               + ("\nPAPERRULE" if "PAPER RULE" in sysx else "") + "\nNEXT: video\nLANG: English")
     elif os.environ.get("DEMO_NAME") and any("ऀ" <= ch <= "ॿ" for ch in prompt):  # a Hindi question gets a Hindi sample answer
         out = ("152/96 सामान्य से ज़्यादा है। सही रीडिंग 120/80 से कम होती है, और **इस हफ़्ते आपकी रीडिंग भी ज़्यादा रही हैं "
                "(औसत 149/94)**।\n\n**अभी क्या करें**\n- 5 मिनट शांत बैठें और फिर से जाँचें।\n- हर रीडिंग लिखें, ताकि डॉ. अनिल कपूर "

@@ -320,11 +320,56 @@ def actions_html(acts):
 FAST_MODELS = ("gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite")
 
 
-def gemini_parts(system, parts, json_mode=False, max_tokens=3000, models=FAST_MODELS, think=1024, wait=45, each=40):
+def loads_loose(t):
+    """JSON from an AI reply, also when the reply was cut off near the end (a long paper): the last unfinished item is
+    dropped and the open brackets are closed. None when nothing usable is left."""
+    import json
+    t = (t or "").strip()
+    if t.startswith("```"):
+        t = t.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
+    try:
+        return json.loads(t)
+    except ValueError:
+        pass
+    i = t.find("{")
+    if i < 0:
+        return None
+    t = t[i:]
+    for cut in range(len(t), 0, -1):  # walk back to a place where the text can be closed
+        if t[cut - 1] not in "}],\"0123456789elsu":
+            continue
+        head = t[:cut].rstrip().rstrip(",")
+        stack, ins, esc_ = [], False, False
+        for ch in head:
+            if ins:
+                if esc_:
+                    esc_ = False
+                elif ch == "\\":
+                    esc_ = True
+                elif ch == '"':
+                    ins = False
+            elif ch == '"':
+                ins = True
+            elif ch in "{[":
+                stack.append("}" if ch == "{" else "]")
+            elif ch in "}]" and stack:
+                stack.pop()
+        if ins:
+            continue
+        try:
+            x = json.loads(head + "".join(reversed(stack)))
+        except ValueError:
+            continue
+        return x if isinstance(x, dict) else None
+    return None
+
+
+def gemini_parts(system, parts, json_mode=False, max_tokens=3000, models=FAST_MODELS, think=1024, wait=45, each=40, log=""):
     """One Gemini call with text and/or images. Returns (text or parsed JSON, error message).
     models are tried in order (the next one when a model is missing, busy or refuses); think = thinking budget;
-    wait = stop trying further models after this many seconds; each = read timeout of one try."""
-    import json
+    wait = stop trying further models after this many seconds; each = read timeout of the first model's try (later
+    models get at most 60 s). A busy reply (429/503) is tried once more after a short pause. log = a name for the
+    server log: each failed try is written there (model, status, Google's short message; never the patient's data)."""
     import os
     import time
 
@@ -339,39 +384,62 @@ def gemini_parts(system, parts, json_mode=False, max_tokens=3000, models=FAST_MO
     body = {"systemInstruction": {"parts": [{"text": system + A.lang_note()}]}, "contents": [{"role": "user", "parts": parts}], "generationConfig": cfg}
     t0, r, last = time.time(), None, None
 
+    def note(model, what):
+        if log:
+            print(f"[ai {log}] {model}: {what} after {time.time() - t0:.0f}s", flush=True)
+
     def read(r):  # (answer, error) from one reply
         cands = r.json().get("candidates") or [{}]
         t = "".join(p.get("text", "") for p in ((cands[0].get("content") or {}).get("parts") or [])).strip()
+        why = cands[0].get("finishReason") or ""
         if not t:
-            return None, "The AI had no answer. Try again with clearer photos."
+            return None, "The AI had no answer. Try again with clearer photos.", why
         if not json_mode:
-            return t, None
-        if t.startswith("```"):
-            t = t.split("\n", 1)[-1].rsplit("```", 1)[0]
-        try:
-            return json.loads(t), None
-        except ValueError:  # cut off or not JSON: the next model may do better
-            return None, "The AI answer was not clear. Please try again."
+            return t, None, why
+        x = loads_loose(t)
+        if x is None:  # not JSON: the next model may do better
+            return None, "The AI answer was not clear. Please try again.", why
+        return x, None, why
 
-    for model in models:
+    for n, model in enumerate(models):
         if time.time() - t0 > wait:
             break
-        try:
-            r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                              headers={"x-goog-api-key": key, "content-type": "application/json"}, json=body, timeout=(6, each))
-        except requests.RequestException:
-            r = None
-            continue
-        if r.status_code in (400, 404, 429, 500, 503):
+        for again in (0, 1):
+            left = max(15, wait + 20 - (time.time() - t0))
+            try:
+                r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                                  headers={"x-goog-api-key": key, "content-type": "application/json"}, json=body,
+                                  timeout=(6, min(each if n == 0 else min(each, 60), left)))
+            except requests.RequestException as ex:
+                r = None
+                note(model, f"no reply ({type(ex).__name__})")
+                break
+            if r.status_code in (429, 503) and not again and time.time() - t0 < wait - 5:
+                note(model, f"busy {r.status_code}, trying again")
+                time.sleep(3)
+                continue
+            break
+        if r is None:
             continue
         if not r.ok:
+            try:
+                msg = str((r.json().get("error") or {}).get("message", ""))[:160]
+            except Exception:  # noqa: BLE001
+                msg = ""
+            note(model, f"error {r.status_code} {msg}")
+            if r.status_code in (400, 404, 429, 500, 503):
+                continue
             break
         try:
-            last = read(r)
+            a, e, why = read(r)
         except ValueError:
-            last = (None, "The AI answer was not clear. Please try again.")
-        if last[0] is not None:
-            return last
+            a, e, why = None, "The AI answer was not clear. Please try again.", ""
+        if a is not None:
+            if log and n:
+                note(model, "answered")
+            return a, None
+        note(model, f"unusable answer ({why or 'no reason'})")
+        last = (None, e)
     if last is not None:
         return last
     if r is None:
