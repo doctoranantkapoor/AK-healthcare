@@ -145,7 +145,7 @@ def buddies_page():
     others = [r for r in allr if r["buddy_email"] == me and r["user_id"] != uid()]
     items = "".join(
         f'<div class="item"><div><b class="mono">{esc(r["buddy_email"])}</b><div class="muted sm"><span>They see you as</span> '
-        f'<b>{esc(r["my_name"])}</b></div></div><form class="inline" method="post" action="/buddies/remove" onsubmit="return confirm(\'Stop alerts to this person?\')">'
+        f'<b>{esc(r["my_name"])}</b></div></div><form class="inline" method="post" action="/buddies/remove" data-ask>{A.ask("Stop alerts to this person?", "Yes, stop", "They will no longer get a message when you miss a dose.")}'
         f'<input type="hidden" name="email" value="{esc(r["buddy_email"])}"><button class="btn ghost sm">Remove</button></form></div>' for r in mine)
     mine_card = (f'<div class="card"><h3>Who gets my alerts</h3>{items}</div>' if items else "")
     add = ("" if len(mine) >= 3 else
@@ -156,7 +156,7 @@ def buddies_page():
            '<div class="muted sm">They need AK Healthcare on their phone, signed in with this email, with reminders turned on.</div></form>')
     oth = "".join(
         f'<div class="item"><div><b>{esc(r["my_name"])}</b><div class="muted sm">You get an alert if they miss a dose.</div></div>'
-        f'<form class="inline" method="post" action="/buddies/stop" onsubmit="return confirm(\'Stop these alerts?\')"><input type="hidden" name="uid" value="{esc(r["user_id"])}">'
+        f'<form class="inline" method="post" action="/buddies/stop" data-ask>{A.ask("Stop these alerts?", "Yes, stop", "You will no longer get a message when they miss a dose.")}<input type="hidden" name="uid" value="{esc(r["user_id"])}">'
         '<button class="btn ghost sm">Stop</button></form></div>' for r in others)
     oth_card = f'<div class="card"><h3>You get alerts for</h3>{oth}</div>' if oth else ""
     body = (
@@ -520,7 +520,7 @@ def cycle_page():
             gap = (s - _day(logs[i + 1]["start_date"])).days
             bits.append(f'<span>cycle</span> {gap} <span>days</span>')
         hist += (f'<div class="item"><div><b>{day_word(s)}</b><div class="muted sm">{" · ".join(bits)}</div></div>'
-                 f'<form class="inline" method="post" action="/cycle/{l["id"]}/delete" onsubmit="return confirm(\'Delete this period?\')">'
+                 f'<form class="inline" method="post" action="/cycle/{l["id"]}/delete" data-ask>{A.ask("Delete this period?")}'
                  '<button class="btn ghost sm">Delete</button></form></div>')
     hist_card = f'<div class="card"><h3>Past periods</h3>{hist}</div>' if hist else ""
     body = (
@@ -591,7 +591,7 @@ def vaccines_page():
         items = "".join(
             f'<div class="item"><div><b>{esc(r["vaccine"])}</b>' + (f' <span class="muted sm">· {esc(r["dose"])}</span>' if r.get("dose") else "")
             + f'<div class="muted sm">{day_word(_day(r["given_on"]))}' + (f' · {esc(r["note"])}' if r.get("note") else "") + "</div></div>"
-            f'<form class="inline noprint" method="post" action="/vaccines/{r["id"]}/delete" onsubmit="return confirm(\'Delete this record?\')">'
+            f'<form class="inline noprint" method="post" action="/vaccines/{r["id"]}/delete" data-ask>{A.ask("Delete this record?")}'
             '<button class="btn ghost sm">Delete</button></form></div>' for r in groups[p])
         cards += f'<div class="card"><h3>{esc(p)}</h3>{items}</div>'
     who = "".join(f'<option value="{esc(p)}">{esc(p)}</option>' for p in people)

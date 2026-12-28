@@ -210,7 +210,7 @@ def insurance_page():
         cards += (f'<div class="card pol"><div class="between"><div><b style="font-size:17px">{esc(p["insurer"])}</b>'
                   f'<div class="muted sm">{esc(kind_word(p))}</div></div>{valid_chip(p)}</div>'
                   + "".join(f'<div class="item"><span class="muted sm">{k}</span><b>{v}</b></div>' for k, v in items)
-                  + f'<form method="post" action="/insurance/{p["id"]}/delete" onsubmit="return confirm(\'Remove this policy from the app?\')">'
+                  + f'<form method="post" action="/insurance/{p["id"]}/delete" data-ask>{A.ask("Remove this policy from the app?", "Yes, remove", "The policy itself does not change. Only the app forgets it.")}'
                   '<button class="btn ghost sm">Remove</button></form></div>')
     kinds = "".join(f'<option value="{k}">{lab}</option>' for k, lab in KINDS)
     form = (f'<details class="card" id="add"{"" if ps else " open"}><summary><h3>Add a policy</h3></summary>'
@@ -523,7 +523,7 @@ def art_form(a, aid=None, err=""):
         '<p class="muted sm">Tips: leave an empty line between paragraphs. Start a line with ## for a heading and with - for a list.</p>'
         '<div class="row"><button class="btn" name="status" value="published">Publish</button>'
         '<button class="btn ghost" name="status" value="draft">Save as draft</button></div></form>'
-        + (f'<form method="post" action="/articles/{aid}/delete" onsubmit="return confirm(\'Delete this article?\')" class="card">'
+        + (f'<form method="post" action="/articles/{aid}/delete" class="card" data-ask>{A.ask("Delete this article?")}'
            '<button class="btn ghost sm">Delete this article</button></form>' if aid else "")
     )
 
@@ -711,7 +711,7 @@ def mind_page():
         hist_html = ('<details class="card"><summary><h3>My earlier results</h3></summary>'
                      + "".join(f'<div class="item"><div><b>{esc(CHECKS[h["kind"]][0])}</b><div class="muted sm">{A.fmt_dt(h["created_at"])}</div></div>'
                                f'<div class="row"><span class="chip {band(h["kind"], h["score"])[1]}">{h["score"]} · <span>{band(h["kind"], h["score"])[0]}</span></span>'
-                               f'<form class="inline" method="post" action="/mind/{h["id"]}/delete"><button class="btn ghost sm" aria-label="Delete">✕</button></form></div></div>'
+                               f'<form class="inline" method="post" action="/mind/{h["id"]}/delete" data-ask>{A.ask("Delete this result?")}<button class="btn ghost sm" aria-label="Delete">✕</button></form></div></div>'
                                for h in hist) + "</details>")
     body = ("<h2>Mood and stress check</h2>"
             '<p class="muted">A few questions doctors use. Private, and takes 2 minutes.</p>'
@@ -763,7 +763,7 @@ def food_page():
                 continue
             out += (f'<div class="meal"><div class="lbl">{name}</div>' + "".join(
                 f'<div class="between"><span>{esc(r["what"])}</span>'
-                + (f'<form class="inline" method="post" action="/food/{r["id"]}/delete"><button class="btn ghost sm" aria-label="Delete">✕</button></form>' if delete else "")
+                + (f'<form class="inline" method="post" action="/food/{r["id"]}/delete" data-ask>{A.ask("Delete this meal?")}<button class="btn ghost sm" aria-label="Delete">✕</button></form>' if delete else "")
                 + "</div>" for r in its) + "</div>")
         return out
     opts = "".join(f'<option value="{k}"{" selected" if k == meal_now() else ""}>{n}</option>' for k, n in MEALS)

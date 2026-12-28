@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_readrx`, `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_readrx`, `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
   ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
   repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
@@ -133,7 +133,14 @@ technical jargon in progress messages (the owner could not follow "the booking r
   online ("call 999 now" for life-threatening signs; median triage 79 s), ChatGPT Health (7 Jan 2026: a Health space
   with recent data, suggested questions next to it and past health chats; US records only), Ubie (Japan/US: sex and
   age first, about 20 yes/no questions), teeth photo apps (Scan My Teeth 3 photos, MouthCAM sends photos to a dentist,
-  Brushmo plaque map).
+  Brushmo plaque map); 28 Dec 10:43 AM run (daily trackers; built: ask before deleting, the check-in's last 7 days):
+  Clue (2026: wearable sync for sleep, temperature and heart rate in the paid plan; period tracking stays free; a
+  rebuild removed some features and offline records, reviewers complain), WaterMinder (goal from body weight or your own
+  goal, reminders, widgets, statistics, a warning when notifications are off), Daylio (2026: "Scales" sliders for sleep,
+  stress, energy and pain; mood chart with the scales above it, pinch to zoom; monthly reports), Sleep Cycle (March 2026
+  Sleep Score: duration is only part of it; Luma AI coach; Sleep Aid inside ChatGPT). Design compared: Clue (one cycle
+  ring on top, calm white space), Daylio (mood faces with a week/month chart), Apple Health Summary (trend sentences
+  like "you slept more than last week").
   **Detail audit of EVERYTHING (owner 2026-12-20, in Hindi: "compare every small thing ... like the booking thing you
   didn't check and I had to tell you", then "not only booking, everything ... the smallest thing, everything")**: every
   run also walks one journey screen by screen in the fake backend and compares every small detail with 3–5 of the best
@@ -634,6 +641,26 @@ technical jargon in progress messages (the owner could not follow "the booking r
   English and Hindi, no English left on the Hindi body map and check, the baby fills age 0 and Female, the Hindi
   emergency card). The harness answers the health check with an "Urgency:" line (EMERG / MILD in the words).
 
+## Ask before deleting, and the check-in's last 7 days (improvement run 2026-12-28 10:43 AM, detail audit 11) — `ak_daily.py`
+- **"Delete this …?" asked in the page, in the app's words and in Hindi.** Delete buttons used a browser pop-up
+  ("Delete this?") that stayed English for Hindi users, and the food log's and mood results' ✕ deleted at once. Now a
+  form with `data-ask` carries hidden words (`A.ask(question, yes="", note="This cannot be undone.")`: `askq`, `asky`,
+  `askn`), and `ASK_JS` (added by `page()` only when a page has `" data-ask>"`) opens one `<dialog>`: the question, the
+  line, **Yes, delete** (or the form's own words: "Yes, remove", "Yes, stop") and **No, keep it** (focused first;
+  Escape also keeps it). The words are in the page, so the Hindi dictionary translates them on load ("यह रीडिंग मिटा
+  दें?", "हाँ, मिटा दें", "नहीं, रहने दें"). No script: the form is sent as before. Used on readings and sugar
+  (`del_form(table, id, ask)`), medicines ("Its reminders stop too."), reports, health plans, family alerts (stop,
+  remove), periods, vaccines, insurance, family members, articles (owners), food log and mood results.
+  **Booking pages keep their own steps** (owner's rule): the personal visit notes on /visits (`del_form` without `ask`),
+  the X-ray time cancel on /scans and "Has the patient paid?" on /manage still use the browser question.
+- **Daily check-in: Last 7 days** (`week(rows)`, under the form and under today's result on /pulse; like Daylio's mood
+  chart): each day's feeling (face + word), score and bar, "Not checked in" for missed days, "5 of 7 days checked in ·
+  average score 62"; feeling Unwell or Sick on 3 or more of the 7 days → a gentle amber line with Smart health check and
+  See a doctor (no medicine named). Day labels keep the day word in its own `<span>` for Hindi.
+- No database change. Harness: `pulse_logs` fake + `/fake/pulse` to seed past days. Test: `tests/test_daily.py` (95,
+  incl. `daily_pw.js`: no browser pop-up anywhere, No/Escape keep the meal, Yes deletes it, periods, the Hindi question
+  and buttons, the week card in English and Hindi with no English left).
+
 ## Detail audits (owner 2026-12-20: compare EVERY small thing with the world's best health apps)
 Each improvement run takes the next journey not yet done, walks every screen in the fake backend tapping every button,
 and compares each small detail with 3–5 of the best apps. Mark each detail: have it / fixed (date) / ASK (needs the
@@ -800,7 +827,22 @@ owner; booking and appointment changes always need the owner's yes first). Journ
      "Try asking" chips are fixed (ChatGPT Health suggests questions next to the person's latest data, e.g. "What does
      my BP 150/95 mean?"); the health check, body map and teeth check are only under My health → Something wrong?, not
      on the Ask AI tab; an Ask AI conversation is gone after leaving the page (ChatGPT Health keeps past conversations).
-11. Daily trackers (water, food, sleep, walking, breathing, periods, mood) · 12. Family, vaccines, insurance ·
+11. Daily trackers: **walked 28 Dec 10:43 AM run (Clue, WaterMinder, Daylio, Sleep Cycle, Apple Health)** as tok-p1
+   and tok-p2 (empty) in English and Hindi: /health/daily, /health/body, /water, /food, /sleep, /move, /breathe,
+   /cycle, /mind, /pulse; tapped + glass, add and delete a meal, save a period and delete it, delete a reading in Hindi.
+   - Have: water glasses with a goal bar and 7 days, food log by meal with "Not written yet" and a healthy plate,
+     sleep hours + how it felt + 7-night average and "tell your doctor if", walking minutes with +10/+30 and WHO 150 a
+     week, calm breathing ball, periods with a cycle ring, next period and own average (Clue-like), PHQ-9/GAD-7 with
+     Tele-MANAS, daily check-in in four taps with a streak; Hindi on every tracker.
+   - Fixed 28 Dec (`ak_daily.py`): deleting asked with an English-only browser pop-up even in Hindi, and the food log
+     and mood results deleted at once (Apple Health, Daylio and Clue ask first, in the app) → one in-page question in
+     Hindi too; the daily check-in showed only today (Daylio and How We Feel show the week) → Last 7 days with feelings,
+     scores, days checked in, average, and a gentle line after 3 unwell days.
+   - Next (small, not bookings): water goal is fixed at 8 (WaterMinder: own goal or by body weight; a doctor may set
+     less for kidney or heart patients); no water or period reminder push (WaterMinder, Clue; needs the cron); only
+     today's water can be changed; trackers show 7 days only (Daylio monthly reports, Apple Health trends "more than
+     last week"); periods can't log flow or pain (Clue; needs a column); sleep has no bedtime/wake time (Sleep Cycle).
+12. Family, vaccines, insurance ·
 13. Clinic page, X-ray and ultrasound · 14. Sign-up, sign-in, password reset, check-email page · 15. Me, settings,
 language, text size, install, help, feedback, privacy, delete account · 16. Notifications (wording, timing, quiet
 hours; HotDoc sends no reminder push after 8 PM) · 17. Hindi on every screen · 18. The clinic's side (/manage, notes
