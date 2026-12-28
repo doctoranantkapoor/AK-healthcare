@@ -2010,6 +2010,9 @@ def account_page():
  f'<div class="two"><label>Date of birth<input name="birth_date" type="date" value="{v("birth_date")}" max="{today()}"></label>'
  f'<label>Blood group<select name="blood_group"><option value="">Not set</option>{bg}</select></label></div>'
  f'<label>Allergies<input name="allergies" value="{v("allergies")}" maxlength="500" placeholder="For example penicillin"></label>'
+ # Apple Medical ID / Android emergency information also list long-term illnesses (improvement run 2026-12-29)
+ f'<label>Medical conditions<input name="conditions" value="{v("conditions")}" maxlength="300" placeholder="For example diabetes, high BP, asthma"></label>'
+ '<div class="muted sm">Long-term illnesses a doctor should know about in an emergency. They show on your emergency card.</div>'
  '<div class="lbl">Emergency contact</div>'
  f'<div class="two"><label>Their name<input name="emergency_name" value="{v("emergency_name")}" maxlength="80"></label>'
  f'<label>Their number<input name="emergency_phone" value="{v("emergency_phone")}" inputmode="tel" maxlength="20"></label></div>'
@@ -2027,6 +2030,7 @@ def account_save():
  "phone": clean_phone(f.get("phone")),
  "blood_group": f.get("blood_group") if f.get("blood_group") in BLOOD else None,
  "allergies": (f.get("allergies", "").strip()[:500] or None),
+ "conditions": (" ".join(f.get("conditions", "").split())[:300] or None),
  "emergency_name": (f.get("emergency_name", "").strip()[:80] or None),
  "emergency_phone": clean_phone(f.get("emergency_phone")),
  "updated_at": datetime.now(timezone.utc).isoformat(),

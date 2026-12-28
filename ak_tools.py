@@ -222,6 +222,7 @@ def emergency_card():
         + cell("Blood group", esc(p.get("blood_group") or "—"), "big")
         + cell("Age", f"{age}" if age is not None else "—")
         + cell("Allergies", esc(p.get("allergies") or "None recorded"), "wide")
+        + cell("Medical conditions", esc(p.get("conditions") or "None recorded"), "wide")
         + cell("Medicines", meds_txt, "wide")
         + cell("Emergency contact", ec or "—", "wide")
         + ak_plus.abha_cell() + ak_plus.insurance_cell()

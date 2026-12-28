@@ -38,7 +38,8 @@ def services():
     anil = D.facts_line("anil")
     return (
         (H.I_DOCTOR, "Doctor's check-up", f'<span>Dr. Anil Kapoor</span>{" · " + anil if anil else ""}', "For adults and children", "/doctors/anil"),
-        (I_TOOTH, "Teeth", "<span>Dr. Siddharth Kapoor</span>", "Tooth pain and dental care", "/doctors/sid"),
+        # treatments from Dr. Siddharth Kapoor's printed pad (improvement run 2026-12-29; Clove Dental and Practo list them)
+        (I_TOOTH, "Teeth", "<span>Dr. Siddharth Kapoor</span>", "Root canal, fillings, braces, implants and more", "/doctors/sid"),
         (I_XRAY, "X-ray", "", "Book a time at the clinic", "/scans?kind=xray#book"),
         (I_SCAN, "Ultrasound", "", "Book a time at the clinic", "/scans?kind=ultrasound#book"),
     )
@@ -223,6 +224,7 @@ HI_PAIRS = (
     ("For adults and children", "बड़ों और बच्चों के लिए"),
     ("Teeth", "दाँत"),
     ("Tooth pain and dental care", "दाँत का दर्द और दाँतों का इलाज"),
+    ("Root canal, fillings, braces, implants and more", "रूट कैनाल, फिलिंग, ब्रेसेस, इम्प्लांट और बहुत कुछ"),
     ("X-ray", "एक्स-रे"),
     ("Ultrasound", "अल्ट्रासाउंड"),
     ("At the clinic", "क्लिनिक में"),
