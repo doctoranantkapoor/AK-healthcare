@@ -68,9 +68,32 @@ check("filter: 'You can stop Azithromycin' is removed", "stop Azithromycin" not 
 check("hard to read: says so, no guess", "Tab Xyzol ⚠️ Hard to read. Ask the clinic or the chemist." in t)
 check("every other line with its meaning", "CBC A blood test that counts your blood cells." in t and "Review after 1 week Come back to the doctor after one week." in t)
 check("short forms", "TDS : Three times a day." in t and "OD : Once a day." in t)
-check("where to get the medicines (fixed text, not AI)", "Where to get these medicines" in t and "At any licensed medical store (chemist). Show them this prescription." in t
-      and "Ask for the same name and strength as written." in t and "Check the expiry date and keep the bill." in t)
-check("Find a medicine shop near me → /shops", 'href="/shops">📍 Find a medicine shop near me' in requests.post(B + f"/reports/{rid}/read", cookies={"who": "tok-p1", "at": "x"}).text)
+check("AI: the strongest model first, with room to think and to answer", requests.get(B + "/fake/read-models").json()[-1] == "gemini-pro-latest"
+      and seen["generationConfig"]["maxOutputTokens"] >= 16000 and seen["generationConfig"]["thinkingConfig"]["thinkingBudget"] >= 4096)
+check("AI: told Indian dose patterns (1-0-1, SOS) and to list only places written on the paper", "1-0-1" in sysx and "SOS (only when needed)" in sysx
+      and "list only places printed or written on this paper" in sysx and "never tell the patient to go anywhere that is not on the paper" in sysx)
+check("what to do: the paper's steps in order", "What to do Take Paracetamol 650 mg, 1 tablet three times a day after food, for 3 days. Get the CBC blood test done at Shree Pathology. Come back after 1 week." in t, t[:900])
+check("what to do: a step that adds a supplement is dropped", "vitamin" not in t.lower())
+check("where to get the medicines: the medical store written on the paper, call once to check", "Where to get these medicines Gupta Medical Store Main Road, Palia Kalan "
+      + RR.STORE_LINE in t and "Ask for the same name and strength as written." in t and "Check the expiry date and keep the bill." in t, t[:1500])
+h = requests.post(B + f"/reports/{rid}/read", cookies={"who": "tok-p1", "at": "x"}).text
+check("the store: Call with its number from the paper, Map with its address from the paper", 'href="tel:05871234567"' in h
+      and "maps/search/?api=1&amp;query=Gupta%20Medical%20Store%2C%20Main%20Road%2C%20Palia%20Kalan" in h)
+check("no other shop or company: no 'Find a medicine shop near me', no 'any medical store'", "/shops" not in h and "Find a medicine shop" not in h and "any licensed medical store" not in h)
+check("places written on the paper: the lab with its map and why", "Places written on your paper Shree Pathology Station Road, Palia Kalan Why: Get the CBC blood test done." in t
+      and "query=Shree%20Pathology" in h and RR.ONLY_PAPER in t, t[:2000])
+check("a place without a written address gets no map (a name alone could be anywhere)", "City Hospital" in t and "query=City%20Hospital" not in h)
+check("the doctors' personal numbers printed on a pad are never shown", "94152" not in h and "9415232231" not in h and "32231" not in h)
+check("the wait line while the AI reads (shown on tap)", 'id="rrwait" hidden>' + RR.WAIT in G(p1, f"/reports/{rid}/read").text)
+# a cut-off answer from the strong model: the next model is tried
+r = p1.post(B + "/reports/add", data={"patient_name": "Test Patient", "title": "Long prescription", "kind": "prescription", "notes": "CUTOFF",
+                                      "report_date": "2026-12-20"}, files={"file": ("rx.png", PNG, "image/png")}, allow_redirects=False)
+rid2 = int(r.headers.get("Location", "/0").rsplit("/", 1)[-1] or 0)
+n0 = len(requests.get(B + "/fake/read-models").json())
+t2 = txt(requests.post(B + f"/reports/{rid2}/read", cookies={"who": "tok-p1", "at": "x"}).text)
+used = requests.get(B + "/fake/read-models").json()[n0:]
+check("a cut-off answer: the next model reads it, the patient sees a full answer", used[:1] == ["gemini-pro-latest"] and len(used) >= 2
+      and "Paracetamol 650 mg" in t2, (used, t2[:300]))
 check("questions for the doctor kept", "How long should I take these medicines?" in t)
 check("the doctor decides: do not stop, change or add", "Do not stop, change or add any medicine because of this page." in t
       and "If the paper and this page are different, follow the paper and ask the clinic." in t)
@@ -89,6 +112,10 @@ check("clinic prescription: the whole prescription text goes to the AI", "Parace
 check("clinic prescription: medicines and doses exactly as the doctor wrote them", "Paracetamol 650 mg As written: 1 tablet · Morning · Night · 3 days" in t, t[:500])
 check("clinic prescription: no medicine the doctor did not write", "Azithromycin" not in t and "Xyzol" not in t)
 check("clinic prescription: no 'misread handwriting' note (it is typed)", "misread handwriting" not in t)
+check("clinic prescription: the place is Kapoor Clinic with its map (from the app, not the AI)", "Places written on your paper Kapoor Clinic" in t
+      and "Gupta Medical Store" not in t and "Shree Pathology" not in t, t[:1500])
+check("clinic prescription: no store on it, so ask the clinic", RR.NO_STORE in t)
+check("clinic prescription: what to do comes from the prescription itself", "What to do Paracetamol 650 mg: 1 tablet · Morning · Night · 3 days." in t, t[:900])
 check("someone else can't open it", G(o1, "/notes/3/read", allow_redirects=False).status_code in (302, 303))
 
 # the filter on its own
@@ -104,7 +131,8 @@ out = subprocess.run(["node", os.path.join(HERE, "clinic_hi.js")], capture_outpu
 left = {ln.split(" ", 1)[0]: json.loads(ln.split(" ", 1)[1]) for ln in out.stdout.strip().splitlines() if " [" in ln}
 check("Hindi: the reader page and the prescription's new button have Hindi", left and all(not [x for x in v if not re.search(r"Full blood count|Prescription from Dr\. Gupta|Opp\. Kamal|Chandni|Siddharth|Physician|Surgeon|M\.D\.S|Not Verified|SMS|Viral fever|Paracetamol|Kapoor|Dr\.|U\.P\.M\.C|M\.B\.B\.S|M\.D|B\.D\.S|Consulting|Dental|Permitted|Test Patient|AK Healthcare|Google Maps", x)] for v in left.values()), left or out.stderr[-500:])
 hj = requests.get(B + "/i18n/hi.json").text
-check("Hindi: the AI answer's fixed cards have Hindi", "ये दवाएँ कहाँ मिलेंगी" in hj and "आपकी दवाएँ आपके डॉक्टर तय करते हैं" in hj)
+check("Hindi: the AI answer's fixed cards have Hindi", "ये दवाएँ कहाँ मिलेंगी" in hj and "आपकी दवाएँ आपके डॉक्टर तय करते हैं" in hj
+      and "एक बार फ़ोन करके पक्का कर लें" in hj and "आपके पर्चे पर लिखी जगहें" in hj and "क्या करना है" in hj)
 
 print(f"\n{ok} passed, {fail} failed")
 sys.exit(1 if fail else 0)

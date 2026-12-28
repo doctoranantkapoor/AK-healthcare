@@ -9,8 +9,16 @@
   from the AI.
 - The doctor's work is never touched (no-blame rule): the AI may only describe what is written. The server filter
   (ak_ai.safe_text with the paper's own medicine names) still replaces any sentence that brings in another medicine or
-  tells the patient to stop, skip or change one. A fixed card (not AI) says where to get the medicines: any licensed
-  medical store with the prescription, the same name and strength, check the expiry, keep the bill, Medicine shops.
+  tells the patient to stop, skip or change one.
+- Owner 2026-12-28 ("AI प्रिस्क्रिप्शन सही से रीड नहीं कर रहा ... कहाँ जाना है ... अगर वो एक ही हेल्थ केयर की है तभी ... किसी
+  और कंपनी या जगह का नहीं बताना ... ये मेडिसिन आप ये शॉप से ले सकते हो, एक बार कॉल करके कंफर्म कर लेना"): the strongest
+  Gemini model reads first (more room to think and to answer, so the JSON is not cut off), with Indian dose patterns
+  (1-0-1, BD, SOS ...) in the prompt; "What to do" steps from the paper; only places PRINTED OR WRITTEN ON THE PAPER are
+  shown (map only when the address is written, call only when the number is written; never another shop, lab or
+  company, so no "Find a medicine shop near me" here); a medical store named on the paper gets "You can get these
+  medicines there. Call them once to check"; without one: "Ask the clinic or the doctor who wrote it". The doctors'
+  personal numbers printed on the clinic's pad are hidden (PRIVATE_PHONES). The clinic's own prescription: Kapoor
+  Clinic with its map, from the app, never from the AI.
 - Nothing is stored. AI agreement first (ak_ai.agreed), AI_NOTE under the answer.
 """
 import base64
@@ -25,21 +33,40 @@ from ak_app import app, esc
 SYSTEM = (
     "REPORT READER. You explain a patient's own medical paper (a doctor's prescription, a lab report, a scan report or "
     "another paper) to that patient, line by line, in very simple words that a person with little schooling understands. "
-    "Read everything written on it. Return only JSON with these keys: "
+    "HOW TO READ: look at the whole paper first: the printed top and bottom (the clinic, hospital, lab or medical store name, "
+    "address and phone), the handwriting, stamps and every corner. Read handwriting slowly and use the rest of the line to "
+    "read a word: the form (Tab, Cap, Syp, Inj, Drops, Oint, Gel), the strength (mg, ml, %) and the dose pattern. Indian "
+    "prescriptions often use: Rx (the medicines start here), C/o (complaints), O/E (what the doctor found), Dx (diagnosis), "
+    "Inv or Adv inv (tests to get done), Adv (advice), Review or F/U (come back), and dose patterns like 1-0-1 (one in the "
+    "morning and one at night), 1-1-1 (morning, afternoon and night), 0-0-1 (only at night), 1-0-0 (only in the morning), "
+    "1/2 (half a tablet), x 5d (for 5 days), OD (once a day), BD (2 times a day), TDS (3 times a day), QID (4 times a day), "
+    "HS (at bedtime), SOS (only when needed), stat (at once), AC (before food), PC (after food); lines can also be in Hindi, "
+    "like khane ke baad. Turn every dose pattern into plain words. "
+    "Return only JSON with these keys: "
     '{"kind": "prescription" or "lab" or "scan" or "other", '
-    '"summary": "2 or 3 short sentences: what this paper is, which doctor or lab wrote it and the date, if shown", '
-    '"medicines": [{"name": "the medicine exactly as written, with its strength", "how": "how the paper says to take it, in '
-    'plain words: how much, when in the day, before or after food, for how many days; empty if not written", "what": "one '
-    'sentence: what kind of medicine this is and what such medicines are usually for, in plain words", "unclear": false}], '
-    '"lines": [{"text": "every other line, value or instruction as written: tests, results with units and the normal range, '
-    'advice, follow-up date, notes", "meaning": "what it means in simple words; for a result, say whether it is inside the '
-    'normal range printed on the paper"}], '
+    '"summary": "2 or 3 short sentences: what this paper is, which doctor, clinic or lab wrote it and the date, if shown", '
+    '"steps": ["what the paper asks the patient to do, in order, in plain words, using only what is written: which medicines to '
+    'take and how (say the medicine name in that sentence), which test or scan to get done and where if the paper says where, '
+    'what to eat or avoid, when to come back. Up to 8 short sentences."], '
+    '"medicines": [{"name": "the medicine exactly as written, with its form and strength; if a part is hard to read, write the '
+    'part you can read and add (?)", "how": "how the paper says to take it, in plain words: how much, when in the day, before or '
+    'after food, for how many days; empty if not written", "what": "one sentence: what kind of medicine this is and what such '
+    'medicines are usually for, in plain words", "unclear": false}], '
+    '"lines": [{"text": "every other line, value or instruction as written: complaints, findings, diagnosis, tests, results '
+    'with units and the normal range, advice, follow-up date, notes", "meaning": "what it means in simple words; for a result, '
+    'say whether it is inside the normal range printed on the paper"}], '
+    '"places": [{"name": "a clinic, hospital, lab, scan centre or medical store that is printed or written on this paper", '
+    '"address": "its address exactly as written, empty if none", "phone": "its phone number exactly as written, empty if none", '
+    '"kind": "medical store" or "lab" or "scan" or "clinic" or "hospital" or "other", "why": "what the paper says to do '
+    'there in plain words, like buy the medicines, get the blood test done or come back on 5 January; empty if not said"}], '
     '"words": [{"word": "a short form or medical word on the paper, like OD, BD, TDS, HS, SOS, AC, PC, Tab, Cap, Syp, Hb", '
     '"meaning": "what it means"}], '
     '"ask": ["up to 3 short questions the patient could ask their doctor about this paper"]}. '
     "Rules: explain only what is written on the paper. List only medicines written on the paper and never add one. Never "
     "say whether a medicine is right or wrong for the patient or why the doctor chose it for them. Never suggest stopping, "
     "skipping, changing, adding, a different dose, a different brand, a home remedy or any other medicine or supplement. "
+    "PLACES: list only places printed or written on this paper. Never name, suggest or invent any other shop, chemist, lab, "
+    "hospital, company, app or website, and never tell the patient to go anywhere that is not on the paper. "
     "If a name, word or dose is hard to read, set unclear to true and do not guess. Do not diagnose. If a result looks "
     "dangerous, say in its meaning to show it to the doctor today. "
 )
@@ -50,15 +77,15 @@ EXCEPTION = (
     "Everything else in the medicine safety rule still applies."
 )
 
-WHERE = (
-    '<div class="card"><h3>🏪 Where to get these medicines</h3><ul class="rr-list">'
-    "<li>At any licensed medical store (chemist). Show them this prescription.</li>"
+STORE_LINE = "Your paper names this medical store. You can get these medicines there. Call them once to check that they have them."
+NO_STORE = "Your paper does not name a medical store. Ask the clinic or the doctor who wrote it where to get these medicines."
+ONLY_PAPER = "Only places written on your paper are shown here."
+WHERE_TIPS = (
     "<li>Ask for the same name and strength as written.</li>"
     "<li>If the shop gives another brand, ask the pharmacist to check that it is the same medicine and strength, or ask your doctor.</li>"
     "<li>Check the expiry date and keep the bill.</li>"
-    "<li>Some medicines, like antibiotics, are sold only with a doctor's prescription.</li></ul>"
-    '<a class="btn ghost" href="/shops">📍 Find a medicine shop near me</a></div>'
 )
+WAIT = "Reading your paper carefully. This can take up to a minute. Please keep this page open."
 SAFE_CARD = (
     '<div class="card rr-safe"><h3>Your doctor decides your medicines</h3>'
     "<p>This page only explains what is written. Do not stop, change or add any medicine because of this page.</p>"
@@ -76,6 +103,7 @@ CSS = """
 .rr-list{margin:4px 0 10px;padding-left:20px;display:flex;flex-direction:column;gap:6px}
 .rr-line{border-top:1px solid var(--line);padding:8px 0}.rr-line:first-of-type{border-top:0}.rr-line p{margin:2px 0 0}
 .rr-safe{border-color:#E8C77A;background:#FFFBF0}.rr-safe p{margin:4px 0}
+.rr-place .row{margin-top:8px;gap:8px;flex-wrap:wrap}
 """
 A.CSS_PARTS.append(CSS)
 
@@ -85,11 +113,81 @@ GROUP = re.compile(r"(?i)\b(?:antibiotics?|pain ?killers?|antacids?|antihistamin
 
 
 def _s(v, n=400):
-    return re.sub(r"\s+", " ", str(v or "")).strip()[:n]
+    return hide_private(re.sub(r"\s+", " ", str(v or "")).strip()[:n])
 
 
-def clean(data, known=None):
-    """Tidy and filter the AI's JSON. known = the clinic prescription's own medicines (name, how), used instead of the AI's."""
+_NUM = re.compile(r"\+?\d[\d\s\-]{8,16}\d")
+
+
+def _digits(x):
+    return re.sub(r"\D", "", x or "")
+
+
+def hide_private(t):
+    """The doctors' personal numbers are printed on the clinic's paper pad: never shown in the app (PRIVATE_PHONES)."""
+    return _NUM.sub(lambda m: "" if _digits(m.group(0))[-10:] in A.PRIVATE_PHONES else m.group(0), t) if t else t
+
+
+KINDS = ("medical store", "lab", "scan", "clinic", "hospital", "other")
+CLINIC_PLACE = {"name": A.CLINIC_NAME, "address": A.CLINIC_ADDR, "phone": "", "kind": "clinic", "why": "", "map": None}
+
+
+def clinic_steps(n, known):
+    """What to do, straight from the clinic's prescription (the doctor's own words, never the AI's)."""
+    import ak_visit  # noqa: PLC0415
+    hi = A.cur_lang() == "hi"
+    out = [f"{name}: {how}." if how else f"{name}." for name, how in known]
+    if n.get("tests"):
+        out.append(("जाँच करानी है" if hi else "Tests to do") + f": {_s(n['tests'], 250)}.")
+    if n.get("advice"):
+        out.append(("सलाह" if hi else "Advice") + f": {_s(n['advice'], 250)}.")
+    if n.get("follow_up"):
+        d = ak_visit.date_word(n["follow_up"])
+        out.append(f"फ़ॉलो-अप के लिए {d} को कपूर क्लिनिक आएँ।" if hi else f"Come back to {A.CLINIC_NAME} for the follow-up on {d}.")
+    return [x.replace("..", ".") for x in out][:12]
+
+
+def clinic_place(n, map_url):
+    """The clinic's own prescription: the place is Kapoor Clinic, from the app, never from the AI."""
+    import ak_visit  # noqa: PLC0415
+    d = ak_visit.date_word(n["follow_up"]) if n.get("follow_up") else ""
+    why = (f"फ़ॉलो-अप के लिए {d} को आएँ।" if A.cur_lang() == "hi" else f"Come back for the follow-up on {d}.") if d else ""
+    return dict(CLINIC_PLACE, why=why, map=map_url)
+
+
+def _map(p):
+    """A map only for a place whose address is written on the paper (a name alone could be any shop anywhere)."""
+    if p.get("map") is not None:
+        return p["map"]
+    if not p["address"]:
+        return ""
+    from urllib.parse import quote  # noqa: PLC0415
+    return "https://www.google.com/maps/search/?api=1&query=" + quote(p["name"] + ", " + p["address"])
+
+
+def _tel(phone):
+    d = _digits(phone)
+    if not 8 <= len(d) <= 13 or d[-10:] in A.PRIVATE_PHONES:
+        return ""
+    return ("+" if phone.strip().startswith("+") else "") + d
+
+
+def places_of(data):
+    out = []
+    for x in (data.get("places") or [])[:6]:
+        if not isinstance(x, dict) or not _s(x.get("name"), 120):
+            continue
+        ph = _s(x.get("phone"), 40)
+        p = {"name": _s(x["name"], 120), "address": _s(x.get("address"), 300), "phone": ph if _tel(ph) else "",
+             "kind": x.get("kind") if x.get("kind") in KINDS else "other", "why": _s(x.get("why"), 300), "map": None}
+        if p["name"].lower() not in [q["name"].lower() for q in out]:
+            out.append(p)
+    return out
+
+
+def clean(data, known=None, places=None, steps=None):
+    """Tidy and filter the AI's JSON. known = the clinic prescription's own medicines (name, how), used instead of the AI's;
+    places and steps = the clinic prescription's own place (Kapoor Clinic) and what to do, used instead of the AI's."""
     data = data if isinstance(data, dict) else {}
     meds = []
     for m in (data.get("medicines") or [])[:15]:
@@ -119,8 +217,31 @@ def clean(data, known=None):
     # questions for the doctor: kept unless they bring in a medicine that is not on the paper, or a dose
     ask = [_s(x, 200) for x in (data.get("ask") or [])[:3] if _s(x)]
     ask = [q for q in ask if not any(not ak_ai._own_in(x.group(0), own) for x in ak_ai._NAMES.finditer(q)) and not ak_ai._DOSE.search(q)]
+    # what to do, in order: kept unless a step brings in a medicine or supplement that is not on the paper, or says to
+    # stop, skip or change one (the doses in a step are the paper's own)
+    def step_ok(x):
+        if any(not ak_ai._own_in(m.group(0), own) for m in ak_ai._NAMES.finditer(x)):
+            return False
+        if ak_ai._CHANGE.search(x) and not ak_ai._WARN.search(x):
+            return False
+        return not (ak_ai._SUPP.search(x) and not ak_ai._own_in(x, own))
+    steps = steps if steps is not None else [x for x in (_s(y, 300) for y in (data.get("steps") or [])[:8]) if x and step_ok(x)]
+    pl = places if places is not None else places_of(data)
+    for p in pl:
+        p["why"] = f(p["why"]) if p["why"] else ""
     kind = data.get("kind") if data.get("kind") in ("prescription", "lab", "scan", "other") else "other"
-    return {"kind": kind, "summary": f(_s(data.get("summary"), 600)), "medicines": meds, "lines": lines, "words": words, "ask": ask}
+    return {"kind": kind, "summary": f(_s(data.get("summary"), 600)), "steps": steps, "medicines": meds, "lines": lines,
+            "words": words, "ask": ask, "places": pl}
+
+
+def _place(p, store=False):
+    tel, mp = _tel(p["phone"]), _map(p)
+    btns = ((f'<a class="btn sm" href="tel:{tel}">📞 <span>Call</span> {esc(p["phone"])}</a>' if tel else "")
+            + (f'<a class="btn ghost sm" href="{esc(mp)}" target="_blank" rel="noopener">📍 <span>Map</span></a>' if mp else ""))
+    return (f'<div class="rr-line rr-place"><b>{esc(p["name"])}</b>'
+            + (f'<p>{esc(p["address"])}</p>' if p["address"] else "")
+            + (f'<p>{STORE_LINE}</p>' if store else (f'<p><span class="lbl2">Why:</span> {esc(p["why"])}</p>' if p["why"] else ""))
+            + (f'<div class="row">{btns}</div>' if btns else "") + "</div>")
 
 
 def render(r, photo):
@@ -129,9 +250,22 @@ def render(r, photo):
         + (f'<p><span class="lbl2">As written:</span> {esc(m["how"])}</p>' if m["how"] else "")
         + (f'<p><span class="lbl2">What it is:</span> {esc(m["what"])}</p>' if m["what"] else "")
         + (f'<p class="chip warn">⚠️ {UNCLEAR}</p>' if m["unclear"] else "") + "</div>" for m in r["medicines"])
+    places = r.get("places") or []
+    stores = [p for p in places if p["kind"] == "medical store"] if r["medicines"] else []
+    others = [p for p in places if p not in stores]
     out = (f'<div class="card"><h3>What this paper is</h3><p>{esc(r["summary"])}</p>{PHOTO_NOTE if photo else ""}</div>' if r["summary"] else "")
+    if r.get("steps"):
+        out += ('<div class="card"><h3>✅ What to do</h3><ol class="rr-list">'
+                + "".join(f"<li>{esc(x)}</li>" for x in r["steps"]) + "</ol></div>")
     if meds:
         out += f'<div class="card"><h3>💊 Medicines on it</h3>{meds}</div>'
+    if r["medicines"]:
+        out += ('<div class="card"><h3>🏪 Where to get these medicines</h3>'
+                + ("".join(_place(p, store=True) for p in stores) if stores else f"<p>{NO_STORE}</p>")
+                + f'<ul class="rr-list">{WHERE_TIPS}</ul></div>')
+    if others:
+        out += ('<div class="card"><h3>📍 Places written on your paper</h3>' + "".join(_place(p) for p in others)
+                + f'<p class="muted sm">{ONLY_PAPER}</p></div>')
     if r["lines"]:
         out += ('<div class="card"><h3>📝 Everything else on it</h3>'
                 + "".join(f'<div class="rr-line"><b>{esc(x["text"])}</b>' + (f'<p>{esc(x["meaning"])}</p>' if x["meaning"] else "") + "</div>" for x in r["lines"])
@@ -139,26 +273,30 @@ def render(r, photo):
     if r["words"]:
         out += ('<div class="card"><h3>📖 Short forms and words</h3><ul class="rr-list">'
                 + "".join(f'<li><b>{esc(x["word"])}</b>: {esc(x["meaning"])}</li>' for x in r["words"]) + "</ul></div>")
-    if r["medicines"]:
-        out += WHERE
     if r["ask"]:
         out += '<div class="card"><h3>❓ You can ask your doctor</h3><ul class="rr-list">' + "".join(f"<li>{esc(x)}</li>" for x in r["ask"]) + "</ul></div>"
     return out + SAFE_CARD + ak_ai.AI_NOTE
 
 
 def _page(title, back, back_label, inner, start=None, name=""):
-    btn = (f'<form method="post" class="card"><p>The AI reads every line of this paper and explains it in simple words: each '
+    btn = (f'<form method="post" class="card" onsubmit="var b=this.querySelector(\'[data-go]\');b.disabled=true;'
+           f'document.getElementById(\'rrwait\').hidden=false"><p>The AI reads every line of this paper and explains it in simple words: each '
            f'medicine as written, the tests, the advice and the short forms. It does not change anything your doctor wrote.</p>'
-           f'<button class="btn">🔎 Explain every line</button></form>') if start else ""
+           f'<button class="btn" data-go>🔎 Explain every line</button><p class="muted sm" id="rrwait" hidden>{WAIT}</p></form>') if start else ""
     body = (f'<div class="row noprint"><a class="btn ghost sm" href="{back}">← {back_label}</a></div>'
             f"<h2>{title}</h2><p class=\"muted\">In simple words, line by line.</p>"
             + (f'<div class="card"><b>{name}</b></div>' if name else "") + btn + inner)
     return A.page(body, "/health", True)
 
 
+# Reading handwriting needs the strongest model and room to think; the answer (with Hindi) needs room too, or the JSON is
+# cut off. A missing or busy model falls back to the next one. Vercel lets a request run for 300 seconds.
+READ_MODELS = ("gemini-pro-latest", "gemini-2.5-pro", "gemini-2.5-flash", "gemini-flash-latest")
+
+
 def _ai(parts):
-    data, err = ak_ai.gemini_parts(SYSTEM + ak_ai.NO_MED_RULE + EXCEPTION, parts, json_mode=True, max_tokens=4000)
-    return data, err
+    return ak_ai.gemini_parts(SYSTEM + ak_ai.NO_MED_RULE + EXCEPTION, parts, json_mode=True, max_tokens=16000,
+                              models=READ_MODELS, think=4096, wait=70, each=60)
 
 
 @app.route("/reports/<int:rid>/read", methods=["GET", "POST"])
@@ -194,6 +332,7 @@ def read_report(rid):
 @app.route("/notes/<int:bid>/read", methods=["GET", "POST"])
 @A.authed
 def read_notes(bid):
+    import ak_clinic as C  # noqa: PLC0415
     import ak_visit  # noqa: PLC0415
     n, b = A.par(lambda: ak_visit.one("visit_notes", booking_id=f"eq.{bid}"), lambda: ak_visit.one("bookings", id=f"eq.{bid}"))
     if not n or not b or b["user_id"] != g.user["id"]:
@@ -209,7 +348,7 @@ def read_notes(bid):
                       + "\n\nPlease explain everything written on it."}])
     if err:
         return _page("What my prescription means", back, label, f'<div class="card"><p>{esc(err)}</p></div>', start=True)
-    return _page("What my prescription means", back, label, render(clean(data, known), photo=False))
+    return _page("What my prescription means", back, label, render(clean(data, known, [clinic_place(n, C.MAP_URL)], clinic_steps(n, known)), photo=False))
 
 
 HI_PAIRS = (
@@ -222,13 +361,19 @@ HI_PAIRS = (
     ("What it is:", "यह क्या है:"),
     ("⚠️ " + UNCLEAR, "⚠️ ठीक से पढ़ा नहीं जा रहा। क्लिनिक या दवा की दुकान से पूछें।"),
     ("🏪 Where to get these medicines", "🏪 ये दवाएँ कहाँ मिलेंगी"),
-    ("At any licensed medical store (chemist). Show them this prescription.", "किसी भी लाइसेंस वाली दवा की दुकान (केमिस्ट) पर। उन्हें यह पर्चा दिखाएँ।"),
+    ("✅ What to do", "✅ क्या करना है"),
+    ("📍 Places written on your paper", "📍 आपके पर्चे पर लिखी जगहें"),
+    ("Why:", "किसलिए:"),
+    ("Call", "कॉल करें"),
+    ("Map", "नक्शा"),
+    (STORE_LINE, "आपके पर्चे पर इस दवा की दुकान का नाम लिखा है। ये दवाएँ आपको यहाँ मिल सकती हैं। एक बार फ़ोन करके पक्का कर लें कि दवाएँ उनके पास हैं।"),
+    (NO_STORE, "आपके पर्चे पर किसी दवा की दुकान का नाम नहीं लिखा है। जिस क्लिनिक या डॉक्टर ने पर्चा लिखा है, उनसे पूछें कि ये दवाएँ कहाँ मिलेंगी।"),
+    (ONLY_PAPER, "यहाँ सिर्फ़ वही जगहें दिखाई गई हैं जो आपके पर्चे पर लिखी हैं।"),
+    (WAIT, "आपका पर्चा ध्यान से पढ़ा जा रहा है। इसमें एक मिनट तक लग सकता है। यह पेज खुला रखें।"),
     ("Ask for the same name and strength as written.", "वही नाम और वही ताकत (mg) माँगें, जो लिखी है।"),
     ("If the shop gives another brand, ask the pharmacist to check that it is the same medicine and strength, or ask your doctor.",
      "अगर दुकान दूसरी कंपनी की दवा दे, तो फ़ार्मासिस्ट से पक्का करवाएँ कि दवा और ताकत वही है, या अपने डॉक्टर से पूछें।"),
     ("Check the expiry date and keep the bill.", "एक्सपायरी की तारीख देखें और बिल रखें।"),
-    ("Some medicines, like antibiotics, are sold only with a doctor's prescription.", "कुछ दवाएँ, जैसे एंटीबायोटिक, सिर्फ़ डॉक्टर के पर्चे पर ही मिलती हैं।"),
-    ("📍 Find a medicine shop near me", "📍 पास की दवा की दुकान ढूँढें"),
     ("Your doctor decides your medicines", "आपकी दवाएँ आपके डॉक्टर तय करते हैं"),
     ("This page only explains what is written. Do not stop, change or add any medicine because of this page.",
      "यह पेज सिर्फ़ लिखी हुई बातें समझाता है। इस पेज की वजह से कोई दवा बंद न करें, न बदलें, न नई लें।"),
