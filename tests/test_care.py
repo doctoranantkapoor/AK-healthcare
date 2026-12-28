@@ -59,7 +59,7 @@ check("the 5th sheet and the made-up key are dropped", TITLES["denture"] not in 
 check("each sheet is shown once", v.count(TITLES["extraction"]) == 1, v.count(TITLES["extraction"]))
 check("heading and safety line", "Care at home from your doctor" in v and "follow your doctor" in v)
 pu = [x for x in pushes()[before:] if x.get("t") == "notes"]
-check("push says after-care steps are ready", pu and "after-care steps" in pu[-1]["body"], pu)
+check("push says after-care steps are ready", pu and "after-care steps" in pu[-1]["body"].lower(), pu)
 check("booking page counts the sheets", "4 <span>after-care sheets</span>" in G(p1, "/booking/5").text)
 w = G(sid, "/notes/5/write").text
 check("the writer remembers the ticks", w.count(" checked>") >= 4 or w.count("checked") >= 4)

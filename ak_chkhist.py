@@ -177,7 +177,7 @@ def share_text(r):
     if r.get("urgency"):
         out.append(f'Result: {r["urgency"]}')
     out += ["", re.sub(r"\*\*(.+?)\*\*", r"\1", r.get("result") or "").strip(), "",
-            f"Made by AI (Google Gemini) from these answers. It is not a diagnosis and not a doctor's advice. "
+            f"Made by AI from these answers. It is not a diagnosis and not a doctor's advice. "
             f"In an emergency call {num}."]
     return "\n".join(out)
 
@@ -301,8 +301,8 @@ HI_PAIRS = (
     ("Health checks in the app", "ऐप में की गई हेल्थ जाँच"),
     ("Smart health checks the patient did in the app. Made by AI from their answers; not a diagnosis.",
      "मरीज़ ने ऐप में जो स्मार्ट हेल्थ जाँच कीं। AI ने उनके जवाबों से बनाईं; यह बीमारी की पक्की पहचान नहीं है।"),
-    ("Your answers are sent to Google Gemini to get the result. The app keeps the result only when Save is ticked, and only you can see it. It does not replace a doctor.",
-     "नतीजे के लिए आपके जवाब Google Gemini को भेजे जाते हैं। ऐप नतीजा तभी रखता है जब सेव पर टिक हो, और उसे सिर्फ़ आप देख सकते हैं। यह डॉक्टर की जगह नहीं लेता।"),
+    ("Your answers are sent to हमारी एआई सेवा to get the result. The app keeps the result only when Save is ticked, and only you can see it. It does not replace a doctor.",
+     "नतीजे के लिए आपके जवाब हमारी एआई सेवा को भेजे जाते हैं। ऐप नतीजा तभी रखता है जब सेव पर टिक हो, और उसे सिर्फ़ आप देख सकते हैं। यह डॉक्टर की जगह नहीं लेता।"),
 )
 
 

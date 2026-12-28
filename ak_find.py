@@ -40,7 +40,6 @@ KEYS = {
     "/telehealth": "video call online consult phone from home वीडियो कॉल ऑनलाइन",
     "/doctors": "doctor anil siddharth dentist profile qualifications डॉक्टर",
     "/visits": "booking bookings appointment appointments cancel change time बुकिंग अपॉइंटमेंट",
-    "/notes": "prescription prescriptions parcha parchi rx visit notes doctor notes पर्चा पर्ची नुस्खा",
     "/report": "summary print readings for doctor रिपोर्ट",
     "/call-test": "camera microphone mic speaker sound volume internet wifi network test कैमरा माइक आवाज़ इंटरनेट नेटवर्क जाँच",
     "/chat": "message messages chat ask doctor मैसेज चैट",
@@ -69,7 +68,7 @@ KEYS = {
     "/bmi": "bmi weight height obesity वजन",
     "/risk": "diabetes sugar risk test",
     "/mind": "mood stress depression anxiety tension mental तनाव",
-    "/reports": "reports lab test xray scan upload रिपोर्ट",
+    "/reports": "reports lab test xray scan upload prescription prescriptions parcha parchi rx doctor notes रिपोर्ट पर्चा पर्ची नुस्खा",
     "/vaccines": "vaccine vaccination injection tika टीका",
     "/abha": "abha health id",
     "/insurance": "insurance policy claim bima बीमा",
@@ -289,7 +288,7 @@ NO_BACK_START = ("/booking/", "/call/", "/j/", "/meds/alarm", "/health/", "/lock
 SUB = (  # inner pages under a list (regex on the path → parent, parent's name)
     (r"/booking/\d+", "/visits", "My bookings"),  # booking pages: owner said yes 2026-12-21 (only the patient's own)
     (r"/doctors/(?:anil|sid)", "/doctors", "Our doctors"),
-    (r"/notes/\d+", "/notes", "Doctor's prescription"),
+    (r"/notes/\d+", "/reports", "Reports"),  # a patient's prescriptions are in My reports (2026-12-28)
     (r"/aftercare/[\w-]+", "/aftercare", "Care at home after treatment"),
     (r"/articles/(?:\d+|new)(?:/edit)?", "/articles", "Health articles"),
     (r"/checks/\d+", "/checks", "Doctor checks"),

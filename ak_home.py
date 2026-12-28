@@ -208,7 +208,6 @@ def doctor_groups():
     return [
         ("Your visits", (
             ("/visits", I_CAL, "My bookings", "Your appointments, past and upcoming"),
-            ("/notes", I_DOC, "Doctor's prescription", "Prescriptions from your doctor after each visit"),
             ("/report", I_CLIP, "Report for my doctor", "Your readings and medicines on one page"),
             ("/call-test", I_VIDEO, "Test camera and microphone", "Check before your video call"),
         )),
@@ -268,8 +267,7 @@ def group_rows(key):
         ),
         "records": (
             ("/report", I_CLIP, "Report for my doctor", "Your readings and medicines on one page"),
-            ("/reports", I_DOC, "My reports", "X-rays, scans and test reports"),
-            ("/notes", I_DOC, "Doctor's prescription", "Prescriptions from your doctor after each visit"),  # also on the Doctor tab (2026-12-16)
+            ("/reports", I_DOC, "My reports", "Prescriptions, X-rays, scans and test reports"),  # prescriptions are here since 2026-12-28
             ("/vaccines", I_SYRINGE, "Vaccines", "Vaccines you and your family have had"),
             ("/abha", I_ID, "ABHA health ID", "Your national health ID, kept ready"),
             ("/insurance", I_UMBRELLA, "My insurance", "Policy details and claim papers"),
@@ -313,7 +311,7 @@ def health_group(key):
 # Organization run 2026-12-20: the longest list in My health (My records, 10 rows) in three labelled parts.
 GROUP_SPLIT = {
     "records": (
-        ("For your doctor", ("/report", "/reports", "/notes", "/emergency-card")),
+        ("For your doctor", ("/report", "/reports", "/emergency-card")),
         ("Papers and IDs", ("/vaccines", "/abha", "/insurance")),
         ("Plans and downloads", ("/journey", "/insights", "/export")),
     ),

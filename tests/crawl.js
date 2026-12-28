@@ -24,7 +24,15 @@ const IGN = /navigator\.vibrate|favicon|Failed to load resource: net::ERR_|cashf
       while (queue.length) {
         const path = queue.shift(); if (seen.has(path)) continue; seen.add(path); cur = path;
         let resp;
-        try { resp = await p.goto(BASE + path, { waitUntil: 'load', timeout: 15000 }); }
+        if (/\.json$/.test(path.split('?')[0])) {  // the 340 KB Hindi word list: phones fetch it, nobody looks at it, so it is fetched, not drawn
+          try { const r = await p.request.get(BASE + path, { timeout: 15000 }); if (r.status() >= 400) errs.push(['HTTP ' + r.status(), path, path]); pages++; }
+          catch (e) { errs.push(['load failed', path, e.message.slice(0, 120)]); }
+          continue;
+        }
+        const go = () => p.goto(BASE + path, { waitUntil: 'load', timeout: 15000 });
+        // the last page may reload itself just then (My reports after typing old papers onto the new pad): try again
+        const again = async (n) => { try { return await go(); } catch (e) { if (n > 0 && /interrupted by another navigation/.test(e.message)) { await p.waitForTimeout(700); return again(n - 1); } throw e; } };
+        try { resp = await again(3); }
         catch (e) { if (!/Download is starting/.test(e.message)) errs.push(['load failed', path, e.message.slice(0, 120)]); continue; }
         pages++;
         await p.waitForTimeout(150);

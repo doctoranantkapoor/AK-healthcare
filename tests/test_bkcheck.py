@@ -117,7 +117,7 @@ check("/manage: Write prescription (not Write visit notes)", "Write prescription
 check("/manage: Prescriptions you wrote", 'href="/notes">Prescriptions you wrote</a>' in m)
 w = G(o2, "/notes/5/write").text
 check("writer: Write prescription heading + intro", "Write prescription</h" in w and "Change prescription" not in w and "Write it like your paper prescription." in w)
-check("writer: a prescription pad (clinic, doctor, patient, date, consultation)", 'class="rx rxpad form"' in w and "Kapoor Clinic" in w
+check("writer: a prescription pad (Dr. Siddharth's dental pad, doctor, patient, date, consultation)", 'class="rx rxpad form' in w and "KAPOOR DENTAL CLINIC" in w
       and "Dr. Siddharth Kapoor" in w and "<small>Patient</small>" in w and "<small>Date</small>" in w and "<small>Consultation</small>" in w)
 check("writer: same fields as before", all(f'name="{n}"' in w for n in ("complaint", "diagnosis", "m0_name", "m0_dose", "tests", "advice", "follow_up")))
 check("writer: ℞ medicines and Send prescription button", "℞" in w and "📤 Send prescription to the patient" in w)
@@ -133,7 +133,7 @@ r = P(o2, "/notes/5/write", {"diagnosis": "Tooth decay, lower molar", "m0_name":
 check("send: Prescription sent", r.headers.get("Location", "").endswith("/notes/5") and "Prescription sent. The patient can see it now." in toast(o2, r))
 pu = [x for x in pushes() if "prescription" in x.get("title", "")]
 check("patient push: Dr. … sent your prescription", len(pu) == 1 and "sent your prescription" in pu[0]["title"]
-      and pu[0]["body"].startswith("Your prescription is ready") and pu[0]["url"] == "/notes/5", pushes())
+      and pu[0]["body"].startswith(("Your prescription is ready", "Added to your medicine reminders")) and pu[0]["url"] == "/notes/5", pushes())
 w = G(o2, "/notes/5/write").text
 check("writer again: Change prescription + Save and send again", "Change prescription</h" in w and "📤 Save and send again" in w)
 r = P(o1, "/notes/5/write", {"diagnosis": "y"})
@@ -141,36 +141,34 @@ check("only the writing doctor changes it", "Only Dr. Siddharth Kapoor can chang
 m = G(o2, "/manage").text
 check("/manage: Prescription sent ✓", "Prescription sent ✓" in m)
 v = G(p1, "/notes/5").text
-check("patient: Prescription page with the sheet", "Prescription</h" in v and 'class="rx"' in v and "Amoxicillin 500 mg" in v)
-check("patient: clinic name and address at the foot", 'class="rx-foot"' in v and A.CLINIC_ADDR in v and "Open in Google Maps" in v
-      and v.find("rx-foot") > v.find("rx-sig"))
-check("patient: big Print and Share buttons right under the sheet", '🖨️ Print</button>' in v and 'id="rxshare"' in v and v.find('id="rxshare"') > v.find("rx-foot"))
-st = json.loads(html.unescape(re.search(r'<script type="application/json" id="rxtext">(.*?)</script>', v, re.S).group(1)))
-check("share text: the whole prescription + clinic address", all(x in st for x in ("Prescription · AK Healthcare", "Dr. Siddharth Kapoor",
-      "Tooth decay, lower molar", "1. Amoxicillin 500 mg · 1 capsule · Morning · Night · 5 days", "Warm salt water rinse", A.CLINIC_ADDR)), st)
-# owner 2026-12-21: a medico-legal line at the bottom, and an AK Healthcare watermark on the prescription
+# the full prescription format (owner 2026-12-28): Dr. Siddharth's own dental pad, Print + one Share PDF button
+check("patient: Prescription page with Dr. Siddharth's pad", 'id="rxsheet"' in v and 'class="pad dpad"' in v and "Amoxicillin 500 mg" in v)
+check("patient: the clinic on Google Maps under the pad", "Open in Google Maps" in v)
+check("patient: big Print and Share PDF buttons right under the sheet", '🖨️ Print</button>' in v and 'id="rxpdf"' in v
+      and v.find('id="rxpdf"') > v.find('class="rx-ml"'))
 ML = "This prescription is not valid for medico-legal purposes."
-check("medico-legal line: the last line of the sheet, after the clinic address", f'<p class="rx-ml">{ML}</p></div>' in v
-      and v.find('class="rx-ml"') > v.find("rx-foot") and v.find('class="rx-ml"') < v.find('id="rxshare"'))
-check("medico-legal line: also at the end of the Share text", st.rstrip().endswith(ML), st[-120:])
-check("medico-legal line: on the doctor's writing pad too", ML in w and w.find(ML) > w.find('class="rx-sig"'))
-check("watermark: faint AK Healthcare logo and name inside the sheet, hidden from screen readers",
-      '<div class="rx-wm" aria-hidden="true"><svg' in v and v.find('class="rx-wm"') > v.find('<div class="rx">')
-      and "AK Healthcare</b></div>" in v[v.find('class="rx-wm"'):v.find('class="rx-head"')])
-check("watermark + top logo use their own colour id (the header's is hidden on paper)",
-      v.count('id="lgrx"') == 2 and "url(#lgrx)" in v[v.find('class="rx-wm"'):])
-check("watermark sits behind the writing, faint, and prints", ".rx-wm{position:absolute;z-index:-1" in v and "opacity:.07" in v
-      and "isolation:isolate" in v and "@media print{.rx-wm{opacity:.09" in v)
+check("medico-legal line: the last line of the sheet", f'<p class="rx-ml">{ML}</p>' in v and v.find('class="rx-ml"') < v.find('id="rxpdf"'))
+check("medico-legal line: on the doctor's writing pad too", ML in w)
+check("watermark: the dental chair on Dr. Siddharth's pad", 'class="dp-wm"' in v)
+# Ask AI about this prescription (owner 2026-12-28): the AI gets the whole prescription text
+r = p1.get(B + "/helper?rx=5")
+check("Ask AI about this prescription: the prescription is picked and the question filled", "Please explain my prescription in simple words." in r.text
+      and re.search(r'<option value="\d+" selected>Prescription', r.text), re.findall(r'<option[^>]*selected[^>]*>[^<]*', r.text))
+rid = re.search(r'<option value="(\d+)" selected>Prescription', r.text)
+p1.post(B + "/helper", data={"q": "Please explain my prescription in simple words.", "report": rid.group(1) if rid else "", "data": "on"})
+gem = json.dumps(requests.get(B + "/fake/gemini").json(), ensure_ascii=False)
+check("share text (sent to Ask AI): the whole prescription + clinic", all(x in gem for x in ("Dr. Siddharth Kapoor", "Tooth decay, lower molar",
+      "Amoxicillin 500 mg", "Warm salt water rinse")) and ML in gem, gem[-600:])
 check("Hindi: the medico-legal line", HI.get(h(ML)) == "यह पर्चा मेडिको-लीगल (कानूनी) काम के लिए मान्य नहीं है।")
 check("patient: Change prescription only for the doctor", "Change prescription" not in v)
-check("patient: still add to reminders / ask the doctor", "Add these medicines to my reminders" in v and "Ask the doctor" in v)
+check("patient: Ask AI about this prescription and Ask the doctor", "Ask AI about this prescription" in v and "Ask the doctor" in v)
 vd = G(o2, "/notes/5").text
-check("doctor's view: Print, no Share, Change prescription", "🖨️ Print" in vd and 'id="rxshare"' not in vd and "Change prescription" in vd)
+check("doctor's view: Print and Change prescription", "🖨️ Print" in vd and "Change prescription" in vd)
 check("another patient can't open it", "Amoxicillin" not in G(p2, "/notes/5").text)
-check("patient list: Doctor's prescription", "Doctor's prescription</h" in html.unescape(G(p1, "/notes").text))
-check("doctor list: Prescriptions you wrote", "Prescriptions you wrote" in G(o2, "/notes").text)
+check("patient list: the prescriptions are in My reports", G(p1, "/notes").url.endswith("/reports") and "From the clinic" in G(p1, "/reports").text)
+check("clinic list: Clinic prescriptions (every owner sees all, 28 Dec)", "Clinic prescriptions" in G(o2, "/notes").text)
 rec = G(p1, "/health/records").text
-check("My records row: Doctor's prescription", "Doctor's prescription" in html.unescape(rec) and "Doctor's notes" not in html.unescape(rec))
+check("My records: no separate prescription row (it is My reports)", 'href="/notes"' not in rec and "Doctor's notes" not in html.unescape(rec))
 t = G(p1, "/visits").text
 check("My bookings link: Doctor's prescription", "Doctor's prescription" in html.unescape(t) or "Doctor\\'s prescription" in t)
 bp = G(p1, "/booking/5").text
@@ -196,7 +194,6 @@ check("browser: Confirm booking → booked", R.get("booked"), R)
 check("browser: Home, 'doctors' lists many doctor places", R.get("docRows", 0) >= 6 and "Our doctors" in R.get("docTitles", []), R.get("docTitles"))
 check("browser: Home, 'doctors' ends with See all results", R.get("seeAll"), R)
 check("browser: Home, empty box hides the list", R.get("hiddenEmpty"), R)
-check("browser: Share gives the whole prescription with the address", A.CLINIC_ADDR in (R.get("shared") or ""), R.get("shared"))
 check("browser: no script errors", not R.get("errors"), R.get("errors"))
 check("browser, Hindi: no English left on the prescription, writer and check pages", not R.get("hiLeft"), R.get("hiLeft"))
 check("browser, Hindi: the check page heading is in Hindi", R.get("hiCheck") and not re.search(r"[A-Za-z]{3,}", R["hiCheck"]), R.get("hiCheck"))

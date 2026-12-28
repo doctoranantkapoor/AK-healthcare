@@ -33,38 +33,41 @@ check("Dr. Anil's writer: the Kapoor Clinic pad at the top", 'class="rx rxpad fo
 check("Dr. Anil's writer: the pad's footer band", ak_pad.BAND in w and w.find('class="pad-band"') > w.find("Send prescription to the patient"))
 check("Dr. Anil's writer: still the medico-legal line", "This prescription is not valid for medico-legal purposes." in w)
 w2 = G(o2, "/notes/5/write").text
-check("Dr. Siddharth's writer: the AK Healthcare sheet as before", 'class="rx-head"' in w2 and "pad-form" not in w2 and 'class="pad-top"' not in w2)
+check("Dr. Siddharth's writer: his own Kapoor Dental Clinic pad (owner sent it 28 Dec)", "dpad-form" in w2 and 'class="pad-top"' not in w2)
 
 r = P(o1, "/notes/3/write", {"complaint": "Fever and cough for 3 days", "diagnosis": "Viral fever", "m0_name": "Paracetamol 650 mg",
                              "m0_dose": "1 tablet", "m0_morning": "1", "m0_night": "1", "m0_days": "3", "tests": "CBC",
                              "advice": "Rest at home.", "follow_up": (__import__("datetime").date.today() + __import__("datetime").timedelta(days=7)).isoformat()})
 check("Dr. Anil sends the prescription", r.status_code == 303 and r.headers.get("Location", "").endswith("/notes/3"), r.status_code)
 v = G(p1, "/notes/3").text
-pad = v[v.find('<div class="pad">'):]
-check("patient: Dr. Anil's prescription is on the pad", '<div class="pad">' in v and 'class="rx-head"' not in v)
+pad = v[v.find('<div class="pad"'):]
+check("patient: Dr. Anil's prescription is on the pad", '<div class="pad" id="rxsheet">' in v and 'class="rx-head"' not in v)
 check("patient: band with Kapoor Clinic, the address, KC logo and Sunday closed", 'class="pad-top" translate="no"' in v and ">Kapoor Clinic</b>" in v
       and ak_pad.ADDR in v and 'class="pad-kcl"' in v and ak_pad.CLOSED in v)
 check("patient: the doctors' column as printed on the pad", all(x in v for x in ("Dr. A.K. Kapoor", "M.B.B.S., M.D. (Med.) Lko.", "U.P.M.C. 17204",
       "Consulting Physician", "Dr. Siddharth Kapoor", "M.D.S.", "मुख व दंत रोग विशेषज्ञ", "Dr. Chandni Kapoor", "B.D.S.", "Dental Surgeon")))
 check("patient: Date and Rx on the right", '<span>Date</span>' in v and 'class="pad-sym"' in v and "R<sub>x</sub>" in v)
 check("patient: what the doctor wrote is on the pad", all(x in pad for x in ("Fever and cough for 3 days", "Viral fever", "Paracetamol 650 mg", "CBC", "Rest at home.")))
-check("patient: footer band with the pad's own words", ak_pad.BAND in v and v.find('class="pad-band"') > v.find("Paracetamol 650 mg"))
+check("patient: footer band with the pad's own words", ak_pad.BAND in v and v.find('class="pad-band"') > v.lower().find("paracetamol") > 0)
 check("patient: the medico-legal line and the watermark stay", "This prescription is not valid for medico-legal purposes." in pad and 'class="rx-wm"' in pad)
 check("patient: emergency 108 line stays", "in an emergency call 108." in pad)
 check("doctors' numbers stay private: no phone number on the pad page", not any(p in v for p in ("9415232231", "94152 32231")) and not re.search(r"\b[6-9]\d{9}\b", pad))
 check("patient: Google Maps link under the pad (not printed)", 'class="noprint pad-map sm"' in v and "Open in Google Maps" in v)
-check("patient: Print and Share still there", '🖨️ Print</button>' in v and 'id="rxshare"' in v)
-m = re.search(r'<script type="application/json" id="rxtext">(.*?)</script>', v, re.S)
-st = json.loads(m.group(1).replace("<\\/", "</")) if m else ""
-check("Share text starts with Kapoor Clinic and Dr. A.K. Kapoor", st.startswith("Prescription · Kapoor Clinic\n" + ak_pad.SHARE_DOC["anil"]), st[:200])
-check("Share text: medicines, address, medico-legal line, no phone number", "1. Paracetamol 650 mg" in st and ak_pad.ADDR in st
-      and st.rstrip().endswith("This prescription is not valid for medico-legal purposes.") and "9415232231" not in st, st[-300:])
+check("patient: Print and Share PDF still there", '🖨️ Print</button>' in v and 'id="rxpdf"' in v)
+# the whole prescription goes to Ask AI as text (owner 2026-12-28: "Ask AI about this prescription")
+r = p1.get(B + "/helper?rx=3")
+rid = re.search(r'<option value="(\d+)" selected>', r.text)
+check("Ask AI about this prescription: Dr. Anil's prescription is picked", bool(rid) and "Please explain my prescription in simple words." in r.text)
+p1.post(B + "/helper", data={"q": "Please explain my prescription in simple words.", "report": rid.group(1) if rid else "", "data": "on"})
+st = json.dumps(requests.get(B + "/fake/gemini").json(), ensure_ascii=False)
+check("Ask AI gets the prescription: Kapoor Clinic, Dr. A.K. Kapoor, medicines, address, medico-legal line, no phone number",
+      "Prescription · Kapoor Clinic" in st and ak_pad.SHARE_DOC["anil"] in st and "Paracetamol 650 mg" in st and ak_pad.ADDR in st
+      and "This prescription is not valid for medico-legal purposes." in st and "9415232231" not in st, st[-400:])
 P(o2, "/notes/5/write", {"diagnosis": "Tooth decay", "advice": "Warm salt water rinse."})
 v5 = G(p1, "/notes/5").text
-check("Dr. Siddharth's prescriptions keep the AK Healthcare sheet", 'class="rx-head"' in v5 and "Tooth decay" in v5 and '<div class="pad">' not in v5)
-check("Dr. Siddharth's Share text as before", "Prescription · AK Healthcare" in v5 and "Kapoor Clinic\\nDr. A.K. Kapoor" not in v5)
+check("Dr. Siddharth's prescriptions: his dental pad, not Dr. Anil's", 'class="pad dpad"' in v5 and "Tooth decay" in v5 and '<div class="pad"' not in v5, re.findall(r'<div class="d?pad[^>]*>', v5)[:3])
 v_o = G(o1, "/notes/3").text
-check("Dr. Anil sees the same pad", '<div class="pad">' in v_o)
+check("Dr. Anil sees the same pad", '<div class="pad"' in v_o)
 css = requests.get(B + "/app.css").text
 check("print: the page banner is hidden and the pad fills one page", "body:has(.pad) .phead{display:none!important}" in css and "min-height:25.6cm" in css)
 check("print: the pad keeps its colours on paper", "print-color-adjust:exact" in css[css.find(".pad{border:0"):])
