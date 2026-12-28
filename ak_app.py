@@ -2518,8 +2518,7 @@ def report_page(rid):
  '<label>Replace the file (optional)<input name="file" type="file" accept="image/*,application/pdf" data-shrink></label>'
  f'<label style="flex-direction:row;align-items:center;gap:10px;font-weight:500"><input type="checkbox" name="shared" style="width:auto"{" checked" if r["shared"] else ""}>Let my doctors at AK Healthcare see this report</label>'
  '<button class="btn">Save changes</button></form>'
- f'<div class="row">' + (f'<a class="btn" href="/reports/{rid}/read">🔎 Explain every line</a>' if r.get("file_path") else "")  # owner 2026-12-27 (ak_readrx; only with a photo or file to read)
- + f'<a class="btn ghost" href="/helper?report={rid}">Ask AI a question about it</a>'
+ f'<div class="row"><a class="btn ghost" href="/helper?report={rid}">Ask AI a question about it</a>'  # the one AI place (owner 2026-12-28: no "Explain every line" next to Ask AI)
  f'<form class="inline" method="post" action="/reports/{rid}/delete" data-ask>{ask("Delete this report and its file?")}<button class="btn ghost">Delete report</button></form></div>'
  + RPT_JS
  )
@@ -4456,7 +4455,7 @@ import ak_place  # noqa: E402  where the patient lives (sign-up, /my-place): int
 import ak_world  # noqa: E402  patients outside India: local emergency number, their own clock, AI in their language (/abroad)
 import ak_lang  # noqa: E402  the app in each country's and Indian state's main language (AI-translated once, shared by everyone)
 import ak_slots  # noqa: E402  tap-a-time booking: day row, free times, taken times greyed, no double booking, next free
-import ak_readrx  # noqa: E402,F401  explain every line of a report or prescription, medicines as written, where to get them
+import ak_readrx  # noqa: E402,F401  old "Explain every line" links now open Ask AI (removed 2026-12-28)
 import ak_symcheck  # noqa: E402  health check for a family member, Call 108 first on an emergency result, the body map in Hindi
 import ak_shops  # noqa: E402  find a medicine shop anywhere: Google map, the way there, open or closed, minutes by car/bike/walk/run
 import ak_clinic  # noqa: E402  /clinic: what Kapoor Clinic has (check-ups, teeth, X-ray, ultrasound) and the way there
