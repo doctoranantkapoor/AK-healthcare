@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`), `test_rxfull` (+ `rxfull_pw.js`), `test_papers`, `test_voice` (+ `voice_pw.js`), `test_famedit` (+ `famedit_pw.js`), `test_paperfix` and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`), `test_rxfull` (+ `rxfull_pw.js`), `test_papers`, `test_voice` (+ `voice_pw.js`), `test_famedit` (+ `famedit_pw.js`), `test_paperfix`, `test_conds` and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
   ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
   repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
@@ -140,7 +140,17 @@ technical jargon in progress messages (the owner could not follow "the booking r
   stress, energy and pain; mood chart with the scales above it, pinch to zoom; monthly reports), Sleep Cycle (March 2026
   Sleep Score: duration is only part of it; Luma AI coach; Sleep Aid inside ChatGPT). Design compared: Clue (one cycle
   ring on top, calm white space), Daylio (mood faces with a week/month chart), Apple Health Summary (trend sentences
-  like "you slept more than last week").
+  like "you slept more than last week"); 29 Dec 2:43 AM run (clinic, X-ray and ultrasound; built: medical conditions on
+  the emergency card, dental treatments on /clinic and in Find anything, "not for emergencies" in the doctor chat):
+  Apex Radiology myRad / I-MED (Australia: book a scan by typing what is needed and uploading a photo of the referral
+  slip, staff then confirm; forms before the scan; SMS when the report has gone to your doctor; view and share images),
+  Mahajan Imaging (India: book a test online with the prescription uploaded, online reports and receipts, "we never ask
+  for OTP"), healow 7.6 (USA: check in and fill forms before arriving, telehealth wait-time counter, "notify me of
+  earlier openings"), Aspen Dental's new app (USA: the treatment plan with next steps and progress), Solv (USA: booked
+  waits under 8 minutes); news: HUNO (India, 5 Dec 2026: one health score from wearables, labs and food). Design
+  compared: Hinge Health (March 2026 redesign: trust first, a layout to find the plan and the care team fast), Mayo
+  Clinic app (home = overview of every area with links), Apple Medical ID (allergies, medical conditions, medicines,
+  contacts on one card). Our pages held up: one clear card per screen, labelled groups, the same header everywhere.
   **Detail audit of EVERYTHING (owner 2026-12-20, in Hindi: "compare every small thing ... like the booking thing you
   didn't check and I had to tell you", then "not only booking, everything ... the smallest thing, everything")**: every
   run also walks one journey screen by screen in the fake backend and compares every small detail with 3–5 of the best
@@ -782,6 +792,22 @@ technical jargon in progress messages (the owner could not follow "the booking r
   incl. `daily_pw.js`: no browser pop-up anywhere, No/Escape keep the meal, Yes deletes it, periods, the Hindi question
   and buttons, the week card in English and Hindi with no English left).
 
+## Medical conditions on the emergency card, dental treatments, chat not for emergencies (improvement run 2026-12-29 2:43 AM) — migration `20261229090000_profile_conditions`
+- **Medical conditions** (Apple Medical ID and Android emergency information list them next to allergies): Me → My
+  personal details has a box after Allergies ("For example diabetes, high BP, asthma", "Long-term illnesses a doctor
+  should know about in an emergency. They show on your emergency card."), saved as `profiles.conditions` (spaces
+  tidied, at most 300 letters, empty = null; DB check 1–300; own-row RLS as before, no new grants). Shown on
+  /emergency-card between Allergies and Medicines ("None recorded" when empty), on the report for my doctor (only when
+  set), and in the AI's patient record as "Long-term medical conditions (written by the patient, not checked by a
+  doctor)". `/export` includes it with the profile. The SQL was tried on a local Postgres first.
+- **/clinic Teeth tile**: "Root canal, fillings, braces, implants and more" (from Dr. Siddharth's pad); **Find
+  anything** finds his page for root canal, RCT, filling, cleaning, scaling, braces, implant, denture, crown, bridge,
+  extraction, wisdom, gum, pyorrhoea, whitening, jaw, laser and Hindi रूट कैनाल, फिलिंग, ब्रेसेस, इम्प्लांट, नकली, मसूड़े.
+- **Doctor chat**: under the patient's chat (not the doctors'): "Not for emergencies. In an emergency, call 108 at
+  once." + Call 108 (`.cemerg`).
+- Hindi in `ak_hisimple.PAIRS` (also "None recorded" = "कुछ नहीं लिखा", which had no Hindi). Test: `tests/test_conds.py`
+  (33, incl. a Hindi scan of the card, Me, /clinic and the chat).
+
 ## Detail audits (owner 2026-12-20: compare EVERY small thing with the world's best health apps)
 Each improvement run takes the next journey not yet done, walks every screen in the fake backend tapping every button,
 and compares each small detail with 3–5 of the best apps. Mark each detail: have it / fixed (date) / ASK (needs the
@@ -909,9 +935,11 @@ owner; booking and appointment changes always need the owner's yes first). Journ
      prescriptions list; download my data.
    - Next (small, not bookings): the report list shows its date as "2026-11-20" (ak_app.py `rcard`, around line 2383),
      not "20 Nov 2026" like the rest of the app; "Download my data" gives only a JSON file a patient can't read (Glucose
-     Buddy gives CSV, MyChart a readable copy); the emergency card has no "medical conditions" (diabetes, BP, heart,
-     asthma) or notes line (Apple Medical ID and Android emergency information have both; needs a profile column);
-     sharing a report has no end date (DRiefcase lets you share until a chosen date); "Glucose" naming on the report.
+     Buddy gives CSV, MyChart a readable copy); sharing a report has no end date (DRiefcase lets you share until a
+     chosen date); "Glucose" naming on the report.
+   - Fixed 29 Dec (`profiles.conditions`): the emergency card had no "medical conditions" (Apple Medical ID, Android
+     emergency information) → a Medical conditions box on Me → My personal details, shown on the card, the report for
+     my doctor and in the AI's record (see "Medical conditions on the emergency card" below).
 9. Doctor chat and doctor checks: **walked 23 Dec 6:43 PM run (Spruce Health, MyChart messages at Johns Hopkins /
    UC Davis / Premier Health, Lybrate, HealthTap)** as tok-p1 (/chat, /chat/d/anil, /chat/d/sid, /checks) and tok-o1
    (/chat). No build: the owner's Stop still held.
@@ -920,9 +948,11 @@ owner; booking and appointment changes always need the owner's yes first). Journ
      can read these chats. Only the doctor the patient wrote to can answer."), a clear closed note ("You could send
      messages for 7 days … book another appointment"), doctor checks of AI answers with "up to 3 waiting" and an
      emergency line, teeth photo check.
-   - Next (small, not bookings): the chat page has no emergency line (/checks has "In an emergency call 112, do not wait
-     for a reply"; MyChart and every clinic guide say messages are never for emergencies); a patient can't send a photo
-     in the chat (Spruce, MyChart and Lybrate allow photos or files; needs a storage folder rule).
+   - Fixed 29 Dec: the chat page had no emergency line (MyChart and every clinic guide say messages are never for
+     emergencies) → under the patient's chat: "Not for emergencies. In an emergency, call 108 at once." + Call 108
+     (`ak_chat.conv_html`, patients only; abroad the local number via WORLD_JS).
+   - Next (small, not bookings): a patient can't send a photo in the chat (Spruce, MyChart and Lybrate allow photos or
+     files; needs a storage folder rule).
    - ASK: no "when will the doctor reply" line (MyChart clinics promise 1–3 working days; Spruce sends an automatic
      "we reply within …" message, also after hours). The doctors must choose the promise, e.g. "within 1 day".
 10. Ask AI, health check, body map, teeth check: **walked 28 Dec 2:43 AM run (Ada, Symptomate/Infermedica, NHS 111
@@ -980,7 +1010,28 @@ owner; booking and appointment changes always need the owner's yes first). Journ
    - ASK (needs a column or the owner's choice): the next dose date typed from the vaccine card with a reminder
      (U-WIN sends SMS for due doses; our rule so far: no schedule); an insurance renewal reminder; a photo of the
      insurance e-card.
-13. Clinic page, X-ray and ultrasound · 14. Sign-up, sign-in, password reset, check-email page · 15. Me, settings,
+13. Clinic page, X-ray and ultrasound: **walked 29 Dec 2:43 AM run (Apex Radiology myRad, I-MED, Mahajan Imaging,
+   Practo/Google clinic pages, Clove Dental, healow)** as a visitor, tok-p1 and tok-p2 (booked an ultrasound for
+   tomorrow 11:30 AM, empty form first) and tok-o1 (/manage#m-scans, /clinic/settings), plus /contact; Hindi scan clean.
+   - Have: /clinic with four tiles, X-ray and ultrasound booking with the same 10 times and 3 days, "Tap a time first."
+     and the phone box checked before sending, "Sent. The clinic will confirm your time.", my times list with status
+     chip, directions, Send on WhatsApp and cancel, cash-at-clinic box, Before you come card, the PCPNDT line, add a
+     report, directions and Share the clinic, registration and HFR, Call 108; staff confirm, move, note, done, cancel,
+     with pushes both ways; clinic WhatsApp number setting (refuses the doctors' numbers).
+   - Fixed 29 Dec: the Teeth tile said only "Tooth pain and dental care" (Clove Dental and Practo list treatments) →
+     "Root canal, fillings, braces, implants and more" (from Dr. Siddharth's pad); typing "root canal", "braces",
+     "implant", "RCT", "denture" or रूट कैनाल on Find anything found nothing → they find Dr. Siddharth Kapoor's page.
+   - ASK (bookings): (i) "how to get ready" per test, e.g. tummy ultrasound with an empty stomach, pelvic ultrasound with
+     a full bladder, X-ray without metal (I-MED, RadNet and Radiology Ltd show prep per exam; the doctors must approve
+     the words); (ii) attach a photo of the doctor's slip when booking (Apex myRad, Mahajan Imaging; needs storage);
+     (iii) a reminder push the day before and an hour before an X-ray/ultrasound time, and "Add to calendar" (clinic
+     visits have both; I-MED sends SMS); (iv) "Cancel this time" asks with the English-only browser pop-up (the rest of
+     the app now asks in the page, in Hindi too); (v) "Your report is ready to collect" push when the clinic marks a
+     scan done (I-MED tells you when the report has gone to your doctor).
+   - Owner action: photos of the clinic (front, waiting area, X-ray room) for /clinic, like Practo and Google; the PIN
+     code 262902 is on the pad but not in the app's address (shared with the booking pages, so ask first); the dental
+     pad's visiting hours (9–3 and 5–8) differ from the app's booking times.
+14. Sign-up, sign-in, password reset, check-email page · 15. Me, settings,
 language, text size, install, help, feedback, privacy, delete account · 16. Notifications (wording, timing, quiet
 hours; HotDoc sends no reminder push after 8 PM) · 17. Hindi on every screen · 18. The clinic's side (/manage, notes
 writer, chats, recordings, settings) · 19. Front page and public pages · 20. Doctor pages and the /doctor hub.
@@ -1635,7 +1686,8 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   20261228130000_prescription_details (applied 28 Dec evening, checked: the 9 live function bodies equal the file),
   20261228160000_report_rx_put_not_anon (signed-out visitors can't call `report_rx_put`; Supabase grants new
   functions to anon directly, so `revoke … from public` was not enough),
-  20261228180000_vaccines_follow_family_name (patients may update only `person` on their own vaccine records).
+  20261228180000_vaccines_follow_family_name (patients may update only `person` on their own vaccine records),
+  20261229090000_profile_conditions (`profiles.conditions`, 1–300 letters; applied 29 Dec).
 - **Feedback goes to Chandni Kapoor (owner 2026-12-07: "all the feedbacks and all the problems")**: every message on
   /feedback (problems, ideas, praise, contact and payment questions) pushes "📝 <kind>" + sender + first 110 characters
   to `A.FEEDBACK_TO` = chandnikapoor.mbd@gmail.com (`fb_alert()`; arrives only on phones where she turned on

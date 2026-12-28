@@ -205,6 +205,8 @@ CHAT_CSS = """<style>
 .recbar .dot{width:12px;height:12px;border-radius:50%;background:#E53935;animation:rb 1s infinite}@keyframes rb{50%{opacity:.25}}
 .recbar .tm{font:700 16px var(--mono);flex:1}
 .closed{padding:12px 14px;border-top:1px solid var(--line);background:#FFF8F4;font-size:14px}
+.cemerg{margin:0;padding:6px 12px 8px;font-size:12.5px;line-height:1.4;color:var(--muted);text-align:center;background:#fff}
+.cemerg a{color:#B42318;font-weight:700;white-space:nowrap;margin-left:4px}
 .nochat{display:grid;place-items:center;color:var(--muted);text-align:center;padding:30px;background:#FFF9F5}
 </style>"""
 
@@ -295,7 +297,11 @@ def conv_html(api_base, title, sub, back_href, doctor_view, avatar_name, can_sen
             '<button class="cbtn mic" id="cmic" type="button" aria-label="Record a voice message">🎤</button></div>'
             '<div class="recbar" id="recbar" hidden><span class="dot"></span><span class="tm" id="rtm">0:00</span>'
             '<button class="btn ghost sm" type="button" id="rcancel">Cancel</button><button class="btn sm" type="button" id="rsend" style="background:#8E1C42">Send ➤</button></div>'
-            f'<div class="closed" id="cclosed"{" hidden" if can_send else ""}>{esc(closed_text)}</div></section>')
+            f'<div class="closed" id="cclosed"{" hidden" if can_send else ""}>{esc(closed_text)}</div>'
+            # patients only: chat is never for emergencies (MyChart, Spruce; detail audit 9, fixed 2026-12-29)
+            + ("" if doctor_view else '<p class="cemerg"><span>Not for emergencies. In an emergency, call 108 at once.</span> '
+                                      '<a href="tel:108">Call 108</a></p>')
+            + '</section>')
 
 
 def conv_script(api_base, doctor_view):

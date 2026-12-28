@@ -172,7 +172,10 @@ def extras():
     import ak_care
     out = [
         ("/doctors/anil", H.I_DOCTOR, "Dr. Anil Kapoor", "Doctor · fees, free times and booking", "doctor doctors anil kapoor md medicine डॉक्टर अनिल"),
-        ("/doctors/sid", H.I_DOCTOR, "Dr. Siddharth Kapoor", "Dentist · fees, free times and booking", "doctor doctors dentist teeth siddharth डॉक्टर सिद्धार्थ दांत"),
+        ("/doctors/sid", H.I_DOCTOR, "Dr. Siddharth Kapoor", "Dentist · fees, free times and booking", "doctor doctors dentist teeth tooth siddharth डॉक्टर सिद्धार्थ दांत दाँत "
+         # treatments on his pad (improvement run 2026-12-29: typing "root canal" or "braces" found nothing)
+         "root canal rct filling cleaning scaling braces implant denture crown bridge extraction wisdom gum pyorrhoea whitening "
+         "jaw laser रूट कैनाल फिलिंग ब्रेसेस इम्प्लांट नकली मसूड़े"),
         ("/visits?service=anil#book", A.I_CLINIC, "Clinic visit with Dr. Anil Kapoor", "Book a time at Kapoor Clinic", "doctor booking appointment डॉक्टर बुकिंग"),
         ("/visits?service=sid#book", A.I_CLINIC, "Clinic visit with Dr. Siddharth Kapoor", "Book a time at Kapoor Clinic", "doctor dentist teeth booking appointment डॉक्टर बुकिंग दांत"),
         ("/telehealth?doc=sid", H.I_VIDEO, "Video call with Dr. Siddharth Kapoor", "From home, at the time you book", "doctor dentist online डॉक्टर वीडियो कॉल"),

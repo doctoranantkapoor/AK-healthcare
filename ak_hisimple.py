@@ -563,6 +563,13 @@ PAIRS = (
      "भारत के बाहर से वीडियो कॉल"),
     ("In-person appointment at the clinic",
      "क्लिनिक आकर डॉक्टर को दिखाएँ"),
+    # improvement run 2026-12-29: medical conditions on the emergency card, chat emergency line
+    ("Medical conditions", "पुरानी बीमारियाँ"),
+    ("For example diabetes, high BP, asthma", "जैसे शुगर, बीपी, दमा"),
+    ("Long-term illnesses a doctor should know about in an emergency. They show on your emergency card.",
+     "लंबी चलने वाली बीमारियाँ, जो इमरजेंसी में डॉक्टर को पता होनी चाहिए। ये आपके इमरजेंसी कार्ड पर दिखती हैं।"),
+    ("None recorded", "कुछ नहीं लिखा"),
+    ("Not for emergencies. In an emergency, call 108 at once.", "यह इमरजेंसी के लिए नहीं है। इमरजेंसी में तुरंत 108 पर कॉल करें।"),
 )
 
 HI = json.dumps({_hash(en): hi for en, hi in PAIRS}, ensure_ascii=False, separators=(",", ":"))

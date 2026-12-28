@@ -44,7 +44,7 @@ def record_data():
         _safe(lambda: A.db_get("reports", user_id=f"eq.{uid}", select="title,kind,kind_other,report_date,notes,doctor_notes,doctor", order="created_at.desc", limit="8")),
         _safe(lambda: A.db_get("bookings", user_id=f"eq.{uid}", select="kind,doctor,starts_at,status", order="starts_at.desc", limit="8")),
         _safe(lambda: A.db_get("pulse_logs", user_id=f"eq.{uid}", select="day,score", order="day.desc", limit="7")),
-        _safe(lambda: A.db_get("profiles", user_id=f"eq.{uid}", select="birth_date,blood_group,allergies")),
+        _safe(lambda: A.db_get("profiles", user_id=f"eq.{uid}", select="birth_date,blood_group,allergies,conditions")),
         _safe(lambda: A.db_get("doctor_checks", user_id=f"eq.{uid}", status="eq.answered", select="doctor,question,verdict,reply,answered_at", order="answered_at.desc", limit="3")),
         _safe(lambda: A.db_get("appointments", user_id=f"eq.{uid}", order="starts_at")),
         _safe(lambda: A.db_get("sleep_logs", user_id=f"eq.{uid}", day=f"gte.{week}", select="day,hours", order="day.desc")),
@@ -176,6 +176,8 @@ def record_text():
     p = d["profile"] or {}
     age = _age(p.get("birth_date")) if p.get("birth_date") else None
     L.append(f"Age: {age if age is not None else 'not given'}. Blood group: {p.get('blood_group') or 'not given'}. Allergies: {p.get('allergies') or 'none recorded'}.")
+    if p.get("conditions"):
+        L.append(f"Long-term medical conditions (written by the patient, not checked by a doctor): {p['conditions']}.")
     L.append("Readings in the last 30 days:")
     any_r = False
     for k, (label, unit) in A.KINDS.items():
