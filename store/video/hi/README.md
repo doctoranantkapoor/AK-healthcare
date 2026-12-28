@@ -88,3 +88,14 @@ recaptured (`node capture_hi.js slot`; today's tile says "बंद" on a Sunday
 crossed-out times still show on the screen). `seed.py` now books its two taken times with `ok=1`, because a clinic
 visit first shows the "Check your booking" step (since 21 Dec). The voice and timing did not change, so only
 `python3 build_hi.py` (new page heights and tap boxes), `python3 sfx_hi.py`, then render and make were run again.
+
+2026-12-28 night (owner: "Yes, fix both and send the videos"): two screens no longer matched the app. **Step 6** said
+"ऑनलाइन पैसे दें" (pay online first), but since 15 Dec a clinic visit is paid in cash at the clinic and a video call by a
+QR code on WhatsApp. Step 6 is now **"बुकिंग पक्की करें"**: the "Check your booking" page (`capture_hi.js` posts a clinic
+visit with Dr. Anil at 12:00 without `ok=1`; the date is shown as Mon 28 Dec, the day step 4 picks) with a tap on
+"✓ बुकिंग पक्की करें", chips "क्लिनिक विज़िट: पैसे क्लिनिक पर, कैश में" and "वीडियो कॉल: व्हाट्सऐप QR से पैसे दें", and voice
+line 7 "बुकिंग पक्की करें। पैसे ऐप में नहीं, क्लिनिक को दें।" (3.36 s; the film is 86 s, music args
+`29.73 39.44 80.25 86.0 0.1`). **Step 3**'s doctor page was recaptured (its chest-pain line says 108, it said 112). The
+phone-booking card (step 5 and the opening) now says "डॉक्टर चुनें, समय चुनें, बुकिंग पक्की करें।" (it said "ऑनलाइन पैसे दें").
+Run: `node capture_hi.js doctor,callbook,pay`, `python3 narrate_hi.py hf_alpha 1.0 7`, `python3 build_hi.py`, the
+previews, music, `sfx_hi.py`, then render and make both.

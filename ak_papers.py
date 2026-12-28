@@ -56,7 +56,11 @@ SYSTEM = (
     "(complaints), O/E (findings), Dx, Inv (tests), Adv (advice), Review or F/U (come back), Tab, Cap, Syp, Inj, and dose "
     "patterns like 1-0-1 (morning and night), 1-1-1 (morning, afternoon and night), 0-0-1 (night), 1-0-0 (morning), OD "
     "(morning), BD (morning and night), TDS (morning, afternoon and night), HS (night), SOS (only when needed), x 5d (5 "
-    "days), AC (before food), PC (after food), khane ke baad (after food). "
+    "days), AC (before food), PC (after food), khane ke baad (after food), QID or 4 times a day (morning, afternoon, evening and "
+    "night). For eye or ear drops, write in note which eye or ear (right eye, left eye or both eyes) and how many drops. "
+    "KEEP IT SHORT: \"lines\" holds at most 25 short lines. A machine printout with charts or grids of numbers (an eye field "
+    "test, a hearing test, an ECG strip, a graph) is read as its name, the patient details, the summary numbers and the "
+    "printed result or conclusion (for example MD, PSD, GHT and reliability), never every number of a chart. "
     "WHOSE PAPER: pad is \"anil\" when the printed pad is Kapoor Clinic of Dr. A.K. Kapoor or Dr. Anil Kapoor (Palia Kalan); "
     "\"sid\" when it is Kapoor Dental Clinic of Dr. Siddharth Kapoor or Dr. Chandni Kapoor; else \"ak\". "
     "Return only JSON: "
@@ -170,7 +174,7 @@ def read(data, mime):
     import ak_ai  # noqa: PLC0415
     x, err = ak_ai.gemini_parts(SYSTEM, [{"text": "Read this paper."},
                                          {"inline_data": {"mime_type": mime, "data": base64.b64encode(data).decode()}}],
-                                json_mode=True, max_tokens=12000, models=MODELS, think=2048, wait=80, each=60)
+                                json_mode=True, max_tokens=16000, models=MODELS, think=2048, wait=100, each=95, log="paper")
     if err or not isinstance(x, dict):
         return None, err or "The paper could not be read."
     return clean(x), None
@@ -429,6 +433,18 @@ ASK_NOTE = ("The patient attached a photo or PDF to this question (below). If it
             "any other shop, company or place.\n\n")
 
 
+PAPER_RULE = (
+    " PAPER RULE (the one exception to the medicine safety rule, only for the patient's own paper attached or chosen with "
+    "this question): when the paper is a prescription or another paper from a doctor, read out EVERY medicine written on "
+    "it, one line each, exactly as written: the name with its form and strength, how much, how often, for how many days, "
+    "before or after food, and for drops which eye or ear. Start each of these lines with \"Written on the paper:\" (in "
+    "Hindi: \"पर्चे पर लिखा है:\") and, in the same sentence after a dash, say in a few plain words what that kind of medicine "
+    "is usually for (for example: drops that lower the pressure in the eye). Then read out the tests, the results with "
+    "their normal ranges, the advice and the follow-up date written on it. Copy only what is written: never add a "
+    "medicine, never change or suggest a dose, never say whether to keep taking, stop or change any of them; if a word is "
+    "hard to read, say so. End by saying to follow the paper and to ask the doctor who wrote it about any doubt.")
+
+
 def is_rx(res):
     r = (res or {}).get("report") or (res or {}).get("dup") or {}
     return r.get("kind") == "prescription"
@@ -494,22 +510,43 @@ def start(data, mime):
     return join
 
 
+READING = {}  # report id -> when its reading started on this server
+GATE = threading.BoundedSemaphore(2)  # at most two papers read at once here: the AI refuses bursts (seen 28 Dec 2026)
+
+
 @app.post("/api/reports/<int:rid>/read")
 @A.authed
 def api_read(rid):
     """The report page reads a newly added paper by itself (owner: automatic, no button)."""
+    import time  # noqa: PLC0415
+
     import ak_ai  # noqa: PLC0415
     rows = A.db_get("reports", id=f"eq.{rid}", user_id=f"eq.{g.user['id']}", limit="1")
-    if not rows or not rows[0].get("file_path") or rows[0].get("read_at"):
+    if not rows or not rows[0].get("file_path"):
         return {"ok": False}
+    if rows[0].get("read_at"):  # already read (maybe by another open page): show it
+        return {"ok": True, "go": f"/reports/{rid}"}
     if not ak_ai.agreed():
         return {"ok": False, "agree": True}
+    if time.time() - READING.get(rid, 0) < 200:  # the same paper is being read right now (two pages open)
+        return {"ok": False, "busy": True}
     rep = rows[0]
     fr = A.http("GET", f"/storage/v1/object/authenticated/reports/{rep['file_path']}", g.user["token"])
     if not fr.ok:
+        print(f"[paper] report {rid}: the file could not be opened ({fr.status_code})", flush=True)
         return {"ok": False}
-    x, err = read(fr.content, rep.get("file_type") or "image/jpeg")
+    READING[rid] = time.time()
+    try:
+        if not GATE.acquire(timeout=60):
+            return {"ok": False, "busy": True}
+        try:
+            x, err = read(fr.content, rep.get("file_type") or "image/jpeg")
+        finally:
+            GATE.release()
+    finally:
+        READING.pop(rid, None)
     if err:
+        print(f"[paper] report {rid}: not read ({err})", flush=True)
         return {"ok": False, "error": err}
     res = apply(rep, x)
     if res.get("dup"):
@@ -533,7 +570,7 @@ def report_view(r):
     elif r.get("file_path") and not r.get("read_at") and not r.get("rx_booking"):
         out += (f'<div class="card rr-reading" id="rdwait" data-rid="{r["id"]}"><p>⏳ <span>Reading your paper…</span></p>'
                 '<p class="muted sm">The app types it out, names it and dates it as written, and adds its medicines to your reminders. '
-                'This can take up to a minute.</p></div>' + READ_JS)
+                'This can take up to two minutes.</p></div>' + READ_JS)
     return out
 
 
@@ -556,21 +593,26 @@ def old_papers(rows):
     return (f'<div class="rr-reading" id="oldpp" data-ids="{",".join(str(i) for i in todo)}"><p>⏳ <span>Typing your saved papers onto the new pad…</span> '
             f'<b id="oldn">0</b> / <b id="oldtot">{len(todo)}</b></p></div>'
             """<script>(function(){var w=document.getElementById('oldpp');if(!w)return;var now=Date.now(),ls=window.localStorage,
-ids=w.dataset.ids.split(',').filter(function(i){try{return now-(+ls.getItem('akold-'+i)||0)>864e5;}catch(e){return true;}}),k=0,any=false;
+ids=w.dataset.ids.split(',').filter(function(i){try{return now-(+ls.getItem('akold2-'+i)||0)>864e5;}catch(e){return true;}}),k=0,any=false;
 /* a paper the AI could not read now is tried again only the next day, not on every visit */
 if(!ids.length){w.hidden=true;return;}var tot=document.getElementById('oldtot');if(tot)tot.textContent=ids.length;
 function next(){if(k>=ids.length){if(any)location.reload();else w.hidden=true;return;}
-try{ls.setItem('akold-'+ids[k],String(now));}catch(e){}
+try{ls.setItem('akold2-'+ids[k],String(now));}catch(e){}
 fetch('/api/reports/'+ids[k]+'/read',{method:'POST',credentials:'same-origin'}).then(function(r){return r.json();}).then(function(j){if(j&&j.ok)any=true;})
 .catch(function(){}).then(function(){k++;var n=document.getElementById('oldn');if(n)n.textContent=k;next();});}
 next();})();</script>""")
 
 
-READ_JS = """<script>(function(){var w=document.getElementById('rdwait');if(!w)return;
-fetch('/api/reports/'+w.dataset.rid+'/read',{method:'POST',credentials:'same-origin'}).then(function(r){return r.json()}).then(function(j){
+READ_JS = """<script>(function(){var w=document.getElementById('rdwait');if(!w)return;var tries=0;
+function T(s){return window.AKT?AKT(s):s;}
+function fail(){w.innerHTML='<p class="muted sm">'+T('The paper could not be read right now. The app tries again the next time you open this page.')+'</p>'
++'<button type="button" class="btn ghost sm" id="rdagain">'+T('Try again now')+'</button>';
+document.getElementById('rdagain').onclick=function(){location.reload();};}
+function go(){tries++;fetch('/api/reports/'+w.dataset.rid+'/read',{method:'POST',credentials:'same-origin'}).then(function(r){return r.json()}).then(function(j){
 if(j.go){location.href=j.go;return;}if(j.agree){location.href='/ai-agree?next='+encodeURIComponent(location.pathname);return;}
-w.innerHTML='<p class="muted sm">'+(window.AKT?AKT('The paper could not be read right now. The app tries again the next time you open this page.'):'The paper could not be read right now. The app tries again the next time you open this page.')+'</p>';
-}).catch(function(){w.hidden=true;});})();</script>"""
+if(j.busy&&tries<12){setTimeout(go,15000);return;}  /* the same paper is being read on another open page: wait for it */
+fail();}).catch(function(){if(tries<2)setTimeout(go,5000);else fail();});}
+go();})();</script>"""
 
 ATTACH = ('<div class="attach"><label class="btn ghost sm" for="afile">📎 <span>Attach a photo or PDF</span></label>'
           '<input id="afile" name="file" type="file" accept="image/*,application/pdf" data-shrink hidden>'
@@ -611,11 +653,11 @@ HI_PAIRS = (
     ("This paper is already in My reports.", "यह पर्चा पहले से मेरी रिपोर्ट में है।"),
     ("Saved in My reports:", "मेरी रिपोर्ट में सेव किया:"),
     ("Reading your paper…", "आपका पर्चा पढ़ा जा रहा है…"),
-    ("The app types it out, names it and dates it as written, and adds its medicines to your reminders. This can take up to a minute.",
-     "ऐप इसे टाइप करता है, उस पर लिखा नाम और तारीख लगाता है, और इसकी दवाइयाँ आपके रिमाइंडर में जोड़ता है। इसमें एक मिनट तक लग सकता है।"),
+    ("The app types it out, names it and dates it as written, and adds its medicines to your reminders. This can take up to two minutes.",
+     "ऐप इसे टाइप करता है, उस पर लिखा नाम और तारीख लगाता है, और इसकी दवाइयाँ आपके रिमाइंडर में जोड़ता है। इसमें दो मिनट तक लग सकते हैं।"),
     ("The paper could not be read right now. The app tries again the next time you open this page.",
      "अभी पर्चा पढ़ा नहीं जा सका। अगली बार यह पेज खोलने पर ऐप फिर से कोशिश करेगा।"),
-    ("Attach a photo or PDF", "फ़ोटो या PDF लगाएँ"),
+    ("Attach a photo or PDF", "फ़ोटो या PDF लगाएँ"), ("Try again now", "अभी फिर से कोशिश करें"),
     ("A report or prescription you attach is read with your question and saved in My reports with the date and name written on it. Your doctors at AK Healthcare can see it too; to keep it only for yourself, untick that on the report. The same paper is not saved twice.",
      "आप जो रिपोर्ट या पर्चा लगाते हैं, वह आपके सवाल के साथ पढ़ा जाता है और उस पर लिखी तारीख और नाम के साथ मेरी रिपोर्ट में सेव हो जाता है। एके हेल्थकेयर के आपके डॉक्टर भी इसे देख सकते हैं; इसे सिर्फ़ अपने लिए रखना हो तो रिपोर्ट पर वह टिक हटा दें। एक ही पर्चा दो बार सेव नहीं होता।"),
     ("Your privacy stays with you", "आपकी प्राइवेसी आपके पास रहेगी"),
