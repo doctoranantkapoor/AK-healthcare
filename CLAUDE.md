@@ -583,14 +583,37 @@ technical jargon in progress messages (the owner could not follow "the booking r
   prescription itself, never from the AI. `clean()` checks each sentence with `ak_ai.unsafe` (the paper's own names are
   allowed; group words like "antibiotic" are fine): any sentence that adds a medicine, a supplement or a dose, or says
   stop/skip/change, is replaced; a "how" line that says to change something becomes "Take it exactly as written on the
-  paper." Fixed cards (not AI): "🏪 Where to get these medicines" (any licensed medical store with the prescription, same
-  name and strength, another brand only if the pharmacist or doctor says it is the same, expiry, bill, antibiotics only
-  with a prescription, Find a medicine shop near me → /shops) and "Your doctor decides your medicines" (keep taking them
-  as written, ask the doctor before any change, 108). Photos also say the AI can misread handwriting. AI agreement first
-  (`agreed()`), `AI_NOTE` under the answer. Nothing is stored: **no database change**.
-- Test: `tests/test_readrx.py` (38: own report only, the photo is sent, the filter removes an added vitamin and "stop
-  Azithromycin", the clinic's prescription keeps its own names, Hindi scan). The harness fakes the AI answer
-  (system prompt starting "REPORT READER") and serves report files (`/storage/v1/object/authenticated/reports/…`).
+  paper." Fixed card "Your doctor decides your medicines" (keep taking them as written, ask the doctor before any change,
+  108). Photos also say the AI can misread handwriting. AI agreement first (`agreed()`), `AI_NOTE` under the answer.
+  Nothing is stored: **no database change**.
+- **Owner 2026-12-28: "AI prescription sahi se read nahi kar raha" + only places written on the prescription**
+  (Hindi: tell how to do everything written and where to go; show where a place is only if it is on the prescription
+  itself, "किसी और कंपनी या जगह का नहीं बताना"; if the paper names a medicine shop, "ये मेडिसिन आप ये शॉप से ले सकते हो,
+  एक बार कॉल करके कंफर्म कर लेना"). Built the same day:
+  - Reading: `READ_MODELS` = gemini-pro-latest → gemini-2.5-pro → gemini-2.5-flash → gemini-flash-latest (the strongest
+    model reads handwriting best), thinking 4096, 16,000 output tokens (4,000 used to cut long Hindi answers off and
+    break the JSON), up to ~2 minutes (Vercel allows 300 s). `ak_ai.gemini_parts` now takes `models/think/wait/each`
+    and tries the next model when an answer is empty or cut off. The prompt lists Indian prescription short forms and
+    dose patterns (Rx, C/o, O/E, Adv, 1-0-1, 0-0-1, ½, x 5d, BD, TDS, HS, SOS, AC/PC, Hindi lines). A wait line shows
+    after the tap ("Reading your paper carefully. This can take up to a minute.").
+  - **✅ What to do**: the paper's steps in order (a step that brings in another medicine or supplement, or says stop/
+    skip/change, is dropped). For the clinic's own prescription the steps come from the prescription itself
+    (`clinic_steps`), never from the AI.
+  - **Places: only what is printed or written on the paper** (prompt rule + `places_of`): name, address, phone, kind,
+    why. A medical store on the paper goes in "🏪 Where to get these medicines" with "Your paper names this medical
+    store. You can get these medicines there. Call them once to check that they have them." + 📞 Call (only a number
+    written on the paper) + 📍 Map (Google Maps search of the written name + address; **no map when no address is
+    written**, a name alone could be any shop). Without a store: "Your paper does not name a medical store. Ask the
+    clinic or the doctor who wrote it where to get these medicines." Other places: "📍 Places written on your paper"
+    ("Only places written on your paper are shown here."). **No "Find a medicine shop near me", no "any licensed
+    medical store" on this page.** The clinic's own prescription: Kapoor Clinic with its map (`clinic_place`).
+  - The doctors' personal numbers (PRIVATE_PHONES) printed on the clinic's paper pad are removed from every line
+    (`hide_private`) and never get a Call button.
+- Test: `tests/test_readrx.py` (51: own report only, the photo is sent, the strongest model first with room to think,
+  the filter removes an added vitamin and "stop Azithromycin", what to do, the store with Call and Map, no other shop,
+  no map without an address, private numbers hidden, a cut-off answer tries the next model, the clinic's prescription
+  keeps its own names, steps and place, Hindi scan). The harness fakes the AI answer (system prompt starting "REPORT
+  READER"; "CUTOFF" in the notes cuts off the Pro answer; `/fake/read-models`) and serves report files.
 
 ## Health check for the family, Call 108 first, body map in Hindi (improvement run 2026-12-28 2:43 AM; ideas from Ada, Symptomate, NHS 111 online) — `ak_symcheck.py`
 - **/check "Who is this for?"** (`who_field`): Me (age from `profiles.birth_date`), each My family member

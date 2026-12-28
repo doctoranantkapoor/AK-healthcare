@@ -213,9 +213,14 @@ _AP.fetch_rates = lambda: {"USD": 0.0108, "RUB": 0.897, "NPR": 1.6, "AED": 0.039
 def _holds(b, n_):
     """mirrors busy_times/bookings_no_clash: an unpaid booking holds its time for 30 minutes"""
     return b["status"] != "cancelled" and (b["status"] != "awaiting_payment" or datetime.fromisoformat(b["created_at"]) > n_ - timedelta(minutes=30))
+def _seed(b):
+    """the fake's starting bookings (ids 1-6) sit at times counted from when the fake started (now + 2 hours ...), so at
+    some hours of the day they fell within 15 minutes of one of the 10 booking times and the booking tests failed
+    (28 Dec, 9 AM). They don't take a time from the booking tests; bookings the tests make still do."""
+    return b["id"] < 7
 def _clash(doctor, at, me_id=None):
     n_, t = NOW(), datetime.fromisoformat(at)
-    return any(b["doctor"] == doctor and b["id"] != me_id and _holds(b, n_)
+    return any(b["doctor"] == doctor and b["id"] != me_id and _holds(b, n_) and not _seed(b)
                and abs(datetime.fromisoformat(b["starts_at"]) - t) < timedelta(minutes=15) for b in S["bookings"].values())
 CLASH = "That time is already booked. Please pick another time."
 FAR = "You can book only today, tomorrow or the day after."
@@ -281,7 +286,7 @@ def rpc(fn, a, u):
         n_ = NOW()
         S.setdefault("busy_calls", []).append(a.get("p_except"))
         return [{"doctor": b["doctor"], "starts_at": b["starts_at"]} for b in sorted(S["bookings"].values(), key=lambda b: b["starts_at"])
-                if _holds(b, n_) and b["id"] != a.get("p_except")
+                if _holds(b, n_) and b["id"] != a.get("p_except") and not _seed(b)
                 and n_ - timedelta(minutes=15) < datetime.fromisoformat(b["starts_at"]) < n_ + timedelta(days=92)]
     if fn == "doctor_stars":  # like the SQL: only each doctor's average and number of ratings, never who or what
         agg = {}
