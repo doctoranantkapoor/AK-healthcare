@@ -25,7 +25,7 @@ def s(w=None, hi=False):
 
 
 p1, p2, o1 = s("tok-p1"), s("tok-p2"), s("tok-o1")
-txt = lambda h: re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", h, flags=re.S))))
+txt = lambda h: re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"</?span[^>]*>", "", re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", h, flags=re.S)))))
 JPG = lambda tag, n=0: b"\xff\xd8\xff\xe0" + b"\x00" * 40 + f"PAPER:{tag}".encode() + b"#%d" % n + b"\xff\xd9"
 reads = lambda: requests.get(B + "/fake/paper-reads").json()
 PRIV = ("9415232231", "94152 32231", "9415147508", "94151 47508", "doctorsiddharthkapoor@gmail.com")

@@ -450,7 +450,7 @@ def teeth_page():
         '<label class="btn ghost" style="cursor:pointer">Choose photos<input type="file" accept="image/*" multiple id="tfile" hidden></label></div>'
         '<label>Anything that bothers you? (optional)<input id="tnote" maxlength="300" placeholder="For example: pain on the lower left with cold water"></label>'
         '<button class="btn" id="tgo" type="button" disabled>Check my teeth</button>'
-        '<div class="muted sm">Your photos are sent to Google Gemini to look at. They are saved only if you send them to Dr. Siddharth Kapoor.</div></div>'
+        '<div class="muted sm">Your photos are sent to our AI service to look at. They are saved only if you send them to Dr. Siddharth Kapoor.</div></div>'
         '<div id="tres"></div>'
         '<p class="muted sm">This is not a diagnosis. For bad pain, a swollen face or bleeding that does not stop, see a dentist today or call 108.</p>'
     )

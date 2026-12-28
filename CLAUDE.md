@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`), `test_rxfull` (+ `rxfull_pw.js`), `test_papers`, `test_voice` (+ `voice_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
   ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
   repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
@@ -585,6 +585,100 @@ technical jargon in progress messages (the owner could not follow "the booking r
   "Please explain my prescription in simple words." `tests/test_readrx.py` was deleted.
 - **Rule from now on: never build a second page that does what an existing feature already does** (check Find
   anything and the hubs first). The harness still has the unused "REPORT READER" fake answer.
+
+## The full prescription (owner 2026-12-28) — `ak_rxfmt.py`, `ak_pad.py`, `ak_visit.py`, migration `20261228130000_prescription_details`
+- Owner (Hindi): every owner prints, patients print and share with family, an Apollo-level format, the prescription in
+  the video call, Dr. Siddharth's pad with the dental chair as its watermark, Share sends the whole prescription as a
+  PDF, and "when the doctor sends it, put the medicines in the patient's app even if they never open it".
+- The writer has the doctor's readings (age, sex, weight, height, BP, pulse, temperature, SpO₂, sugar) and allergy
+  (`visit_notes.details`, checked by `rx_details_ok`); medicines show as a table with the Indian code (1 - 0 - 1), the
+  generic name and "till <date>". Dr. Anil's prescriptions use the Kapoor Clinic pad, Dr. Siddharth's the Kapoor Dental
+  Clinic pad (`ak_pad.dental_sheet`, dental chair watermark `public/pads/sid-chair.webp`; his mobile and email are left
+  off). A QR code (tappable on the phone) opens `/rx/check/<signed token>`: a public page that says the prescription is
+  real (doctor, date, RX number, the patient's initials only). One **📤 Share PDF** button (`RXPDF_JS`, html2canvas in
+  `public/js/`, the phone's share sheet or a download) + **🖨️ Print** (1 or 2 A4 pages). The doctor's call screen has
+  a 📝 Prescription button that opens the writer inside the call.
+- **The database does the adding** (trigger `visit_notes_to_app`, so it works with the app closed): the readings go
+  into My readings, the allergy into the profile, the medicines into My medicines with reminders (`medicines.rx_booking`,
+  `until`; `due_doses` stops a finished course), and `rx_report_sync()` puts the prescription in **My reports** (title
+  "Prescription: <diagnosis>", the visit's date, the whole text in the notes, one row per booking via
+  `reports.rx_booking`, updated when the doctor changes it, `shared = false`). Patients can't create or move such a row
+  (`reports_rx_insert`, `reports_guard`). In My reports it says "From the clinic" and opens `/notes/<booking>`.
+- Duplicates removed (owner: "don't keep any duplicate thing"): the second "how to take" timetable (the table says it),
+  Save PDF (Share PDF saves it on phones without a share sheet), the "Tests to do" line of the Added card, and the
+  patients' separate prescription list: `/notes` sends patients to My reports (owners keep it), and the "Doctor's
+  prescription" rows on the Doctor hub and My records are gone (the five My health pages now have 27 rows; the
+  Doctor tab 10). The next follow-up shows
+  on My reports (`ak_visit.followup_card`).
+- Test: `tests/test_rxfull.py` (51, incl. `rxfull_pw.js`: Share PDF on a phone without a share sheet, 360 px phone,
+  print pages, Hindi).
+
+## Papers saved in My reports by themselves (owner 2026-12-28) — `ak_papers.py`, same migration
+- Owner (Hindi): a paper is saved by itself with the date on it and a title saying what it is; the same paper is never
+  saved twice ("look at everything written, not only the date"); Ask AI gets an attachment button and a medical paper
+  sent there is saved too; nothing from a prescription needs the patient's permission; a photo of Dr. Anil's paper is
+  typed onto his pad, Dr. Siddharth's (or Dr. Chandni's) onto the dental pad; a paper from any other doctor or place
+  goes on an **AK Healthcare pad** with that doctor and place, and **never shows Anil Kapoor, Siddharth Kapoor or
+  Chandni Kapoor**.
+- My reports: the title is optional. After saving, the report page reads the photo by itself (`READ_JS` →
+  `POST /api/reports/<id>/read`, Gemini `gemini-2.5-pro` first, "copy only, never add"): title "Prescription: Fever and
+  cough" / "Blood test: Thyroid test", the paper's date, the doctor. Then `apply()`: not medical → nothing; the same
+  paper (same file hash, the same content key over date, doctor, place, complaint, diagnosis, tests, advice, medicines
+  and lines, or the same RX number) → the copy is deleted and the page says "This paper is already in My reports";
+  otherwise the typed copy is stored with `report_rx_put()` (server secret, own report only, `reports.rx_data` + `pad`)
+  and, for the patient's own paper, medicines (not unclear lines, not ended courses, not names already listed; a paper
+  for someone else adds "For <name>"), readings ("Paper · <doctor>") and allergies are added at once. The page shows
+  "✓ Added to your app", the pad (`pad_html`: anil / sid → the clinic pads with "Typed by the app from your photo of the
+  paper …", else `ak_sheet()`), Print and Share PDF, and the photo folded under "See the photo of the paper".
+- The AK Healthcare pad: "AK Healthcare · Typed copy of your paper", the other doctor, qualifications and place, patient,
+  date, vitals, allergy, complaint, diagnosis, medicines, tests, advice, "Written on the paper" lines, the typed-copy note,
+  "This typed copy is not valid for medico-legal purposes.", and the place + address + Google Maps only when the paper
+  gives an address. Our doctors' names are scrubbed (`OURS`, `scrub()`; a line like "Referred by Dr. Anil Kapoor" is
+  dropped).
+- Ask AI: 📎 Attach a paper (`ATTACH`, shrunk in the browser); the AI answers about it and `save_attached()` saves a new
+  medical paper the same way ("📁 Saved in My reports: …" under the answer); a paper already there is not saved again.
+- DB: `reports.file_hash`, `content_key`, `rx_data`, `pad`, `read_at`; `medicines.from_report` (cleared when the paper
+  is deleted). The SQL was run on a local Postgres copy first.
+- Test: `tests/test_papers.py` (55; the harness answers "PAPER CHECK" from a `PAPER:<tag>` marker in the fake photo:
+  anil, sid, other (a lab), otherrx (another doctor's prescription for Ramesh), xray, rash).
+- **Old papers** (owner: "जितने भी पुराने प्रिस्क्रिप्शंस ... नए तरीके में चेंज कर दो"): a paper saved before this
+  (a file, no `read_at`, not a clinic prescription) is typed onto the new pad by itself when the patient opens My reports
+  (`old_papers()`: up to 10 a visit, one at a time through `/api/reports/<id>/read`, "Typing your saved papers onto the
+  new pad… N / M", then the page reloads; only after the AI agreement; a paper the AI could not read is tried again
+  only the next day on that phone, localStorage `akold-<id>`). A copy that turns out to be the same paper as
+  another is removed, like a new one. The clinic's own prescriptions changed with the migration (`rx_report_sync`).
+- Report titles keep the kind word in its own `<span>` (`title_html()`: "पर्चा: Fever and cough" in Hindi); the
+  report list shows the paper's date as "Mon 28 Dec 2026" (it said "2026-12-28").
+
+## Ask AI about a prescription, the loud voice, the AI's name hidden (owner 2026-12-28) — `ak_voice.py`, `ak_visit.py`, `ak_app.py`
+- Owner (Hindi, with a screenshot of the prescription page): "एक ऑप्शन आना चाहिए आस्क द एआई। और कुछ लोगों को कम
+  सुनाई पड़ता है, इसलिए एआई को लाउड होना चाहिए।" The patient's prescription page has **Ask AI about this prescription**
+  (`/helper?rx=<booking>`: its My reports row is picked, the question is "Please explain my prescription in simple
+  words.", and the whole prescription goes to the AI as text). `/notes/<id>/read` now opens the same.
+- **Loud, slow voice**: Listen under an Ask AI answer asks `POST /api/speak` (the answer + its HMAC `data-vs`, part
+  number) for real speech: Gemini TTS (`MODELS`: 2.5 flash TTS, 3.1 flash TTS, 2.5 pro TTS; voice Kore; "Say slowly and
+  very clearly, in a loud, warm and kind voice"), in parts of ≤420 letters cut at sentence ends, returned as WAV, played
+  back to back through Web Audio with gain 2.8 and a limiter (DynamicsCompressor), so it is louder at the same phone
+  volume without crackling. The phone's own voice can't go above volume 1.0, so it is only the fallback (full volume,
+  rate 0.85) when the AI voice fails. The route reads only the app's own (filtered) answers; nothing is stored.
+  "🔊 Loud, slow voice. Turn up your phone's volume too."
+- **The AI company's name is not shown** (owner: "किसी को बताओ मत कि आस्क एआई कौन से एआई से ये सब पूछता है", then "जो
+  बेस्ट एआई रहेगा उसे चूज़ कर लो, पर उसका नाम मत दिखाओ"): every "Google Gemini" on screen became "our AI service"
+  (Hindi "हमारी एआई सेवा"); the Privacy page says "an outside AI service that the app uses" (honest, no name).
+  The owner then asked the Privacy page to say only "your privacy stays with you": it is now headed **"Your privacy
+  stays with you"** with that line first, but the one line about the outside AI service stays (India's DPDP Act notice
+  and Apple's App Store rule 5.1.2(i) need apps to say when personal data goes to an outside AI); the owner was told.
+- **Owners see patients' prescriptions** (owner, same evening): owners already open and print every clinic prescription
+  (`/notes` "Clinic prescriptions"); a paper saved from Ask AI is now shared with the clinic's doctors like a My
+  reports upload (`shared: True`; it shows on /reports/all "Patient reports" and on /manage), and Ask AI says so
+  before attaching. The patient can still untick it on the report to keep it private. The
+  best AI we can use is kept (it reads handwriting and Hindi best and costs nothing more). We never used ChatGPT. Our
+  own AI would need a rented GPU server (₹40,000–1,00,000 a month) and would answer and read worse: not built.
+- Same day: `ak_ai.unsafe()` now also replaces a sentence that gives a dose next to the patient's own medicine unless
+  it is that medicine's own dose ("Take paracetamol 500 mg" when the doctor wrote 650 mg), because prescriptions now
+  fill the medicine list by themselves.
+- Test: `tests/test_voice.py` (43, incl. `voice_pw.js` in Chromium: the loud voice with gain and limiter, the phone's
+  voice when the AI voice fails, Hindi words).
 
 ## Health check for the family, Call 108 first, body map in Hindi (improvement run 2026-12-28 2:43 AM; ideas from Ada, Symptomate, NHS 111 online) — `ak_symcheck.py`
 - **/check "Who is this for?"** (`who_field`): Me (age from `profiles.birth_date`), each My family member
@@ -1390,8 +1484,9 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
     the My health tab stays lit): Every day `daily` (readings, sugar, medicines, water, food), Body and mind `body`
     (check-in, sleep, walking, calm breathing, periods), Something wrong? `unwell` (smart health check, My health checks,
     tap where it hurts, teeth photo check, medicine shop), Check yourself `tests` (BMI, diabetes risk, mood check), My
-    records `records` (report for my doctor, reports, doctor's prescription, vaccines, ABHA, insurance, emergency card,
-    health plan, AI insights, download my data). 28 rows over the five pages (since 2026-12-28); `tests/test_organized.py` checks nothing is lost. A new health
+    records `records` (report for my doctor, reports (the clinic's prescriptions are in it), vaccines, ABHA, insurance, emergency card,
+    health plan, AI insights, download my data). 27 rows over the five pages (since the evening of 2026-12-28: the
+    prescription list went into My reports); `tests/test_organized.py` checks nothing is lost. A new health
     feature goes into one of these groups, not onto /health itself.
   - **Bottom menu stays at 5 tabs** (owner offered more tabs on 2026-12-07; declined for now): phone guidelines say
     3–5, and a 6th tab doesn't fit with Hindi labels or Extra large text. Split a crowded hub into sub-pages instead.
@@ -1474,7 +1569,8 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   20261214170000_medicine_alarm_name, 20261215090000_scan_bookings_clinic_settings, 20261215110000_visit_will_come,
   20261215130000_pay_later_cash_and_phone (in Supabase the last two, plus the `scan_bookings_guard()` revoke from
   20261215090000, were applied together on 2026-12-15 as one migration `will_come_pay_later_cash`), then
-  20261227120000_owners_write_rx_sunday_closed, 20261228090000_health_check_history.
+  20261227120000_owners_write_rx_sunday_closed, 20261228090000_health_check_history,
+  20261228130000_prescription_details.
 - **Feedback goes to Chandni Kapoor (owner 2026-12-07: "all the feedbacks and all the problems")**: every message on
   /feedback (problems, ideas, praise, contact and payment questions) pushes "📝 <kind>" + sender + first 110 characters
   to `A.FEEDBACK_TO` = chandnikapoor.mbd@gmail.com (`fb_alert()`; arrives only on phones where she turned on

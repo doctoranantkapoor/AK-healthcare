@@ -464,7 +464,8 @@ def save_attached(data, mime, x):
     kind, other = KIND.get(k, ("other", None))
     path = A.store_file(data, mime)
     row = {"patient_name": g.user.get("name") or None, "kind": kind, "kind_other": other, "title": title(k, x.get("about"), "Medical paper"),
-           "notes": "Saved from Ask AI.", "shared": False, "file_path": path, "file_type": mime, "file_hash": file_hash(data)}
+           "notes": "Saved from Ask AI.", "shared": True,  # like My reports: the clinic can see it (owner 2026-12-28)
+           "file_path": path, "file_type": mime, "file_hash": file_hash(data)}
     try:
         rows = A.db("POST", "reports", body=row, prefer="return=representation")
     except A.Fail:
@@ -536,6 +537,35 @@ def report_view(r):
     return out
 
 
+def title_html(t):
+    """A paper's title with its kind word in its own <span>, so Hindi users read "पर्चा: Fever and cough"."""
+    t = str(t or "")
+    for w in sorted(set(WORD.values()), key=len, reverse=True):
+        if t.startswith(w + ": "):
+            return f"<span>{A.esc(w)}</span>: {A.esc(t[len(w) + 2:])}"
+    return A.esc(t)
+
+
+def old_papers(rows):
+    """Papers saved before 28 Dec 2026 are typed onto the new pads by themselves when the patient opens My reports
+    (owner 2026-12-28: "जितने भी पुराने प्रिस्क्रिप्शंस ... सबको नए तरीके में चेंज कर दो"). One at a time, up to 10 a visit."""
+    import ak_ai  # noqa: PLC0415
+    todo = [r["id"] for r in rows if r.get("file_path") and not r.get("read_at") and not r.get("rx_booking")][:10]
+    if not todo or not ak_ai.agreed():
+        return ""
+    return (f'<div class="rr-reading" id="oldpp" data-ids="{",".join(str(i) for i in todo)}"><p>⏳ <span>Typing your saved papers onto the new pad…</span> '
+            f'<b id="oldn">0</b> / <b id="oldtot">{len(todo)}</b></p></div>'
+            """<script>(function(){var w=document.getElementById('oldpp');if(!w)return;var now=Date.now(),ls=window.localStorage,
+ids=w.dataset.ids.split(',').filter(function(i){try{return now-(+ls.getItem('akold-'+i)||0)>864e5;}catch(e){return true;}}),k=0,any=false;
+/* a paper the AI could not read now is tried again only the next day, not on every visit */
+if(!ids.length){w.hidden=true;return;}var tot=document.getElementById('oldtot');if(tot)tot.textContent=ids.length;
+function next(){if(k>=ids.length){if(any)location.reload();else w.hidden=true;return;}
+try{ls.setItem('akold-'+ids[k],String(now));}catch(e){}
+fetch('/api/reports/'+ids[k]+'/read',{method:'POST',credentials:'same-origin'}).then(function(r){return r.json();}).then(function(j){if(j&&j.ok)any=true;})
+.catch(function(){}).then(function(){k++;var n=document.getElementById('oldn');if(n)n.textContent=k;next();});}
+next();})();</script>""")
+
+
 READ_JS = """<script>(function(){var w=document.getElementById('rdwait');if(!w)return;
 fetch('/api/reports/'+w.dataset.rid+'/read',{method:'POST',credentials:'same-origin'}).then(function(r){return r.json()}).then(function(j){
 if(j.go){location.href=j.go;return;}if(j.agree){location.href='/ai-agree?next='+encodeURIComponent(location.pathname);return;}
@@ -547,7 +577,8 @@ ATTACH = ('<div class="attach"><label class="btn ghost sm" for="afile">📎 <spa
           '<span class="muted sm" id="aname"></span>'
           '<button type="button" class="btn ghost sm" id="aclear" hidden aria-label="Remove the file">✕</button></div>'
           '<div class="muted sm">A report or prescription you attach is read with your question and saved in My reports with '
-          'the date and name written on it (only you can see it). The same paper is not saved twice.</div>')
+          'the date and name written on it. Your doctors at AK Healthcare can see it too; to keep it only for yourself, untick '
+          'that on the report. The same paper is not saved twice.</div>')
 ATTACH_JS = """<script>(function(){var i=document.getElementById('afile'),n=document.getElementById('aname'),c=document.getElementById('aclear');
 if(!i)return;function show(){var f=i.files&&i.files[0];n.textContent=f?('📎 '+f.name):'';c.hidden=!f;}
 i.addEventListener('change',function(){setTimeout(show,60);});c.onclick=function(){i.value='';show();};
@@ -563,6 +594,9 @@ A.CSS_PARTS.append(
     "@media(max-width:520px){.akpad .rx-doc{text-align:left;flex-basis:100%}}")
 
 HI_PAIRS = (
+    ("34 years", "34 साल"),
+    ("Leave it empty: the app names it from the paper", "खाली छोड़ दें: ऐप पर्चे से नाम रख देगा"),
+    ("Typing your saved papers onto the new pad…", "आपके सेव किए पर्चे नए पैड पर टाइप हो रहे हैं…"),
     ("This typed copy is not valid for medico-legal purposes.", "यह टाइप की हुई कॉपी मेडिको-लीगल (कानूनी) काम के लिए मान्य नहीं है।"),
     ("Typed by the app from your photo of the paper.", "ऐप ने आपके पर्चे की फ़ोटो से यह टाइप किया है।"),
     ("The paper is the real one. If anything here is different from the paper, follow the paper and ask the doctor who wrote it.",
@@ -582,10 +616,20 @@ HI_PAIRS = (
     ("The paper could not be read right now. The app tries again the next time you open this page.",
      "अभी पर्चा पढ़ा नहीं जा सका। अगली बार यह पेज खोलने पर ऐप फिर से कोशिश करेगा।"),
     ("Attach a photo or PDF", "फ़ोटो या PDF लगाएँ"),
-    ("A report or prescription you attach is read with your question and saved in My reports with the date and name written on it (only you can see it). The same paper is not saved twice.",
-     "आप जो रिपोर्ट या पर्चा लगाते हैं, वह आपके सवाल के साथ पढ़ा जाता है और उस पर लिखी तारीख और नाम के साथ मेरी रिपोर्ट में सेव हो जाता है (सिर्फ़ आप देख सकते हैं)। एक ही पर्चा दो बार सेव नहीं होता।"),
+    ("A report or prescription you attach is read with your question and saved in My reports with the date and name written on it. Your doctors at AK Healthcare can see it too; to keep it only for yourself, untick that on the report. The same paper is not saved twice.",
+     "आप जो रिपोर्ट या पर्चा लगाते हैं, वह आपके सवाल के साथ पढ़ा जाता है और उस पर लिखी तारीख और नाम के साथ मेरी रिपोर्ट में सेव हो जाता है। एके हेल्थकेयर के आपके डॉक्टर भी इसे देख सकते हैं; इसे सिर्फ़ अपने लिए रखना हो तो रिपोर्ट पर वह टिक हटा दें। एक ही पर्चा दो बार सेव नहीं होता।"),
+    ("Your privacy stays with you", "आपकी प्राइवेसी आपके पास रहेगी"),
+    ("Your privacy stays with you. Your records are yours: no ads, nothing sold, and no other patient can see them. This is what happens to your information, in plain words.",
+     "आपकी प्राइवेसी आपके पास रहेगी। आपके रिकॉर्ड आपके हैं: कोई विज्ञापन नहीं, कुछ बेचा नहीं जाता, और कोई दूसरा मरीज़ इन्हें नहीं देख सकता। आपकी जानकारी के साथ क्या होता है, आसान शब्दों में:"),
     ("See the photo of the paper", "पर्चे की फ़ोटो देखें"), ("From the clinic", "क्लिनिक से"),
     ("Lab test", "लैब जाँच"), ("Scan", "स्कैन"), ("Medical paper", "डॉक्टर का कागज़"), ("Saved from Ask AI.", "Ask AI से सेव किया।"),
+    ("Prescriptions, X-rays, scans and test reports", "पर्चे, एक्स-रे, स्कैन और टेस्ट रिपोर्ट"),
+    ("Title (optional)", "नाम (चाहें तो)"),
+    ("The app reads your paper, names it and dates it as written on it, and adds the medicines of a prescription to your reminders. The same paper is not saved twice.",
+     "ऐप आपका पर्चा पढ़ता है, उस पर लिखे नाम और तारीख से उसे सेव करता है, और पर्चे की दवाइयाँ आपके रिमाइंडर में जोड़ देता है। एक ही पर्चा दो बार सेव नहीं होता।"),
+    ("Saved in My reports.", "मेरी रिपोर्ट में सेव हो गया।"),
+    ("Follow-up due", "फ़ॉलो-अप की तारीख"),
+    ("This paper is already in My reports:", "यह पर्चा पहले से मेरी रिपोर्ट में है:"),
 )
 
 

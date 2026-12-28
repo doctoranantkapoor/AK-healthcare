@@ -48,7 +48,7 @@ check("the patient's push is in Dr. Anil's name", len(new) == 1 and new[0]["titl
 
 # 2. the patient sees Dr. Anil's prescription, nothing about who typed it
 v = G(p1, "/notes/3").text
-check("patient: the prescription is Dr. Anil's", "Viral fever" in v and "Paracetamol 650 mg" in v and '<div class="pad">' in v)
+check("patient: the prescription is Dr. Anil's", "Viral fever" in v and "Paracetamol 650 mg" in v and '<div class="pad" id="rxsheet">' in v)
 check("patient: no 'Typed by'", "Typed by" not in v and "Chandni" not in v.replace("Dr. Chandni Kapoor", ""))
 check("patient: Dr. Anil's prescriptions list has it", "Dr. Anil Kapoor" in G(p1, "/notes").text)
 
@@ -72,7 +72,7 @@ check("after Dr. Anil's change: no 'Typed by' (he typed it)", "Viral fever, bett
 
 # 4. Dr. Siddharth's booking: written in his name, his usual sheet
 w = G(o4, "/notes/5/write").text
-check("Dr. Siddharth's booking: for Dr. Siddharth", "<span>You are writing for</span> Dr. Siddharth Kapoor." in w and "pad-form" not in w)
+check("Dr. Siddharth's booking: for Dr. Siddharth", "<span>You are writing for</span> Dr. Siddharth Kapoor." in w and "dpad-form" in w)
 n0 = len(pushes())
 P(o4, "/notes/5/write", {"diagnosis": "Tooth decay", "advice": "Warm salt water rinse."})
 new = [x for x in pushes()[n0:] if x.get("t") == "notes"]

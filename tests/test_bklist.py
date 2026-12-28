@@ -82,12 +82,12 @@ check("note_ids is safe when the database fails", L.note_ids("not-a-uuid'") == s
 
 # ---------------------------------------------------------------- My records
 rec = G(p1, "/health/records").text
-check("My health → My records: Doctor's prescription row (was Doctor's notes until 21 Dec)", 'href="/notes"' in rec and "Doctor's prescription" in rec)
-check("it sits right after My reports", 0 < rec.find('href="/reports"') < rec.find('href="/notes"'), (rec.find('href="/reports"'), rec.find('href="/notes"')))
+check("My health → My records: no separate prescription row; prescriptions are in My reports (owner 28 Dec: no duplicates)", 'href="/notes"' not in rec and 'href="/reports"' in rec)
+check("My reports says it holds prescriptions", "Prescriptions, X-rays, scans and test reports" in rec)
 acc = G(p1, "/account").text
 i_rec = acc.find('<div class="hsec">My records</div>')
-check("Me → My records: Doctor's notes row", i_rec > 0 and acc.find('href="/notes"', i_rec) > i_rec)
-check("Doctor tab still has it", 'href="/notes"' in G(p1, "/doctor").text or 'href="/notes"' in G(p1, "/visits").text)
+check("Me → My records: My reports, no separate prescription row", i_rec > 0 and acc.find('href="/reports"', i_rec) > i_rec and acc.find('href="/notes"', i_rec) < 0)
+check("patients' /notes opens My reports", G(p1, "/notes").headers.get("Location", "").endswith("/reports"))
 
 # ---------------------------------------------------------------- Hindi
 d = hidict()

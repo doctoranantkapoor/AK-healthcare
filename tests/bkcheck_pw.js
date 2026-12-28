@@ -31,13 +31,9 @@ const B = 'http://localhost:5056';
   R.seeAll = await p.locator('#hres .hmore[href^="/find?q=doctors"]').count() === 1;
   await p.locator('#hq').fill(''); await p.locator('#hq').dispatchEvent('input'); await p.waitForTimeout(200);
   R.hiddenEmpty = await p.locator('#hres').isHidden();
-  // 3. the prescription: Share (the doctor writes one first, on the server side, from test_bkcheck.py)
-  p = await mk('tok-p1');
-  await p.addInitScript(() => { navigator.share = o => { window.__shared = o; return Promise.resolve(); }; });
-  await p.goto(B + '/notes/5'); await tap(p, '#rxshare');
-  R.shared = await p.evaluate(() => window.__shared && window.__shared.text);
+  // 3. the prescription: the Share PDF button is tested in rxfull_pw.js (owner 2026-12-28: one Share PDF button)
   // 4. Hindi: no English left (patient and clinic data, medicine names, the website and numbers are allowed)
-  const allowed = /^(Test Patient|New Patient|Amoxicillin 500 mg|1 capsule|Tooth decay, lower molar|Warm salt water rinse after meals\.|akhealthcare\.site|RMEE2108430 · akhealthcare\.site|Full blood count|CBC.*|SMS.*|\(UTC\):?|UTC)$/;
+  const allowed = /^(Test Patient|New Patient|Private scan|(: )?Tooth decay, lower molar|Amoxicillin 500 mg|AMOXICILLIN.*|1 capsule|Tooth decay, lower molar|Warm salt water rinse after meals\.|akhealthcare\.site|RMEE2108430 · akhealthcare\.site|Full blood count|CBC.*|SMS.*|\(UTC\):?|UTC)$/;
   const scan = async (tok, path, prep) => {
     const q = await mk(tok, true); await q.goto(B + path); if (prep) await prep(q); await q.waitForTimeout(900);
     const left = await q.evaluate(() => { const out = []; const w = document.createTreeWalker(document.querySelector('main') || document.body, NodeFilter.SHOW_TEXT); let n;
@@ -45,7 +41,7 @@ const B = 'http://localhost:5056';
         if (t && /[A-Za-z]{3,}/.test(t) && !el.closest('script,style,code,option,[translate=no]')) out.push(t); }
       document.querySelectorAll('main input[placeholder],main textarea[placeholder]').forEach(e => { if (/[A-Za-z]{3,}/.test(e.placeholder)) out.push(e.placeholder); });
       return out; });
-    left.filter(t => !allowed.test(t) && /[A-Za-z]{3,}/.test(t.replace(/\b(SMS|CBC|ABHA|UPI|OPD)\b/g, ''))).forEach(t => R.hiLeft.push(path + ': ' + t.slice(0, 80)));
+    left.filter(t => !allowed.test(t) && /[A-Za-z]{3,}/.test(t.replace(/SpO₂/g, '').replace(/\b(SMS|CBC|ABHA|UPI|OPD|PDF|WhatsApp|mmHg|min|MRI|AK Healthcare)\b/g, ''))).forEach(t => R.hiLeft.push(path + ': ' + t.slice(0, 80)));
   };
   await scan('tok-p1', '/notes/5'); await scan('tok-o2', '/notes/5/write'); await scan('tok-p1', '/notes');
   await scan('tok-p1', '/visits?service=anil#book');

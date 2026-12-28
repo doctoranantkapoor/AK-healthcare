@@ -99,7 +99,7 @@ expect = {
     "/teeth": ("/health/unwell", "Something wrong?"), "/mind": ("/health/tests", "Check yourself"),
     "/reports": ("/health/records", "My records"), "/report": ("/health/records", "My records"),
     "/emergency-card": ("/health/records", "My records"), "/buddies": ("/meds", "My medicines"),
-    "/notes": ("/doctor", "Doctor"), "/chat": ("/doctor", "Doctor"), "/clinic": ("/doctor", "Doctor"),
+    "/chat": ("/doctor", "Doctor"), "/clinic": ("/doctor", "Doctor"),
     "/aftercare": ("/doctor", "Doctor"), "/aftercare/extraction": ("/aftercare", "Care at home after treatment"),
     "/articles": ("/doctor", "Doctor"), "/payments": ("/account", "Me"), "/family": ("/account", "Me"),
     "/help": ("/account", "Me"), "/install": ("/account", "Me"), "/account/delete": ("/account", "Me"),
@@ -143,7 +143,7 @@ d = G(p1, "/doctor").text
 i = d.find('<div class="hsec">Your visits</div>')
 dh = heads(d[i:])
 check("Doctor tab: 4 labelled groups", dh[:4] == ["Your visits", "Talk to your doctor", "At Kapoor Clinic", "Read and learn"], dh)
-check("Doctor tab: still the same 11 rows, My bookings first", hrefs(d[i:])[:1] == ["/visits"] and len(hrefs(d[i:])) == 11, hrefs(d[i:]))
+check("Doctor tab: 10 rows (the prescription list is in My reports since 28 Dec), My bookings first", hrefs(d[i:])[:1] == ["/visits"] and len(hrefs(d[i:])) == 10, hrefs(d[i:]))
 check("Doctor tab: the Book card and upcoming card are unchanged above the groups", 0 < d.find("docpick") < i or 0 < d.find("Book") < i)
 rc = G(p1, "/health/records").text
 check("My records: 3 labelled parts", heads(rc) == ["For your doctor", "Papers and IDs", "Plans and downloads"], heads(rc))

@@ -14,7 +14,7 @@ const B = 'http://localhost:5056';
   R.docs = (await p.textContent('.pad-docs')).trim();
   R.hiLeft = await p.evaluate(() => {
     const out = [], w = document.createTreeWalker(document.querySelector('.pad'), NodeFilter.SHOW_TEXT);
-    const keep = /Paracetamol|CBC|Test Patient|AK Healthcare|Rest at home|Fever and cough|Viral fever|1 tablet/;
+    const keep = /Paracetamol|PARACETAMOL|CBC|Test Patient|AK Healthcare|Rest at home|Fever and cough|Viral fever|1 tablet/;
     while (w.nextNode()) {
       const n = w.currentNode, t = n.textContent.trim(), el = n.parentElement;
       if (t && /[A-Za-z]{3,}/.test(t) && !el.closest('script,style,[translate=no]') && !keep.test(t)) out.push(t);

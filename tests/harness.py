@@ -1,5 +1,5 @@
 """Local test server: the real app with Supabase replaced by an in-memory fake that mirrors the SQL rules."""
-import json, os, re, secrets, sys
+import base64, json, os, re, secrets, sys
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -1171,6 +1171,17 @@ def fake_post(url, *a, **kw):
     if "generativelanguage" not in url:
         return _real_post(url, *a, **kw)
     body = kw.get("json") or {}
+    if "AUDIO" in str((body.get("generationConfig") or {}).get("responseModalities")):  # ak_voice: a short tone instead of a voice
+        import math, struct  # noqa: E401
+        txt = body["contents"][-1]["parts"][0]["text"]
+        S.setdefault("tts", []).append((url.split("/models/")[1].split(":")[0], txt))
+        if "gemini-2.5-flash-preview-tts" in url and S.get("tts_busy"):
+            r = R({"error": "busy"}); r.status_code = 503; r.ok = False; return r
+        pcm = b"".join(struct.pack("<h", int(9000 * math.sin(2 * math.pi * 440 * k / 24000))) for k in range(24000 // 4))
+        r = R({"candidates": [{"content": {"parts": [{"inlineData": {"mimeType": "audio/L16;codec=pcm;rate=24000",
+                                                                     "data": base64.b64encode(pcm).decode()}}]}}]})
+        r.status_code = 200; r.ok = True
+        return r
     GEMINI_SEEN.append(body)
     parts = body["contents"][-1]["parts"]
     prompt = " ".join(p.get("text", "") for p in parts)
@@ -1296,6 +1307,18 @@ if os.environ.get("DEMO_NAME"):  # sample patient name for store pictures and th
 def fake_shop_calls():
     return json.dumps(SHOP_CALLS)
 
+@A.app.post("/fake/med-age")
+def fake_med_age():
+    """Make a user's medicines older: {"who": "tok-p1", "days": 1} (test_medtoday: a medicine added today never says
+    "Not ticked yet" for a time before it was added, so the test ages them to check the chip)."""
+    from flask import request as rq
+    j = rq.get_json(force=True); u = USERS[j["who"]]
+    for m in S.get("meds", []):
+        if m.get("user_id") == u["id"]:
+            m["created_at"] = (NOW() - timedelta(days=int(j.get("days", 1)))).isoformat()
+    return {"ok": True}
+
+
 @A.app.post("/fake/pulse")
 def fake_pulse():
     """Seed past check-ins: {"who": "tok-p1", "days": [[days_ago, mood, score], ...]} (test_daily)."""
@@ -1415,6 +1438,12 @@ if os.environ.get("NEWF"):
     @A.app.get("/fake/reports")
     def fake_reports():  # test_papers: every report row as stored
         return __import__("flask").jsonify(S["reports"])
+
+    @A.app.route("/fake/tts", methods=["GET", "POST"])
+    def fake_tts():  # the texts the loud voice was asked to read; POST {"busy": 1} makes the first voice model busy
+        if request.method == "POST":
+            S["tts_busy"] = bool((request.get_json(silent=True) or {}).get("busy"))
+        return __import__("flask").jsonify([list(x) for x in S.get("tts", [])])
 
     @A.app.get("/fake/paper-reads")
     def fake_paper_reads():

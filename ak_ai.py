@@ -506,7 +506,17 @@ def unsafe(s, own=(), rx=False):
     if any(not _own_in(m.group(0), own) for m in _NAMES.finditer(s)):
         return True  # a medicine or remedy that is not on the patient's own list
     if _own_in(s, own):
-        return bool(_CHANGE.search(s)) and not _WARN.search(s)
+        if _CHANGE.search(s) and not _WARN.search(s):
+            return True
+        # a dose next to the patient's own medicine may only be the doctor's own dose (2026-12-28: prescriptions now fill
+        # the medicine list by themselves, so "Take paracetamol 500 mg" when the doctor wrote 650 mg must not get through)
+        low = s.lower()
+        named = [str(o).lower() for o in own if (re.sub(r"\s*\d.*$", "", str(o).lower()).strip() or "\0") in low] or [str(o).lower() for o in own]
+        for m in _DOSE.finditer(re.sub(r"(?i)\bmg\s*/\s*dl\b|\bmmhg\b|\bmmol\s*/\s*l\b", " ", s)):
+            d = re.sub(r"\s+", "", m.group(0).lower())
+            if not any(d in re.sub(r"\s+", "", o) for o in named):
+                return True
+        return False
     if _DOSE.search(re.sub(r"(?i)\bmg\s*/\s*dl\b|\bmmhg\b|\bmmol\s*/\s*l\b", " ", s)):
         return True
     advised = _ADVISE.search(s) and not _WARN.search(s)

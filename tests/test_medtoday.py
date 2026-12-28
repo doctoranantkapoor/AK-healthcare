@@ -69,6 +69,9 @@ ids = re.findall(r'name="id" value="(\d+)"><input type="hidden" name="slot" valu
 check("3 dose rows today (8 AM x2, 8 PM)", [x[1] for x in ids] == ["08:00", "08:00", "20:00"], ids)
 check("progress: 0 of 3", "<b>0 of 3 doses taken today</b>" in t)
 check("progress bar with numbers for screen readers", 'role="progressbar" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0"' in t)
+check("medicines added just now: no 'Not ticked yet' for 8 AM, which was before they were added (28 Dec)", "Not ticked yet" not in t, t.count("Not ticked yet"))
+requests.post(B + "/fake/med-age", json={"who": "tok-p1", "days": 1})
+t = G(p1, "/meds").text
 check("past doses (8 AM) say Not ticked yet", t.count('<span class="chip warn">Not ticked yet</span>') == 2, t.count("Not ticked yet"))
 k = t.find('Mark taken: Metformin 8:00 PM')
 check("the 8 PM dose (later today) has no chip", k > 0 and "Not ticked yet" not in t[k:t.find('class="dose"', k) if t.find('class="dose"', k) > 0 else k + 600])

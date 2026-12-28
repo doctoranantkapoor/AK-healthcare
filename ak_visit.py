@@ -858,6 +858,7 @@ def notes_view(bid):
     if mine and n.get("follow_up") and not frame:
         acts.append(f'<a class="btn ghost sm" href="{book_again_url(b)}">Book the follow-up</a>')
     if mine and not frame:
+        acts.append(f'<a class="btn ghost sm" href="/helper?rx={bid}">Ask AI about this prescription</a>')  # owner 2026-12-28
         acts.append(f'<a class="btn ghost sm" href="/chat/d/{n["doctor"]}">Ask the doctor</a>')
     if write_as(b, n):
         acts.append(f'<a class="btn ghost sm" href="/notes/{bid}/write{"?frame=1" if frame else ""}">Change prescription</a>')
