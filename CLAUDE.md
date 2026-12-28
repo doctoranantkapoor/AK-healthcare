@@ -924,7 +924,20 @@ owner; booking and appointment changes always need the owner's yes first). Journ
      less for kidney or heart patients); no water or period reminder push (WaterMinder, Clue; needs the cron); only
      today's water can be changed; trackers show 7 days only (Daylio monthly reports, Apple Health trends "more than
      last week"); periods can't log flow or pain (Clue; needs a column); sleep has no bedtime/wake time (Sleep Cycle).
-12. Family, vaccines, insurance ·
+12. Family, vaccines, insurance: **walked 28 Dec 6:43 PM run (U-WIN, India's vaccine portal; MyChart proxy access; NHS
+   App linked profiles and vaccination history)** as tok-p1: /family, /vaccines, /insurance, /insurance/claim. No build:
+   the run was spent putting the owner's prescription work live ("Just make everything live").
+   - Have: up to 10 family members with relation, sex, date of birth and age; Remove asks first; "Who is this for?" in
+     bookings and the health check; vaccines per person with common names, dose, date, note, Print and "ask your doctor
+     which are due"; insurance with policy details, tap-to-call helpline, Active / Ends in N days / Ended chips, on the
+     emergency card, printable claim papers.
+   - Next (small, not bookings): a family member can't be changed (only removed and added again; vaccine records hang
+     on the name, so a rename must move them too); a person's vaccine list has no Share (for school or another doctor,
+     like the health-check Share); removing a member doesn't say what happens to their vaccine records; an insurance
+     policy can't be changed.
+   - ASK (needs a column or the owner's choice): the next dose date typed from the vaccine card with a reminder
+     (U-WIN sends SMS for due doses; our rule so far: no schedule); an insurance renewal reminder; a photo of the
+     insurance e-card.
 13. Clinic page, X-ray and ultrasound · 14. Sign-up, sign-in, password reset, check-email page · 15. Me, settings,
 language, text size, install, help, feedback, privacy, delete account · 16. Notifications (wording, timing, quiet
 hours; HotDoc sends no reminder push after 8 PM) · 17. Hindi on every screen · 18. The clinic's side (/manage, notes
@@ -1570,7 +1583,9 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   20261215130000_pay_later_cash_and_phone (in Supabase the last two, plus the `scan_bookings_guard()` revoke from
   20261215090000, were applied together on 2026-12-15 as one migration `will_come_pay_later_cash`), then
   20261227120000_owners_write_rx_sunday_closed, 20261228090000_health_check_history,
-  20261228130000_prescription_details.
+  20261228130000_prescription_details (applied 28 Dec evening, checked: the 9 live function bodies equal the file),
+  20261228160000_report_rx_put_not_anon (signed-out visitors can't call `report_rx_put`; Supabase grants new
+  functions to anon directly, so `revoke … from public` was not enough).
 - **Feedback goes to Chandni Kapoor (owner 2026-12-07: "all the feedbacks and all the problems")**: every message on
   /feedback (problems, ideas, praise, contact and payment questions) pushes "📝 <kind>" + sender + first 110 characters
   to `A.FEEDBACK_TO` = chandnikapoor.mbd@gmail.com (`fb_alert()`; arrives only on phones where she turned on
