@@ -2247,6 +2247,7 @@ def privacy():
  ("The AI helper uses your health record so its answers fit you.", "When you ask a question, the question and your own health record (readings, medicines and doses taken, allergies, reports and doctor notes, bookings and check-ins) go to Google Gemini to get an answer. Your name, phone number and email are not sent. On the Ask AI page you can untick Use my health record for more privacy."),
  ("A real doctor can check AI answers.", "If you tap Ask the doctor to check, your question and the AI answer are sent to Dr. Anil Kapoor or Dr. Siddharth Kapoor, and only that doctor can read them and reply."),
  ("Teeth photos stay private.", "Teeth photos are sent to Google Gemini to look at. They are saved only if you send them to Dr. Siddharth Kapoor, in a private folder that only you and he can open."),
+ ("Saved health checks are private.", "When Save is ticked on the Smart health check, the result is kept under your account so you can read it again. Only you can see it, and you can delete it at any time."),
  ("Video calls run inside this app.", "Your phone connects directly to the doctor's phone. No phone numbers or call links are shared. To connect the call, your phone briefly contacts a Google connection server."),
  ("Video consultations are recorded.", "Every video consultation is recorded for your medical record. Only the clinic owners can watch a recording, and it is kept until they delete it."),
  ("Your doctor may ask another doctor to join.", "During a video consultation your doctor can invite another doctor to help with your care. Every video consultation lasts 10 minutes, and only the doctor can end it."),
@@ -2918,11 +2919,14 @@ def check():
     rest, chip = urgency_chip(text)
     rest = ak_ai.safe_text(rest, ak_ai.own_med_names())
     sos = ak_symcheck.is_emergency(chip)  # NHS 111 style: an emergency result starts with Call 108
+    # owner 2026-12-28: keep the result in My health checks when Save is ticked (ak_chkhist)
+    saved = ak_chkhist.save(f, symptom=symptom, age=f.get("age", ""), sex=other_val(f, "sex", "sex_other", 30) or f.get("sex", "")[:10],
+                            extras=extras, cond=cond, chip=chip, result=rest)
     result = (
  (ak_symcheck.EMERGENCY if sos and not urgent else "")
  + '<div class="card"><div class="between"><h3>Your result</h3>' + chip + '</div>' + render_answer(rest)
  + ak_symcheck.next_buttons(symptom + " " + cond)
- + ak_ai.AI_NOTE + '<p class="muted sm">It is not a diagnosis. In an emergency call 108.</p></div>'
+ + ak_ai.AI_NOTE + '<p class="muted sm">It is not a diagnosis. In an emergency call 108.</p>' + ak_chkhist.saved_line(saved) + '</div>'
  )
  banner = ""
  if urgent:
@@ -2945,8 +2949,10 @@ def check():
  '<div><div class="lbl">Anything else?</div><div class="seg">' + chips + '</div></div>'
  f'<label>Existing conditions (optional)<input name="cond" maxlength="200" placeholder="For example: diabetes, BP" value="{esc(f.get("cond", ""))}"></label>'
  '<label style="flex-direction:row;align-items:center;gap:8px;font-weight:500"><input type="checkbox" name="data" style="width:auto"' + (" checked" if f.get("data") == "on" else "") + '>Also use my readings and medicines (sent to Google Gemini)</label>'
+ + ak_chkhist.save_box(f, request.method == "POST") +
  '<button class="btn" data-go>Check now</button></form>'
- '<p class="muted sm">Your answers are sent to Google Gemini to get the result. They are not saved. It does not replace a doctor.</p>'
+ + ak_chkhist.history_link() +
+ '<p class="muted sm">Your answers are sent to Google Gemini to get the result. The app keeps the result only when Save is ticked, and only you can see it. It does not replace a doctor.</p>'
  )
  return page(body, "/helper", True, ak_symcheck.WHO_JS)
 def error_card(e):
@@ -4456,3 +4462,4 @@ import ak_calltest  # noqa: E402  /call-test: camera, microphone, sound and inte
 import ak_medtoday  # noqa: E402  /meds Today card: doses ticked today, "✓ Taken · time", "Not ticked yet"; only-when-needed medicines
 import ak_sos  # noqa: E402  emergency number 108 (owner 2026-12-22): Hindi for the changed lines
 import ak_vcfix  # noqa: E402  six video-call booking fixes (owner 2026-12-21): doctor names, Start at the top, same steps, own picture before calling
+import ak_chkhist  # noqa: E402  My health checks (owner said yes 2026-12-28): saved health-check results, print, share, delete

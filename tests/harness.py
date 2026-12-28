@@ -213,9 +213,14 @@ _AP.fetch_rates = lambda: {"USD": 0.0108, "RUB": 0.897, "NPR": 1.6, "AED": 0.039
 def _holds(b, n_):
     """mirrors busy_times/bookings_no_clash: an unpaid booking holds its time for 30 minutes"""
     return b["status"] != "cancelled" and (b["status"] != "awaiting_payment" or datetime.fromisoformat(b["created_at"]) > n_ - timedelta(minutes=30))
+def _seed(b):
+    """the fake's starting bookings (ids 1-6) sit at times counted from when the fake started (now + 2 hours ...), so at
+    some hours of the day they fell within 15 minutes of one of the 10 booking times and the booking tests failed
+    (28 Dec, 9 AM). They don't take a time from the booking tests; bookings the tests make still do."""
+    return b["id"] < 7
 def _clash(doctor, at, me_id=None):
     n_, t = NOW(), datetime.fromisoformat(at)
-    return any(b["doctor"] == doctor and b["id"] != me_id and _holds(b, n_)
+    return any(b["doctor"] == doctor and b["id"] != me_id and _holds(b, n_) and not _seed(b)
                and abs(datetime.fromisoformat(b["starts_at"]) - t) < timedelta(minutes=15) for b in S["bookings"].values())
 CLASH = "That time is already booked. Please pick another time."
 FAR = "You can book only today, tomorrow or the day after."
@@ -281,7 +286,7 @@ def rpc(fn, a, u):
         n_ = NOW()
         S.setdefault("busy_calls", []).append(a.get("p_except"))
         return [{"doctor": b["doctor"], "starts_at": b["starts_at"]} for b in sorted(S["bookings"].values(), key=lambda b: b["starts_at"])
-                if _holds(b, n_) and b["id"] != a.get("p_except")
+                if _holds(b, n_) and b["id"] != a.get("p_except") and not _seed(b)
                 and n_ - timedelta(minutes=15) < datetime.fromisoformat(b["starts_at"]) < n_ + timedelta(days=92)]
     if fn == "doctor_stars":  # like the SQL: only each doctor's average and number of ratings, never who or what
         agg = {}
@@ -589,6 +594,20 @@ def fake_table(T, method, params, body, u):
         if method == "DELETE":
             for r in _match(mine, params): rows.remove(r)
             return R([])
+    if T == "health_checks":  # mirrors 20261228090000: own rows, insert-column grants, checks, no update, at most 300
+        mine = [r for r in rows if r["user_id"] == uid]
+        if method == "GET": return R(_match(mine, params))
+        if method == "POST":
+            if set(body) - {"for_who", "age", "sex", "symptom", "how_long", "how_bad", "other_symptoms", "conditions", "urgency", "result"}: return deny
+            if not (1 <= len(body.get("for_who") or "") <= 120 and 1 <= len(body.get("symptom") or "") <= 300 and 1 <= len(body.get("result") or "") <= 12000) \
+                    or (body.get("age") is not None and not 0 <= int(body["age"]) <= 120) or len(body.get("urgency") or "") > 40: return R({"message": "health_checks check"}, 400)
+            if len(mine) >= 300: return R({"message": "You can keep up to 300 of these."}, 400)
+            S["nid"] += 1
+            row = dict(body, id=S["nid"] + 5000, user_id=uid, created_at=now); rows.append(row); return R([row], 201)
+        if method == "DELETE":
+            for r in _match(mine, params): rows.remove(r)
+            return R([])
+        return R({"message": "permission denied for table health_checks"}, 403)
     if T in ("insurance_policies", "mind_checks", "food_logs"):
         mine = [r for r in rows if r["user_id"] == uid]
         if method == "GET": return R(_match(mine, params))
@@ -873,7 +892,7 @@ def fake_http(method, path, token=None, **kw):
             return R([])
     T = path.split("/rest/v1/")[1].split("?")[0] if path.startswith("/rest/v1/") else ""
     if T in ("visit_notes", "visit_intake", "visit_ratings", "family_members", "medicine_logs", "profiles", "med_buddies", "visit_arrivals", "visit_confirms",
-             "water_logs", "cycle_logs", "vaccinations", "feedback", "insurance_policies", "mind_checks", "food_logs", "sleep_logs", "activity_logs") or (T == "medicines" and method == "PATCH"):
+             "water_logs", "cycle_logs", "vaccinations", "feedback", "insurance_policies", "mind_checks", "food_logs", "sleep_logs", "activity_logs", "health_checks") or (T == "medicines" and method == "PATCH"):
         res = fake_table(T, method, kw.get("params") or {}, json.loads(body) if body else None, u)
         return res
     if path.startswith("/rest/v1/medicines") and method == "POST":
