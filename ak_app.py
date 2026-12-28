@@ -4499,3 +4499,4 @@ import ak_sos  # noqa: E402  emergency number 108 (owner 2026-12-22): Hindi for 
 import ak_vcfix  # noqa: E402  six video-call booking fixes (owner 2026-12-21): doctor names, Start at the top, same steps, own picture before calling
 import ak_chkhist  # noqa: E402  My health checks (owner said yes 2026-12-28): saved health-check results, print, share, delete
 import ak_daily  # noqa: E402  daily trackers (2026-12-28): "Delete this …?" asked in the page and in Hindi; the check-in's last 7 days
+import ak_famedit  # noqa: E402  change a family member's details (owner said yes 2026-12-28); vaccine records follow a new name
