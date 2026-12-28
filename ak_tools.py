@@ -75,33 +75,45 @@ def family_page():
     items = "".join(
         f'<div class="item"><div><b>{esc(m["name"])}</b><div class="muted sm"><span>{esc(rel_word(m))}</span>'
         + (f' · {age_html(m["birth_date"])}' if m.get("birth_date") else "") + '</div></div>'
+        f'<div class="fam-act"><a class="btn ghost sm" href="/family/{m["id"]}/edit">Change</a>'
         f'<form class="inline" method="post" action="/family/{m["id"]}/delete" data-ask>{A.ask("Remove this person?", "Yes, remove", "")}'
-        '<button class="btn ghost sm">Remove</button></form></div>' for m in fam)
+        '<button class="btn ghost sm">Remove</button></form></div></div>' for m in fam)
     listing = f'<div class="card"><h3>Your family</h3>{items}</div>' if items else ""
     nxt = request.args.get("next", "")
     nxt = nxt if nxt in __import__("ak_vcfix").BACKS else ""  # (b) keeps the chosen doctor of a video call
-    opts = "".join(f'<option value="{k}">{lab}</option>' for k, lab in RELATIONS)
-    sx = "".join(f'<option value="{k}">{lab}</option>' for k, lab in SEXES)
-    form = ("" if len(fam) >= 10 else
-            '<form method="post" action="/family/add" class="card form"><h3>Add a family member</h3>'
-            f'<input type="hidden" name="next" value="{nxt}">'
-            '<label>Name<input name="name" required maxlength="80" autocomplete="off"></label>'
-            f'<div class="two"><label>Relation<select name="relation" required data-other="relation_other">{opts}</select></label>'
-            f'<label>Sex<select name="sex" data-other="sex_other"><option value="">Not set</option>{sx}</select></label></div>'
-            + A.other_box("relation_other", "How are they related to you?", sugg=REL_WORDS, ph="For example: Grandchild")
-            + A.other_box("sex_other", "Write it in your own words", sugg=A.SEX_WORDS, maxlen=30) +
-            f'<label>Date of birth<input name="birth_date" type="date" max="{A.today()}"></label>'
-            '<div class="muted sm">Only you can see this list. When you book for someone, the doctor sees their name and age.</div>'
-            '<button class="btn">Add</button></form>')
+    form = "" if len(fam) >= 10 else member_form(nxt=nxt)
     body = ("<h2>My family</h2><p class=\"muted\">Book appointments and video calls for your children, parents or partner from your own account.</p>"
             + listing + form)
     return A.page(body, "/account", True)
 
 
-@app.post("/family/add")
-@A.authed
-def family_add():
-    f = request.form
+def member_form(m=None, nxt=""):
+    """The add form, or the change form when `m` is a family member (owner 2026-12-28: change a member's details)."""
+    m = m or {}
+    edit = bool(m.get("id"))
+    rel, sex = m.get("relation") or "", m.get("sex") or ""
+    pick = lambda k, cur: " selected" if k == cur else ""
+    opts = "".join(f'<option value="{k}"{pick(k, rel)}>{lab}</option>' for k, lab in RELATIONS)
+    sx = "".join(f'<option value="{k}"{pick(k, sex)}>{lab}</option>' for k, lab in SEXES)
+    act = f"/family/{m['id']}/edit" if edit else "/family/add"
+    return (f'<form method="post" action="{act}" class="card form">'
+            f'<h3>{"Change details" if edit else "Add a family member"}</h3>'
+            + ("" if edit else f'<input type="hidden" name="next" value="{nxt}">')
+            + f'<label>Name<input name="name" required maxlength="80" autocomplete="off" value="{esc(m.get("name") or "")}"></label>'
+            f'<div class="two"><label>Relation<select name="relation" required data-other="relation_other">{opts}</select></label>'
+            f'<label>Sex<select name="sex" data-other="sex_other"><option value="">Not set</option>{sx}</select></label></div>'
+            + A.other_box("relation_other", "How are they related to you?", m.get("relation_other") or "", sugg=REL_WORDS,
+                          ph="For example: Grandchild", show=rel == "other")
+            + A.other_box("sex_other", "Write it in your own words", m.get("sex_other") or "", sugg=A.SEX_WORDS, maxlen=30, show=sex == "other")
+            + f'<label>Date of birth<input name="birth_date" type="date" max="{A.today()}" value="{esc(m.get("birth_date") or "")}"></label>'
+            + ('<div class="muted sm">Their vaccine records move to the new name too. Bookings already made keep the name they were made with.</div>'
+               '<button class="btn">Save changes</button></form>' if edit else
+               '<div class="muted sm">Only you can see this list. When you book for someone, the doctor sees their name and age.</div>'
+               '<button class="btn">Add</button></form>'))
+
+
+def member_row(f):
+    """(row, error) from the add or change form. The row always has both "Other" words (None when not chosen)."""
     name = " ".join(f.get("name", "").split())[:80]
     relation = f.get("relation") if f.get("relation") in dict(RELATIONS) else None
     bd = (f.get("birth_date") or "").strip()
@@ -111,19 +123,26 @@ def family_add():
         bdd = None
         bd = "bad"
     if not name or not relation:
-        return A.go("/family", "Write the name and choose the relation.", True)
+        return None, "Write the name and choose the relation."
     rel_other = A.other_val(f, "relation", "relation_other")
     if relation == "other" and not rel_other:
-        return A.go("/family", "Write how they are related to you.", True)
+        return None, "Write how they are related to you."
     if bd and (not bdd or bdd > A.now().date() or bdd.year < 1900):
-        return A.go("/family", "That date of birth is not valid.", True)
-    row = {"name": name, "relation": relation, "birth_date": bdd.isoformat() if bdd else None,
-           "sex": f.get("sex") if f.get("sex") in dict(SEXES) else None}
-    if rel_other:
-        row["relation_other"] = rel_other
-    sex_other = A.other_val(f, "sex", "sex_other", 30)
-    if sex_other:
-        row["sex_other"] = sex_other
+        return None, "That date of birth is not valid."
+    return {"name": name, "relation": relation, "birth_date": bdd.isoformat() if bdd else None,
+            "sex": f.get("sex") if f.get("sex") in dict(SEXES) else None,
+            "relation_other": rel_other, "sex_other": A.other_val(f, "sex", "sex_other", 30)}, None
+
+
+@app.post("/family/add")
+@A.authed
+def family_add():
+    f = request.form
+    row, err = member_row(f)
+    if err:
+        return A.go("/family", err, True)
+    row = {k: v for k, v in row.items() if v is not None or k not in ("relation_other", "sex_other")}
+    name = row["name"]
     r = A.http("POST", "/rest/v1/family_members", g.user["token"], data=A.json.dumps(row), headers={"Prefer": "return=minimal"})
     if not r.ok:
         return A.go("/family", "You can add up to 10 family members." if "10" in A.err_msg(r) else "Could not save. Try again.", True)

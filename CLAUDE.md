@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`), `test_rxfull` (+ `rxfull_pw.js`), `test_papers`, `test_voice` (+ `voice_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`), `test_rxfull` (+ `rxfull_pw.js`), `test_papers`, `test_voice` (+ `voice_pw.js`), `test_famedit` (+ `famedit_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
   ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
   repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
@@ -680,6 +680,21 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - Test: `tests/test_voice.py` (43, incl. `voice_pw.js` in Chromium: the loud voice with gain and limiter, the phone's
   voice when the AI voice fails, Hindi words).
 
+## Change a family member's details (owner 2026-12-28: "Yes", the first gap of detail audit 12; "don't do the second one") — `ak_famedit.py`, migration `20261228180000_vaccines_follow_family_name`
+- /family: each member has **Change** next to Remove → `/family/<id>/edit` "Change family member": the add form filled in
+  (`ak_tools.member_form(m)`: name, relation, sex, the "Other" words, date of birth; shared checks `member_row()`),
+  "Their vaccine records move to the new name too. Bookings already made keep the name they were made with.",
+  **Save changes** → back to My family ("Saved"). Back link "← My family" (`ak_find.SUB`).
+- A new name moves the person's vaccine records (`vaccinations.person` holds the name): the migration grants patients
+  `update (person)` only; the existing "vaccines: own" policy keeps it to their own rows. A name already used by another
+  member, or "Me", is refused ("You already have someone with this name. Please use another name.") because two people
+  with one name would mix their vaccine records. Only the patient's own members ("That person was not found.").
+  Bookings and saved health checks keep the name they were made with.
+- The owner said no to a Share button on the vaccine list. Test: `tests/test_famedit.py` (50, incl. `famedit_pw.js`:
+  Change on a 390 px phone, Other opens its box, save, Hindi scans of My family and the change page). Also "Your family"
+  (the list's heading) got Hindi. The SQL was run on a local Postgres copy first (own rows renamed, other columns and
+  other patients refused, empty name refused, anon refused).
+
 ## Health check for the family, Call 108 first, body map in Hindi (improvement run 2026-12-28 2:43 AM; ideas from Ada, Symptomate, NHS 111 online) — `ak_symcheck.py`
 - **/check "Who is this for?"** (`who_field`): Me (age from `profiles.birth_date`), each My family member
   (`data-age`/`data-sex` fill the boxes, `WHO_JS`), Someone else; "Checking for your child or parent? Add them to My
@@ -931,8 +946,10 @@ owner; booking and appointment changes always need the owner's yes first). Journ
      bookings and the health check; vaccines per person with common names, dose, date, note, Print and "ask your doctor
      which are due"; insurance with policy details, tap-to-call helpline, Active / Ends in N days / Ended chips, on the
      emergency card, printable claim papers.
-   - Next (small, not bookings): a family member can't be changed (only removed and added again; vaccine records hang
-     on the name, so a rename must move them too); a person's vaccine list has no Share (for school or another doctor,
+   - Fixed 28 Dec (owner: "Yes", only the first; `ak_famedit.py`): a family member couldn't be changed (only removed
+     and added again) → Change → the same form filled in → Save changes; vaccine records follow a new name.
+   - The owner said NO to Share on the vaccine list (28 Dec: "don't do the second one"): don't build it.
+   - Next (small, not bookings): a person's vaccine list has no Share (for school or another doctor,
      like the health-check Share); removing a member doesn't say what happens to their vaccine records; an insurance
      policy can't be changed.
    - ASK (needs a column or the owner's choice): the next dose date typed from the vaccine card with a reminder
@@ -1585,7 +1602,8 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   20261227120000_owners_write_rx_sunday_closed, 20261228090000_health_check_history,
   20261228130000_prescription_details (applied 28 Dec evening, checked: the 9 live function bodies equal the file),
   20261228160000_report_rx_put_not_anon (signed-out visitors can't call `report_rx_put`; Supabase grants new
-  functions to anon directly, so `revoke … from public` was not enough).
+  functions to anon directly, so `revoke … from public` was not enough),
+  20261228180000_vaccines_follow_family_name (patients may update only `person` on their own vaccine records).
 - **Feedback goes to Chandni Kapoor (owner 2026-12-07: "all the feedbacks and all the problems")**: every message on
   /feedback (problems, ideas, praise, contact and payment questions) pushes "📝 <kind>" + sender + first 110 characters
   to `A.FEEDBACK_TO` = chandnikapoor.mbd@gmail.com (`fb_alert()`; arrives only on phones where she turned on

@@ -686,7 +686,7 @@ def fake_table(T, method, params, body, u):
             S["nid"] += 1
             rows.append(dict(body, user_id=uid, id=S["nid"] + 1000, created_at=now)); return R([], 201)
         if method == "PATCH":
-            if set(body) - ({"glasses", "day"} if T == "water_logs" else {"end_date"}): return deny
+            if set(body) - {"water_logs": {"glasses", "day"}, "cycle_logs": {"end_date"}, "vaccinations": {"person"}}[T]: return deny  # vaccinations: 20261228180000
             for r in _match(mine, params): r.update(body)
             return R([])
         if method == "DELETE":
@@ -823,6 +823,12 @@ def fake_table(T, method, params, body, u):
                 return R({"message": "check constraint"}, 400)
             if sum(1 for r in rows if r["user_id"] == uid) >= 10: return R({"message": "You can add up to 10 family members"}, 400)
             rows.append(dict(body, id=len(rows) + 100, user_id=uid, created_at=now)); return R([], 201)
+        if method == "PATCH":  # update grant (name, relation, birth_date, sex, relation_other, sex_other), own rows only
+            if set(body) - {"name", "relation", "birth_date", "sex", "relation_other", "sex_other"}: return deny
+            if any(k in body and body[k] is not None and not (1 <= len(body[k]) <= n) for k, n in (("relation_other", 60), ("sex_other", 30), ("name", 80))):
+                return R({"message": "check constraint"}, 400)
+            for r in _match([r for r in rows if r["user_id"] == uid], params): r.update(body)
+            return R([])
         if method == "DELETE":
             for r in _match([r for r in rows if r["user_id"] == uid], params): rows.remove(r)
             return R([])
