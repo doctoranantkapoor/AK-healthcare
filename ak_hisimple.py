@@ -24,6 +24,21 @@ def _hash(s):  # the same FNV-1a hash as ak_home._hash and LG_JS (own copy, so t
 PAIRS = (
     # Dr. Anil's degree (owner 2026-12-14: "डॉक्टर अनिल कपूर MD मेडिसिन है"), saved in doctor_profiles
     ("MD (Medicine)", "एमडी (मेडिसिन)"),
+    # the doctors' pages, from the clinic's printed pads (owner 2026-12-28: "जो पैड में इंफॉर्मेशन है वो भी देख के डाल दो")
+    ("MBBS, MD (Medicine), Lucknow", "एमबीबीएस, एमडी (मेडिसिन), लखनऊ"),
+    ("BDS, MDS (Hons), MIDA", "बीडीएस, एमडीएस (ऑनर्स), एमआईडीए"),
+    ("Reg. no. 17204 (U.P. Medical Council) · HPR ID 71-6502-6474-3044", "रजिस्ट्रेशन नंबर 17204 (यू.पी. मेडिकल काउंसिल) · HPR ID 71-6502-6474-3044"),
+    ("Reg. no. 8047 (U.P. State Dental Council, Lucknow) · HPR ID 71-3030-7417-0046",
+     "रजिस्ट्रेशन नंबर 8047 (यू.पी. स्टेट डेंटल काउंसिल, लखनऊ) · HPR ID 71-3030-7417-0046"),
+    ("Consulting Physician at Kapoor Clinic, Palia Kalan, Kheri.", "कपूर क्लिनिक, पलिया कलाँ, खीरी में डॉक्टर (कंसल्टिंग फ़िज़िशियन)।"),
+    ("Teeth and mouth specialist (dental surgeon) at Kapoor Dental Clinic, Palia Kalan, Kheri. Treatment with modern machines.",
+     "कपूर डेंटल क्लिनिक, पलिया कलाँ, खीरी में दाँत और मुँह के रोगों के विशेषज्ञ (डेंटल सर्जन)। आधुनिक मशीनों से इलाज।"),
+    ("Children's teeth", "बच्चों के दाँत"), ("Root canal (RCT)", "रूट कैनाल (आरसीटी)"), ("Teeth cleaning", "दाँतों की सफ़ाई"),
+    ("Braces for crooked teeth", "टेढ़े दाँतों के लिए तार (ब्रेसेज़)"), ("Loose teeth", "हिलते दाँत"),
+    ("Gum disease (pyorrhoea)", "मसूड़ों की बीमारी (पायरिया)"), ("Broken jaw surgery", "टूटे जबड़े का ऑपरेशन"),
+    ("Laser treatment", "लेज़र से इलाज"), ("Dental X-ray", "दाँतों का एक्स-रे"), ("Tooth-coloured fillings", "दाँत के रंग की फ़िलिंग"),
+    ("Teeth whitening", "दाँत सफ़ेद करना"), ("Mouth cancer check", "मुँह के कैंसर की जाँच"), ("Tooth removal", "दाँत निकालना"),
+    ("Dentures", "नकली दाँत (बत्तीसी)"), ("Bridges", "ब्रिज (दाँत लगाना)"), ("Implants", "इम्प्लांट"),
     # medicine alarm (owner 2026-12-14)
     ("Medicine time", "दवा का समय"),
     ("time for your medicine", "आपकी दवा का समय हो गया"),
