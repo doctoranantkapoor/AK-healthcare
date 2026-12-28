@@ -594,6 +594,20 @@ def fake_table(T, method, params, body, u):
         if method == "DELETE":
             for r in _match(mine, params): rows.remove(r)
             return R([])
+    if T == "health_checks":  # mirrors 20261228090000: own rows, insert-column grants, checks, no update, at most 300
+        mine = [r for r in rows if r["user_id"] == uid]
+        if method == "GET": return R(_match(mine, params))
+        if method == "POST":
+            if set(body) - {"for_who", "age", "sex", "symptom", "how_long", "how_bad", "other_symptoms", "conditions", "urgency", "result"}: return deny
+            if not (1 <= len(body.get("for_who") or "") <= 120 and 1 <= len(body.get("symptom") or "") <= 300 and 1 <= len(body.get("result") or "") <= 12000) \
+                    or (body.get("age") is not None and not 0 <= int(body["age"]) <= 120) or len(body.get("urgency") or "") > 40: return R({"message": "health_checks check"}, 400)
+            if len(mine) >= 300: return R({"message": "You can keep up to 300 of these."}, 400)
+            S["nid"] += 1
+            row = dict(body, id=S["nid"] + 5000, user_id=uid, created_at=now); rows.append(row); return R([row], 201)
+        if method == "DELETE":
+            for r in _match(mine, params): rows.remove(r)
+            return R([])
+        return R({"message": "permission denied for table health_checks"}, 403)
     if T == "pulse_logs":  # the daily check-in (own rows, one a day); seeded for past days by /fake/pulse
         mine = [r for r in rows if r["user_id"] == uid]
         if method == "GET": return R(_match(mine, params))
@@ -892,7 +906,7 @@ def fake_http(method, path, token=None, **kw):
             return R([])
     T = path.split("/rest/v1/")[1].split("?")[0] if path.startswith("/rest/v1/") else ""
     if T in ("visit_notes", "visit_intake", "visit_ratings", "family_members", "medicine_logs", "profiles", "med_buddies", "visit_arrivals", "visit_confirms",
-             "water_logs", "cycle_logs", "vaccinations", "feedback", "insurance_policies", "mind_checks", "food_logs", "sleep_logs", "activity_logs", "pulse_logs") or (T == "medicines" and method == "PATCH"):
+             "water_logs", "cycle_logs", "vaccinations", "feedback", "insurance_policies", "mind_checks", "food_logs", "sleep_logs", "activity_logs", "health_checks", "pulse_logs") or (T == "medicines" and method == "PATCH"):
         res = fake_table(T, method, kw.get("params") or {}, json.loads(body) if body else None, u)
         return res
     if path.startswith("/rest/v1/medicines") and method == "POST":

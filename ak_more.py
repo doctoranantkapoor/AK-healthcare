@@ -782,6 +782,10 @@ def doctor_report():
     except Exception:
         pass
     more_card = f'<div class="card"><h3>Daily habits</h3>{more}</div>' if more else ""
+    try:  # Smart health checks the patient saved for themselves (ak_chkhist, 2026-12-28)
+        hc_card = __import__("ak_chkhist").report_card(me, since.isoformat())
+    except Exception:
+        hc_card = ""
     dn = {k: v[0] for k, v in ak_visit.ak_doctors.DOCS.items()}
     nrows = "".join(
         f'<div class="item"><div><b>{esc(n.get("diagnosis") or "Consultation")}</b><div class="muted sm">{esc(dn.get(n["doctor"], ""))} · '
@@ -794,7 +798,7 @@ def doctor_report():
         "<h2>Report for my doctor</h2><p class=\"muted noprint\">Your readings and medicines on one page. Print it, or save it as a PDF, "
         "and show it to any doctor.</p>"
         + f'<div class="row noprint" style="justify-content:space-between">{seg}<button class="btn sm" onclick="print()">Print or save as PDF</button></div>'
-        + f'<div class="rep"><div class="card">{top}</div>{read_card}{med_card}{more_card}{notes_card}'
+        + f'<div class="rep"><div class="card">{top}</div>{read_card}{med_card}{more_card}{hc_card}{notes_card}'
         '<p class="muted sm">Made by AK Healthcare from readings and ticks the patient entered or a device sent. It is not a diagnosis.</p></div>'
     )
     return A.page(MORE_CSS + body, "/health", True)
