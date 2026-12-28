@@ -1025,8 +1025,19 @@ def fake_post(url, *a, **kw):
         out = json.dumps({k: ("[" + lang[:2].upper() + "] " + v + (" 500 mg" if "SLIP" in v else "")) for k, v in src.items()}, ensure_ascii=False)
         r = R({"candidates": [{"content": {"parts": [{"text": out}]}}]}); r.status_code = 200; r.ok = True
         return r
-    if sysx.startswith("REPORT READER"):  # ak_readrx: a reading of a prescription, with two slips the app must remove
+    if sysx.startswith("REPORT READER"):  # ak_readrx: a reading of a prescription, with slips the app must remove
+        S.setdefault("read_models", []).append(url.split("/models/", 1)[-1].split(":", 1)[0])
+        if "CUTOFF" in prompt and "pro" in url:  # a strong model's answer cut off: the app must try the next model
+            r = R({"candidates": [{"content": {"parts": [{"text": '{"kind": "prescription", "summary": "This is'}]}}]}); r.status_code = 200; r.ok = True
+            return r
         out = json.dumps({"kind": "prescription", "summary": "This is a prescription from Dr. Anil Kapoor dated 20 Nov 2026. You can also take vitamin C tablets daily.",
+                          "steps": ["Take Paracetamol 650 mg, 1 tablet three times a day after food, for 3 days.",
+                                    "Also take vitamin C every day.", "Get the CBC blood test done at Shree Pathology.",
+                                    "Come back after 1 week."],
+                          "places": [{"name": "Gupta Medical Store", "address": "Main Road, Palia Kalan", "phone": "05871-234567", "kind": "medical store", "why": "Buy the medicines."},
+                                     {"name": "Shree Pathology", "address": "Station Road, Palia Kalan", "phone": "", "kind": "lab", "why": "Get the CBC blood test done."},
+                                     {"name": "Dr. Siddharth Kapoor", "address": "", "phone": "94152 32231", "kind": "clinic", "why": ""},
+                                     {"name": "City Hospital", "address": "", "phone": "", "kind": "hospital", "why": "Go there if the fever does not go down."}],
                           "medicines": [{"name": "Paracetamol 650 mg", "how": "1 tablet three times a day after food for 3 days", "what": "A medicine for fever and body pain.", "unclear": False},
                                         {"name": "Azithromycin 500 mg", "how": "1 tablet once a day for 3 days", "what": "An antibiotic, a medicine against germs. You can stop Azithromycin when you feel better.", "unclear": False},
                                         {"name": "Tab Xyzol", "how": "", "what": "", "unclear": True}],
@@ -1084,6 +1095,10 @@ if os.environ.get("DEMO_NAME"):  # sample patient name for store pictures and th
 @A.app.get("/fake/shop-calls")
 def fake_shop_calls():
     return json.dumps(SHOP_CALLS)
+
+@A.app.get("/fake/read-models")
+def fake_read_models():
+    return json.dumps(S.get("read_models", []))
 
 @A.app.get("/fake/gemini-last")
 def fake_gemini_last():
