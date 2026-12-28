@@ -99,3 +99,7 @@ line 7 "बुकिंग पक्की करें। पैसे ऐप �
 phone-booking card (step 5 and the opening) now says "डॉक्टर चुनें, समय चुनें, बुकिंग पक्की करें।" (it said "ऑनलाइन पैसे दें").
 Run: `node capture_hi.js doctor,callbook,pay`, `python3 narrate_hi.py hf_alpha 1.0 7`, `python3 build_hi.py`, the
 previews, music, `sfx_hi.py`, then render and make both.
+Later the same night (owner: "Anil Kapoor is Dr. Anil Kapoor and Siddharth Kapoor is Dr. Siddharth Kapoor"): voice line 1
+said "...और दाँतों के डॉक्टर, सिद्धार्थ कपूर" (no "डॉक्टर" right before his name). It is now "हमारे डॉक्टर: डॉक्टर अनिल कपूर, एम डी
+मेडिसिन, और डॉक्टर सिद्धार्थ कपूर, दाँतों के डॉक्टर।" (7.0 s). Film 86.64 s; music args `29.73 40.08 80.89 86.64 0.1`. Every
+name on screen already has "डॉ.".
