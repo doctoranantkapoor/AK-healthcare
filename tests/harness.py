@@ -629,6 +629,20 @@ def fake_table(T, method, params, body, u):
             for r in _match(mine, params): rows.remove(r)
             return R([])
         return R({"message": "permission denied for table health_checks"}, 403)
+    if T == "pulse_logs":  # the daily check-in (own rows, one a day); seeded for past days by /fake/pulse
+        mine = [r for r in rows if r["user_id"] == uid]
+        if method == "GET": return R(_match(mine, params))
+        if method == "POST":
+            if set(body) - {"day", "answers", "score"}: return deny
+            if any(r["day"] == body["day"] for r in mine): return R({"message": "duplicate key"}, 409)
+            S["nid"] += 1; row = dict(body, id=S["nid"] + 5000, user_id=uid, created_at=now); rows.append(row); return R([row], 201)
+        if method == "PATCH":
+            if set(body) - {"answers", "score"}: return deny
+            for r in _match(mine, params): r.update(body)
+            return R([])
+        if method == "DELETE":
+            for r in _match(mine, params): rows.remove(r)
+            return R([])
     if T in ("insurance_policies", "mind_checks", "food_logs"):
         mine = [r for r in rows if r["user_id"] == uid]
         if method == "GET": return R(_match(mine, params))
@@ -914,7 +928,7 @@ def fake_http(method, path, token=None, **kw):
     T = path.split("/rest/v1/")[1].split("?")[0] if path.startswith("/rest/v1/") else ""
     if T in ("visit_notes", "visit_intake", "visit_ratings", "family_members", "medicine_logs", "profiles", "med_buddies", "visit_arrivals", "visit_confirms",
              "water_logs", "cycle_logs", "vaccinations", "feedback", "insurance_policies", "mind_checks", "food_logs", "sleep_logs", "activity_logs",
-             "alarm_devices", "health_checks") or (T == "medicines" and method == "PATCH"):
+             "alarm_devices", "health_checks", "pulse_logs") or (T == "medicines" and method == "PATCH"):
         res = fake_table(T, method, kw.get("params") or {}, json.loads(body) if body else None, u)
         return res
     if path.startswith("/rest/v1/medicines") and method == "POST":
@@ -1136,6 +1150,20 @@ if os.environ.get("DEMO_NAME"):  # sample patient name for store pictures and th
 @A.app.get("/fake/shop-calls")
 def fake_shop_calls():
     return json.dumps(SHOP_CALLS)
+
+@A.app.post("/fake/pulse")
+def fake_pulse():
+    """Seed past check-ins: {"who": "tok-p1", "days": [[days_ago, mood, score], ...]} (test_daily)."""
+    from flask import request as rq
+    j = rq.get_json(force=True); u = USERS[j["who"]]
+    rows = S.setdefault("tbl", {}).setdefault("pulse_logs", [])
+    for ago, mood, score in j["days"]:
+        d = (A.now().date() - timedelta(days=ago)).isoformat()
+        rows[:] = [r for r in rows if not (r["user_id"] == u["id"] and r["day"] == d)]
+        S["nid"] += 1
+        rows.append({"id": S["nid"] + 5000, "user_id": u["id"], "day": d, "score": score,
+                     "answers": {"mood": str(mood), "sleep": "3", "water": "2", "body": "3"}})
+    return "ok"
 
 @A.app.get("/fake/read-models")
 def fake_read_models():

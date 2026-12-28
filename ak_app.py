@@ -405,12 +405,20 @@ def fold_older(items, show=5):
  if len(items) <= show + 1:
   return "".join(items)
  return "".join(items[:show]) + '<details class="more"><summary>Show older readings</summary>' + "".join(items[show:]) + "</details>"
-def del_form(table, rid):
+def del_form(table, rid, ask=""):
+ """Delete button. With `ask` (the hidden words from ak_daily.ask) the app asks in its own words and in Hindi;
+ without it the old browser question stays (the personal visit notes on /visits: booking pages change only after the owner's yes)."""
  return (
- '<form class="inline" method="post" action="/delete" onsubmit="return confirm(\'Delete this?\')">'
- f'<input type="hidden" name="table" value="{table}"><input type="hidden" name="id" value="{rid}">'
+ ('<form class="inline" method="post" action="/delete" data-ask>' + ask if ask else
+  '<form class="inline" method="post" action="/delete" onsubmit="return confirm(\'Delete this?\')">')
+ + f'<input type="hidden" name="table" value="{table}"><input type="hidden" name="id" value="{rid}">'
  '<button class="btn ghost sm">Delete</button></form>'
  )
+ASK_JS = ""  # set by ak_daily: the in-page "Delete this …?" question, added by page() when a form has data-ask
+def ask(q, yes="", note="This cannot be undone."):
+ """Hidden words for a `data-ask` form: the question, the Yes button (default "Yes, delete") and an optional line."""
+ return (f'<span class="askq" hidden>{q}</span>' + (f'<span class="asky" hidden>{yes}</span>' if yes else "")
+         + (f'<span class="askn" hidden>{note}</span>' if note else ""))
 RZP_KEY = os.environ.get("RAZORPAY_KEY_ID", "").strip()
 RZP_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "").strip()
 RZP_WEBHOOK = os.environ.get("RAZORPAY_WEBHOOK_SECRET", "").strip()
@@ -871,6 +879,8 @@ def page(body, tab=None, signed_in=False, script=""):
   rem += WHEN_JS
  if 'class="slotpick"' in body:
   rem += ak_slots.SLOT_JS  # tap-a-time buttons on the booking forms
+ if " data-ask>" in body and ASK_JS:
+  rem += ASK_JS  # "Delete this …?" asked in the page, in the app's words and in Hindi (ak_daily)
  if signed_in and (request.cookies.get("akstaff") or ((getattr(g, "user", None) or {}).get("email") or "").lower() in OWNER_EMAILS):
   rem += ak_calls.RING_JS  # owners and clinic doctors: incoming calls ring on any page
  if g.get("lock_page"):
@@ -1158,7 +1168,7 @@ def vitals_page():
  cards = full + empty
  hist = fold_older([
  f'<div class="item"><div><b>{kind_info(v["kind"])[0]}</b> <span class="mono">{fmt_v(v)} {kind_info(v["kind"])[1]}</span>'
- f'<div class="muted sm">{fmt_dt(v["measured_at"])}{" · " + esc(v["source"]) if v["source"] != "manual" else ""}</div></div>{del_form("vitals", v["id"])}</div>'
+ f'<div class="muted sm">{fmt_dt(v["measured_at"])}{" · " + esc(v["source"]) if v["source"] != "manual" else ""}</div></div>{del_form("vitals", v["id"], ask("Delete this reading?"))}</div>'
  for v in vitals[:15]
  ]) or '<p class="muted">Your readings will show here.</p>'
  sel = request.args.get("kind", "")
@@ -1271,7 +1281,7 @@ def sugar_page():
  )
  hist = fold_older([
  f'<div class="item"><div><b class="mono">{num(v["value"])} mg/dL</b>'
- f'<div class="muted sm">{fmt_dt(v["measured_at"])}{" · " + esc(v["source"]) if v["source"] != "manual" else ""}</div></div>{del_form("vitals", v["id"])}</div>'
+ f'<div class="muted sm">{fmt_dt(v["measured_at"])}{" · " + esc(v["source"]) if v["source"] != "manual" else ""}</div></div>{del_form("vitals", v["id"], ask("Delete this reading?"))}</div>'
  for v in gl[:10]
  ])
  hist_card = '<div class="card"><h3>Recent sugar readings</h3>' + hist + "</div>" if hist else ""
@@ -1322,7 +1332,7 @@ def meds_page():
   allm += (
  f'<div class="item" style="flex-wrap:wrap"><div><b>{esc(m["name"])}</b> {paused}{ak_more.stock_bits(m) if m["active"] else ""}'
  f'<div class="muted sm">{esc(m["dose"] or "")} · <span>{times_txt}</span>{extra}</div></div>'
- f'<div class="row"><form class="inline" method="post" action="/meds/toggle"><input type="hidden" name="id" value="{m["id"]}"><button class="btn ghost sm">{toggle_label}</button></form>{del_form("medicines", m["id"])}</div>'
+ f'<div class="row"><form class="inline" method="post" action="/meds/toggle"><input type="hidden" name="id" value="{m["id"]}"><button class="btn ghost sm">{toggle_label}</button></form>{del_form("medicines", m["id"], ask("Delete this medicine?", note="Its reminders stop too."))}</div>'
  f'<details style="flex-basis:100%"><summary class="link sm">Change name, dose or times</summary>{med_form(m)}</details></div>'
  )
  all_card = '<div class="card"><h3>All medicines</h3>' + allm + "</div>" if allm else ""
@@ -2512,7 +2522,7 @@ def report_page(rid):
  '<button class="btn">Save changes</button></form>'
  f'<div class="row">' + (f'<a class="btn" href="/reports/{rid}/read">🔎 Explain every line</a>' if r.get("file_path") else "")  # owner 2026-12-27 (ak_readrx; only with a photo or file to read)
  + f'<a class="btn ghost" href="/helper?report={rid}">Ask AI a question about it</a>'
- f'<form class="inline" method="post" action="/reports/{rid}/delete" onsubmit="return confirm(\'Delete this report and its file?\')"><button class="btn ghost">Delete report</button></form></div>'
+ f'<form class="inline" method="post" action="/reports/{rid}/delete" data-ask>{ask("Delete this report and its file?")}<button class="btn ghost">Delete report</button></form></div>'
  + RPT_JS
  )
   if r.get("doctor_notes") is None and False:
@@ -3218,7 +3228,7 @@ def plans_list():
   sub = areas[pk]["title"] if pk is not None and 0 <= pk < len(areas) else "Not saved yet"
   href = f"/plan/{r['id']}" if pk is not None else f"/journey/{r['id']}"
   return (f'<div class="item"><div><b>{esc(r["title"])}</b><div class="muted sm">{esc(sub)} · {fmt_dt(r["created_at"])}</div></div><div class="row"><a class="btn sm" href="{href}">Open plan</a>'
- f'<form method="post" action="/plans/{r["id"]}/delete" class="inline" onsubmit="return confirm(\'Remove this plan?\')"><button class="btn ghost sm">Remove</button></form></div></div>')
+ f'<form method="post" action="/plans/{r["id"]}/delete" class="inline" data-ask>{ask("Remove this plan?", "Yes, remove")}<button class="btn ghost sm">Remove</button></form></div></div>')
  body = jnav("saved") + '<h2>My saved plans</h2>' + ('<div class="card">' + "".join(item(r) for r in rows) + "</div>" if rows else '<div class="card"><p class="muted">No plans yet.</p><a class="btn" href="/journey">Build my first plan</a></div>')
  return page(body, "/helper", True)
 @app.post("/plans/<int:pid>/delete")
@@ -3388,7 +3398,8 @@ def pulse():
           f'<ul class="pts">{tips}</ul>'
           '<div class="row">' + ('<a class="btn" href="/check">Smart health check</a>' if unwell else "")
           + '<a class="btn ghost" href="/bodymap">Tap where it hurts</a><a class="btn ghost" href="/pulse?again=1">Check in again</a></div>'
-          '<p class="muted sm">General information only. It is not a diagnosis. In an emergency call 108.</p></div>')
+          '<p class="muted sm">General information only. It is not a diagnosis. In an emergency call 108.</p></div>'
+          + __import__("ak_daily").week(rows))  # the last 7 days (improvement run 2026-12-28, like Daylio's mood chart)
   return page(body, "/", True)
  qs = ""
  for key, q, opts in PULSE_Q:
@@ -3400,7 +3411,8 @@ def pulse():
 var s=f.querySelectorAll('.pq'),b=document.getElementById('pb'),g=f.querySelector('[data-go]'),h=document.getElementById('ph'),i=0;
 function show(n){i=n;var k,t='';for(k=0;k<s.length;k++){s[k].hidden=k!==n;t+=k<=n?'\\u2764\\uFE0F':'\\uD83E\\uDD0D';}h.textContent=t;h.hidden=false;b.hidden=n===0;g.hidden=n!==s.length-1;}
 f.addEventListener('change',function(e){if(e.target.type==='radio'&&i<s.length-1){setTimeout(function(){show(i+1);},200);}});
-b.onclick=function(){if(i>0){show(i-1);}};show(0);})();</script>""")
+b.onclick=function(){if(i>0){show(i-1);}};show(0);})();</script>"""
+         + __import__("ak_daily").week(rows))
  return page(body, "/", True)
 
 
@@ -4469,3 +4481,4 @@ import ak_medtoday  # noqa: E402  /meds Today card: doses ticked today, "✓ Tak
 import ak_sos  # noqa: E402  emergency number 108 (owner 2026-12-22): Hindi for the changed lines
 import ak_vcfix  # noqa: E402  six video-call booking fixes (owner 2026-12-21): doctor names, Start at the top, same steps, own picture before calling
 import ak_chkhist  # noqa: E402  My health checks (owner said yes 2026-12-28): saved health-check results, print, share, delete
+import ak_daily  # noqa: E402  daily trackers (2026-12-28): "Delete this …?" asked in the page and in Hindi; the check-in's last 7 days

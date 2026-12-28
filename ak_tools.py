@@ -75,7 +75,7 @@ def family_page():
     items = "".join(
         f'<div class="item"><div><b>{esc(m["name"])}</b><div class="muted sm"><span>{esc(rel_word(m))}</span>'
         + (f' · {age_html(m["birth_date"])}' if m.get("birth_date") else "") + '</div></div>'
-        f'<form class="inline" method="post" action="/family/{m["id"]}/delete" onsubmit="return confirm(\'Remove this person?\')">'
+        f'<form class="inline" method="post" action="/family/{m["id"]}/delete" data-ask>{A.ask("Remove this person?", "Yes, remove", "")}'
         '<button class="btn ghost sm">Remove</button></form></div>' for m in fam)
     listing = f'<div class="card"><h3>Your family</h3>{items}</div>' if items else ""
     nxt = request.args.get("next", "")
