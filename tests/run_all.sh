@@ -44,7 +44,8 @@ run "NEWF=1" test_calltest.py
 run "NEWF=1" test_vcfix.py
 run "NEWF=1" test_medtoday.py
 run "NEWF=1" test_pad.py
-run "NEWF=1" test_readrx.py
+run "NEWF=1" test_rxfull.py
+run "NEWF=1" test_papers.py
 run "NEWF=1" test_daily.py
 run "NEWF=1" test_ownerrx.py
 run "NEWF=1 CLOSED=1" test_sunday.py

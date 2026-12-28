@@ -29,6 +29,15 @@ def _when(lg):
     return A.t12(d.strftime("%H:%M"))
 
 
+def _added_today(m):
+    """'18:44' when the medicine was added today on the patient's clock (e.g. by a prescription that came this evening), else ''."""
+    try:
+        c = A.parse_ts(m["created_at"]).astimezone(A.my_tz())
+    except Exception:  # noqa: BLE001
+        return ""
+    return c.strftime("%H:%M") if c.date() == A.my_now().date() else ""
+
+
 def card(meds, logs):
     """The inside of the Today card on /meds: progress, then one row per dose (tick, time, name, dose, state)."""
     slots = sorted(((m, t) for m in meds if m["active"] for t in m["times"]), key=lambda s: s[1])
@@ -44,7 +53,7 @@ def card(meds, logs):
         if on:
             w = _when(lg)
             state = f'<div class="mst ok">✓ <span>Taken</span>{" · <span>" + w + "</span>" if w else ""}</div>'
-        elif t <= hm:
+        elif t <= hm and not (_added_today(m) and t < _added_today(m)):  # not for a time before the medicine was added today
             state = '<div class="mst"><span class="chip warn">Not ticked yet</span></div>'
         else:
             state = ""

@@ -1970,8 +1970,7 @@ def me_groups(place="", cards=True):
    *ak_member.account_rows(),
   ), ""),
   ("My records", (
-   ("/reports", ak_home.I_DOC, "My reports", "X-rays, scans and test reports"),
-   __import__("ak_bklist").NOTES_ROW,  # the doctor's notes and prescriptions (2026-12-16)
+   ("/reports", ak_home.I_DOC, "My reports", "Prescriptions, X-rays, scans and test reports"),  # prescriptions are here (2026-12-28)
    ("/emergency-card", ak_home.I_SHIELD, "Emergency card", "Blood group, allergies and who to call"),
    ("/export", ak_home.I_DOWN, "Download my data", "A copy of everything you saved"),
   ), ""),
@@ -2394,8 +2393,11 @@ def rcard(r, who=False):
  d = f' · {esc(r["report_date"])}' if r.get("report_date") else ""
  dn = '<span class="chip good">Doctor note</span>' if r.get("doctor_notes") else ""
  name = f'<div class="muted sm">{esc(r.get("patient_name") or "Patient")}</div>' if who else ""
+ if r.get("rx_booking"):  # the clinic's own prescription (rx_report_sync): opens the prescription itself (ak_papers)
+  dn = '<span class="chip good">From the clinic</span>'
+ href = f'/notes/{r["rx_booking"]}' if r.get("rx_booking") else f'/reports/{r["id"]}'
  return (
- f'<a class="item rowlink" href="/reports/{r["id"]}"><div><b>{esc(r["title"])}</b>{name}'
+ f'<a class="item rowlink" href="{href}"><div><b>{esc(r["title"])}</b>{name}'
  f'<div class="muted sm"><span>{esc(rkind(r))}</span>{d}{" · " + esc(r["doctor"]) if r.get("doctor") else ""}</div></div>{dn}</a>'
  )
 @app.get("/reports")
@@ -2416,6 +2418,7 @@ def reports_page():
  "<style>.swatch{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);padding:0;cursor:pointer}.swatch[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:2px}"
  ".tb{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.tb .btn[aria-pressed=true]{background:var(--accent);color:#fff}</style>"
  "<h2>Reports</h2>"
+ + ("" if ph else __import__("ak_visit").followup_card())  # a patient's prescriptions live here (2026-12-28)
  + (P.start_card() if ph else
  '<div class="card" id="rstart"><h3>Add a report</h3>'
  '<div class="muted sm">Take a photo of your X-ray, ultrasound or test report, or choose a file from your phone.</div>'
@@ -2424,8 +2427,10 @@ def reports_page():
  + '<form id="rform" method="post" action="/reports/add" enctype="multipart/form-data" class="card form" hidden><h3>Report details</h3>'
  + (f'<input type="hidden" name="next" value="{esc(nxt)}">' if nxt else "")
  + f'<label>Patient name<input name="patient_name" value="{esc(g.user["name"])}" maxlength="80" required></label>'
- f'<label>Title<input name="title" maxlength="120" placeholder="For example: Chest X-ray" value="{esc(pw)}" required></label>'
- f'<label>Type<select name="kind" data-other="kind_other">{rkind_opts("other" if ph else "xray")}</select></label>'
+ + (f'<label>Title<input name="title" maxlength="120" value="{esc(pw)}" required></label>' if ph else
+ '<label>Title (optional)<input name="title" maxlength="120" placeholder="Leave it empty: the app names it from the paper"></label>'
+ '<div class="muted sm">The app reads your paper, names it and dates it as written on it, and adds the medicines of a prescription to your reminders. The same paper is not saved twice.</div>')
+ + f'<label>Type<select name="kind" data-other="kind_other">{rkind_opts("other" if ph else "xray")}</select></label>'
  + other_box("kind_other", "What kind of report?", pw, sugg=REPORT_KINDS, ph="For example: MRI", show=ph) +
  f'<div class="two"><label>Date<input name="report_date" type="date" max="{today()}" value="{today()}"></label>'
  f'<label>From which doctor<input name="doctor" list="rdocs" maxlength="80" placeholder="Doctor\'s name"><datalist id="rdocs">{docs}</datalist></label></div>'
@@ -2453,11 +2458,15 @@ def reports_add():
  nx = __import__("ak_photo").safe_next(f.get("next"))
  back = f"/reports?photo=1&next={nx}" if nx else "/reports"  # a photo from a booking's pre-visit card stays in photo mode
  title = f.get("title", "").strip()[:120]
- if not title:
+ if not title and nx:
   return go(back, "Give the report a name.", True)
+ title = title or "Medical paper"  # ak_papers names it from the paper once it is read (owner 2026-12-28)
  data, mime = read_upload()
  if not data:
   return go(back, "Take a photo or choose a file first.", True)
+ same = None if nx else ak_papers.from_upload(data, mime)
+ if same:  # the same file is already in My reports: no second copy (owner: "अगर सेम प्रिस्क्रिप्शंस हो तो फिर उन्हें सेव मत करना")
+  return go(f"/reports/{same['id']}?same=1", "This paper is already in My reports.")
  path = store_file(data, mime)
  d = f.get("report_date", "").strip()
  try:
@@ -2468,7 +2477,7 @@ def reports_add():
  "patient_name": (f.get("patient_name", "").strip()[:80] or g.user["name"] or None), "doctor": f.get("doctor", "").strip()[:80] or None,
  "kind": f.get("kind") if f.get("kind") in RKINDS else "other", "kind_other": other_val(f, "kind", "kind_other"), "title": title,
  "report_date": d, "notes": f.get("notes", "").strip()[:3000] or None, "shared": f.get("shared") == "on",
- "file_path": path, "file_type": mime if data else None,
+ "file_path": path, "file_type": mime if data else None, "file_hash": ak_papers.file_hash(data),
  }
  try:
   rows = db("POST", "reports", body=row, prefer="return=representation")
@@ -2478,7 +2487,7 @@ def reports_add():
  nxt = __import__("ak_photo").safe_next(f.get("next"))  # added from a booking's pre-visit card: back to that booking
  if nxt:
   return go(nxt + "#intake", __import__("ak_photo").saved_msg(row["shared"]))
- return go(f"/reports/{rows[0]['id']}", "Report saved")
+ return go(f"/reports/{rows[0]['id']}", "Saved in My reports.")
 def get_report(rid):
  rows = db_get("reports", id=f"eq.{rid}")
  return rows[0] if rows else None
@@ -2489,6 +2498,8 @@ def report_page(rid):
  if not r:
   return go("/reports", "Report not found.", True)
  mine = r["user_id"] == g.user["id"]
+ if r.get("rx_booking"):  # the clinic's prescription in My reports: the prescription itself
+  return redirect(f"/notes/{r['rx_booking']}")
  url = file_url(r["file_path"]) if r.get("file_path") else None
  if url and r["file_type"] == "application/pdf":
   view = f'<a class="btn" href="{esc(url)}" target="_blank" rel="noopener">Open the PDF</a>'
@@ -2496,10 +2507,14 @@ def report_page(rid):
   view = f'<a href="{esc(url)}" target="_blank" rel="noopener"><img src="{esc(url)}" alt="{esc(r["title"])}" style="width:100%;height:auto;border-radius:14px;border:1px solid var(--line)"></a><div class="muted sm">Tap the picture to open it full size. The link works for a few minutes.</div>'
  else:
   view = '<div class="muted sm">No file added yet.</div>'
+ typed = ak_papers.report_view(r) if mine else ""  # the paper typed onto its pad, or "Reading your paper…" (ak_papers)
+ if mine and r.get("rx_data") and view:
+  view = f'<details class="more"><summary>See the photo of the paper</summary>{view}</details>'
  head = (
  f'<div class="card"><div class="lbl">{esc(rkind(r))}{" · " + esc(r["report_date"]) if r.get("report_date") else ""}</div>'
  f'<h2>{esc(r["title"])}</h2>' + f'<div class="muted sm">Patient: {esc(r.get("patient_name") or "Patient")}' + (f' · From {esc(r["doctor"])}' if r.get("doctor") else "") + "</div>" + view + "</div>"
  )
+ head = typed + head
  dn = (
  f'<div class="card"><h3>Doctor\'s note</h3><div class="sm">{esc(r["doctor_notes"]) if r.get("doctor_notes") else "<span class=muted>No note from a doctor yet.</span>"}</div></div>'
  ) if not (g.get("is_doc")) else ""
@@ -2518,8 +2533,7 @@ def report_page(rid):
  '<label>Replace the file (optional)<input name="file" type="file" accept="image/*,application/pdf" data-shrink></label>'
  f'<label style="flex-direction:row;align-items:center;gap:10px;font-weight:500"><input type="checkbox" name="shared" style="width:auto"{" checked" if r["shared"] else ""}>Let my doctors at AK Healthcare see this report</label>'
  '<button class="btn">Save changes</button></form>'
- f'<div class="row">' + (f'<a class="btn" href="/reports/{rid}/read">🔎 Explain every line</a>' if r.get("file_path") else "")  # owner 2026-12-27 (ak_readrx; only with a photo or file to read)
- + f'<a class="btn ghost" href="/helper?report={rid}">Ask AI a question about it</a>'
+ f'<div class="row"><a class="btn ghost" href="/helper?report={rid}">Ask AI a question about it</a>'
  f'<form class="inline" method="post" action="/reports/{rid}/delete" data-ask>{ask("Delete this report and its file?")}<button class="btn ghost">Delete report</button></form></div>'
  + RPT_JS
  )
@@ -2707,15 +2721,25 @@ def helper():
  if not ak_ai.agreed():
   return ak_ai.agree_first()
  q, answer, error, urgent, use_data, acts = "", None, None, False, True, []
- my_reports = db_get("reports", user_id=f"eq.{g.user['id']}", select="id,title,kind,kind_other,report_date,notes,file_path,file_type", order="created_at.desc", limit="50")
+ my_reports = db_get("reports", user_id=f"eq.{g.user['id']}", select="id,title,kind,kind_other,report_date,notes,file_path,file_type,rx_booking", order="created_at.desc", limit="50")
  rid = request.values.get("report", "")
  chosen = next((r for r in my_reports if str(r["id"]) == rid), None)
  if request.method == "GET":
   q = request.args.get("q", "").strip()[:300]
   if chosen and not q:
    q = "Please explain this report in simple words."
+ paper = paper_x = None  # a photo or PDF attached to the question (owner 2026-12-28): read, answered and saved in My reports
  if request.method == "POST":
   q = request.form.get("q", "").strip()[:1500]
+  try:
+   paper = read_upload()
+  except Fail as ex:
+   paper, error = None, str(ex)
+  if paper and paper[0]:
+   paper_x = ak_papers.start(*paper)
+   q = q or "Please explain this paper in simple words."
+  else:
+   paper = None
   use_data = request.form.get("data") == "on"
   hist = []
   try:
@@ -2727,7 +2751,9 @@ def helper():
   spoke = HELPER_LANGS.get(request.form.get("lang", "")) if request.form.get("spoke") == "1" else None
   urgent = bool(URGENT.search(q))
   key = os.environ.get("GEMINI_API_KEY")
-  if not q:
+  if error:
+   pass
+  elif not q:
    error = "Type your question first."
   elif not key:
    error = "The AI helper is not switched on yet. The app owner needs to add GEMINI_API_KEY in the Vercel project settings."
@@ -2742,6 +2768,8 @@ def helper():
     info = f"Report notes:\nType: {rkind(chosen)}. Name: {chosen['title']}. Date: {chosen.get('report_date') or 'not given'}."
     if chosen.get("notes"):
      info += f" The patient wrote: {chosen['notes']}"
+    if chosen.get("rx_booking"):  # the clinic's own prescription: its full text (ak_visit.share_text)
+     info += "\n" + ak_papers.clinic_rx_text(chosen["rx_booking"])
     parts_in[0]["text"] = info + "\n\n" + content
     if chosen.get("file_path"):
      fr = http("GET", f"/storage/v1/object/authenticated/reports/{chosen['file_path']}", g.user["token"])
@@ -2749,6 +2777,9 @@ def helper():
       parts_in.append({"inline_data": {"mime_type": chosen["file_type"], "data": base64.b64encode(fr.content).decode()}})
      else:
       error = "That report file could not be opened. Try again."
+   if paper:
+    parts_in[0]["text"] = ak_papers.ASK_NOTE + parts_in[0]["text"]
+    parts_in.append({"inline_data": {"mime_type": paper[1], "data": base64.b64encode(paper[0]).decode()}})
    body = {
  "systemInstruction": {"parts": [{"text": HELPER_SYSTEM + ak_ai.RECORD_RULE + ak_ai.NO_MED_RULE + ak_ai.NEXT_RULE + lang_note() + ak_world.LANG_RULE}]},
  "contents": [m for qa in hist for m in ({"role": "user", "parts": [{"text": qa[0]}]}, {"role": "model", "parts": [{"text": qa[1]}]})] + [{"role": "user", "parts": parts_in}],
@@ -2768,7 +2799,7 @@ def helper():
  f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
  headers={"x-goog-api-key": key, "content-type": "application/json"},
  json=body,
- timeout=(6, 30 if chosen else 14),
+ timeout=(6, 30 if chosen or paper else 14),
  )
      except requests.RequestException as ex:
       last_exc, r = ex, None
@@ -2794,11 +2825,13 @@ def helper():
    except requests.RequestException:
     error = error or "The AI helper could not be reached. Try again in a minute."
  en_answer = answer
+ paper_res = ak_papers.save_attached(paper[0], paper[1], paper_x()) if paper else None  # saved even when the AI had no answer
  if answer:
   answer, ai_lang = ak_world.pop_lang(answer)  # the language the question was written in (LANG_RULE)
   answer, acts = ak_ai.split_next(answer, urgent)
   # the safety net: no sentence that names or doses a medicine reaches the patient (or the doctor-check signature)
-  answer = ak_ai.safe_text(answer, ak_ai.own_med_names(), rx=bool(chosen and chosen.get("kind") == "prescription"))
+  answer = ak_ai.safe_text(answer, ak_ai.own_med_names(), rx=bool(chosen and chosen.get("kind") == "prescription")
+                           or ak_papers.is_rx(paper_res))
   # questions in other languages (Nepali, Russian, Arabic ...): the AI answers in English, the checked English is
   # translated, so the medicine filter above always sees the words; the doctor check signs the English it read
   en_answer = answer
@@ -2815,10 +2848,10 @@ def helper():
   reply = (
  f'<div class="card" id="ans" data-q="{esc(q)}" data-a="{esc(answer)}"><div class="lbl">AI helper</div>' + render_answer(answer)
  + '<div class="row"><button type="button" class="btn ghost sm" id="listen">Listen</button></div>'
- + ak_ai.actions_html(acts) + ak_ai.AI_NOTE + ak_checks.check_form(q, en_answer) + '</div>'
+  + ak_ai.actions_html(acts) + ak_ai.AI_NOTE + ak_checks.check_form(q, en_answer) + ak_papers.saved_line(paper_res) + '</div>'
  )
  if error:
-  reply = '<div class="card"><p>' + esc(error) + "</p></div>"
+  reply = '<div class="card"><p>' + esc(error) + "</p>" + ak_papers.saved_line(paper_res) + "</div>"
  checked = " checked" if use_data else ""
  speak_lang = "hi-IN" if cur_lang() == "hi" else "en-IN"
  # Chat order: earlier answers, the new answer, then the question box. Rarely used settings are folded away.
@@ -2829,9 +2862,10 @@ def helper():
  + '<div id="thread" style="display:flex;flex-direction:column;gap:14px"></div>'
  + reply
  + ('' if answer or error else '<div class="card"><div class="lbl">Try asking</div><div class="row">' + "".join(f'<a class="chip" style="text-decoration:none;font-size:13px;padding:6px 12px" href="/helper?q={quote(t)}">{esc(t)}</a>' for t in ("What does my blood pressure mean?", "Is my sugar reading normal?", "I have a headache since morning", "Explain my report")) + "</div></div>")
- + '<form method="post" id="askform" class="card form askbox" onsubmit="var b=this.querySelector(\'[data-ask]\');b.disabled=true;b.textContent=\'Thinking…\'">'
+ + '<form method="post" id="askform" class="card form askbox" enctype="multipart/form-data" onsubmit="var b=this.querySelector(\'[data-ask]\');b.disabled=true;b.textContent=\'Thinking…\'">'
  f'<label>Your question<textarea id="q" name="q" rows="3" maxlength="1500" placeholder="My blood pressure was 138/88 this morning. Is that okay?" required>{esc(q) if not answer else ""}</textarea></label>'
  '<div class="askbtns"><button type="button" class="btn ghost" id="mic">Speak</button><button class="btn" data-ask>Ask</button></div>'
+ + ak_papers.ATTACH +
  '<div class="muted sm" id="micnote" aria-live="polite"></div>'
  f'<label style="flex-direction:row;align-items:center;gap:10px;font-weight:500"><input type="checkbox" name="data" style="width:auto"{checked}>Use my health record so the answer fits me</label>'
  '<div class="muted sm">Your readings, medicines, allergies, reports and visits are sent to Google Gemini with your question. Your name, phone and email are not. Untick for more privacy.</div>'
@@ -2853,7 +2887,7 @@ def helper():
  + '<div class="row"><button type="button" class="btn ghost sm" id="newchat" hidden>Start a new chat</button></div>'
  + '<p class="muted sm">General information only. It is not a diagnosis. In an emergency call 108.</p>'
  )
- return page(body, "/helper", True, VOICE_JS)
+ return page(body, "/helper", True, VOICE_JS + RPT_JS + ak_papers.ATTACH_JS)
 # The medicine shop finder (/shops, /api/shops) lives in ak_shops.py.
 MASCOT = '<svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" style="flex:none"><defs><linearGradient id="mg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B5386A"/><stop offset="1" stop-color="#6E1534"/></linearGradient></defs><rect x="8" y="14" width="48" height="40" rx="16" fill="url(#mg)"/><path d="M32 14V7" stroke="#6E1534" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="6" r="3.5" fill="#B5386A"/><circle cx="23" cy="31" r="5" fill="#fff"/><circle cx="41" cy="31" r="5" fill="#fff"/><circle cx="24" cy="32" r="2.2" fill="#2B1B21"/><circle cx="42" cy="32" r="2.2" fill="#2B1B21"/><path d="M25 43q7 6 14 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M30 20h4v3h3v4h-3v3h-4v-3h-3v-4h3z" fill="#fff" opacity=".0"/></svg>'
 CHECK_SYSTEM = (
@@ -4456,7 +4490,8 @@ import ak_place  # noqa: E402  where the patient lives (sign-up, /my-place): int
 import ak_world  # noqa: E402  patients outside India: local emergency number, their own clock, AI in their language (/abroad)
 import ak_lang  # noqa: E402  the app in each country's and Indian state's main language (AI-translated once, shared by everyone)
 import ak_slots  # noqa: E402  tap-a-time booking: day row, free times, taken times greyed, no double booking, next free
-import ak_readrx  # noqa: E402,F401  explain every line of a report or prescription, medicines as written, where to get them
+import ak_readrx  # noqa: E402,F401  old "Explain every line" links now open Ask AI (removed 2026-12-28)
+import ak_papers  # noqa: E402  papers saved in My reports by themselves, named, dated, typed on a pad, no duplicates (2026-12-28)
 import ak_symcheck  # noqa: E402  health check for a family member, Call 108 first on an emergency result, the body map in Hindi
 import ak_shops  # noqa: E402  find a medicine shop anywhere: Google map, the way there, open or closed, minutes by car/bike/walk/run
 import ak_clinic  # noqa: E402  /clinic: what Kapoor Clinic has (check-ups, teeth, X-ray, ultrasound) and the way there

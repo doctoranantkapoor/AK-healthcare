@@ -381,7 +381,14 @@ CALL_CSS = """<style>.cs{position:fixed;inset:0;z-index:1000;background:#0b0b0d;
 .cs .sheetbox .btn.ghost{color:#14202E;background:#fff;border:1px solid #D6DEE8;justify-content:flex-start}
 .cs #mv.mirror{transform:scaleX(-1)}.cs.pre .tiles,.cs.pre #scr{display:none}
 .cs.pre .msg{align-items:end;background:linear-gradient(rgba(0,0,0,0) 35%,rgba(0,0,0,.82));padding-bottom:calc(122px + env(safe-area-inset-bottom,0px));font-size:19px}
-.cs .pre-sm{font:500 15px/1.45 var(--body);opacity:.92;margin-top:6px}</style>"""
+.cs .pre-sm{font:500 15px/1.45 var(--body);opacity:.92;margin-top:6px}
+.cs .sheetbox.rxbox{max-height:none;height:88vh;padding:10px 10px calc(10px + env(safe-area-inset-bottom,0px));gap:6px}
+.cs .rxbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px}.cs .rxbar b{font-size:17px}
+.cs .rxbar .btn{flex:none;justify-content:center}
+.cs .rxbox iframe{flex:1;width:100%;border:0;border-radius:12px;background:#fff}
+.cs .rxnote{position:absolute;left:50%;top:calc(78px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:4;border:0;border-radius:999px;
+padding:10px 16px;background:#1E9E4A;color:#fff;font:700 15px/1.2 var(--body);box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer;white-space:nowrap}
+.cs .rxnote[hidden]{display:none}</style>"""
 
 CALL_JS = r"""<script>(function(){
 var C=__CFG__,$=function(i){return document.getElementById(i);};
@@ -441,7 +448,7 @@ rec.ondataavailable=function(e){if(e.data&&e.data.size){var n=seq++,blob=e.data;
 rec.start(10000);recStart=Date.now();recEl.hidden=false;}catch(e){recEl.hidden=false;recEl.textContent='Cannot record in this browser';}}
 function stopRec(){return new Promise(function(res){if(!rec||rec.state==='inactive')return res();rec.onstop=function(){setTimeout(function(){uploads.then(res,res);},100);};try{rec.stop();}catch(e){res();}}).then(function(){if(drawT)clearInterval(drawT);});}
 function finish(t,again){if(phase==='over')return;phase='over';ringback(false);if(tick){clearInterval(tick);tick=null;}tm.hidden=true;say('');
-var btns=C.role==='patient'?row(again?'<button class="btn go" id="again" type="button">📞 Call again</button>':'<a class="btn" href="/booking/'+C.bid+'#rate">⭐ Rate your doctor</a><a class="btn ghost" href="/booking/'+C.bid+'">Done</a>')
+var btns=C.role==='patient'?row(again?'<button class="btn go" id="again" type="button">📞 Call again</button>':(rxReady?'<a class="btn" href="/notes/'+C.bid+'">📝 Open your prescription</a>':'')+'<a class="btn'+(rxReady?' ghost':'')+'" href="/booking/'+C.bid+'#rate">⭐ Rate your doctor</a><a class="btn ghost" href="/booking/'+C.bid+'">Done</a>')
 :C.role==='doctor'?row('<a class="btn" href="/recordings">Recordings</a><a class="btn ghost" href="/manage">Bookings</a>'):row(C.token?'':'<a class="btn" href="/manage">Back</a>');
 var recd=C.role==='doctor'&&rec;if(recd){saving=true;big(t+' Saving the recording…');}
 (recd?stopRec():Promise.resolve()).then(function(){saving=false;stopAll();recEl.hidden=true;big(t+(recd?' The recording is saved.':''),btns);var a=$('again');if(a)a.onclick=function(){phase='idle';cid=null;start();};});}
@@ -509,6 +516,17 @@ var keep={};(j.peers||[]).forEach(function(pr){var k='x'+pr.id;keep[k]=1;if(pr.i
 Object.keys(links).forEach(function(k){if(k.charAt(0)==='x'&&!keep[k])drop(k);});
 setTimeout(gPoll,phase==='live'?3000:1000);}).catch(function(){setTimeout(gPoll,3000);});}
 if(leave)leave.onclick=function(){post(GB()+'/leave');finish('You left the call.');};
+/* ---------------- the prescription in the call (owner 2026-12-28: "प्रिस्क्रिप्शन टेली हेल्थ कॉल में भी दिखना चाहिए") ----------------
+   the doctor writes it in a panel over the call (the call goes on behind it); the patient sees "Your prescription is
+   ready" as soon as it is sent, and can open it in the same kind of panel without leaving the call */
+var rxReady=false;
+function rxOpen(u,t){var sh=$('sheet');sh.innerHTML='<div class="sheetbox rxbox"><div class="rxbar"><b>'+t+'</b><button class="btn ghost" type="button" id="rxx">Close</button></div><iframe src="'+u+'" title="'+t+'"></iframe></div>';
+sh.hidden=false;$('rxx').onclick=function(){sh.hidden=true;sh.innerHTML='';rxPoll();};}
+var rxb=$('rxb');if(rxb)rxb.onclick=function(){if(C.bid)rxOpen('/notes/'+C.bid+'/write?frame=1','Prescription');};
+var rxn=$('rxnote');if(rxn)rxn.onclick=function(){rxOpen('/notes/'+C.bid+'?frame=1','Your prescription');};
+function rxPoll(){if(C.role!=='patient'||!C.bid)return;fetch('/api/rx/'+C.bid+'/ready',{headers:{Accept:'application/json'}}).then(function(r){return r.json();}).then(function(j){
+if(j&&j.ready){rxReady=true;if(rxn&&phase!=='over')rxn.hidden=false;}}).catch(function(){});}
+if(C.role==='patient'&&C.bid){rxPoll();setInterval(function(){if(phase!=='over')rxPoll();},15000);}
 /* ---------------- go ---------------- */
 if(C.role==='patient'){big('Video consultation with '+C.title+' (10 minutes). Tap the green button when you are ready.',GO);bindGo();preview();}
 else{big('Starting your camera…');getMedia().then(function(){if(C.role==='doctor'){big('Connecting to '+C.title+'…');offerMain();dPoll();}else{big('Joining the call…');offerTo('p');offerTo('d');gPoll();}}).catch(function(){big('Please allow the camera and microphone, then reload this page.');});}
@@ -525,7 +543,9 @@ def call_page(cfg, title, sub, extra_buttons, signed_in=True):
             f'<div class="top"><div><div class="nm">{esc(title)}</div><div class="sub">{esc(sub)}</div><div class="sub" id="st"></div></div>'
             '<div class="tr"><span class="chip" id="tm" hidden></span><span class="recdot" id="rec" hidden>Recording</span></div></div>'
             '<div class="tiles" id="tiles"><video id="lv" playsinline autoplay muted></video></div>'
-            f'<div class="bar" id="bar">{buttons}</div><div class="sheet" id="sheet" hidden></div></div>')
+            f'<div class="bar" id="bar">{buttons}</div>'
+            + ('<button class="rxnote" id="rxnote" type="button" hidden>📝 Your prescription is ready</button>' if cfg.get("role") == "patient" else "")
+            + '<div class="sheet" id="sheet" hidden></div></div>')
     cfg = {**cfg, "ice": json.loads(ice_servers())}
     return A.page(body, None, signed_in, CALL_JS.replace("__CFG__", json.dumps(cfg).replace("</", "<\\/")))
 
@@ -622,9 +642,11 @@ def doctor_call(cid):
     info = rpc("call_poll", p_call=cid)
     stop_owners(cid, f"Call with {info.get('patient') or 'a patient'} was answered.")
     who = info.get("patient") or "Patient"
-    return call_page({"role": "doctor", "cid": int(cid), "title": who}, who,
+    row = (A.db_get("calls", id=f"eq.{int(cid)}", select="booking_id", limit="1") or [{}])[0]
+    bid = row.get("booking_id")
+    return call_page({"role": "doctor", "cid": int(cid), "title": who, "bid": bid}, who,
                      f"Video consultation · {DOCTOR_NAMES.get(info.get('doctor'), '')} · 10 minutes",
-                     rbtn("add", "➕", "Add doctor") + rbtn("end", "📞", "End call", "end"))
+                     rbtn("add", "➕", "Add doctor") + (rbtn("rxb", "📝", "Prescription") if bid else "") + rbtn("end", "📞", "End call", "end"))
 
 
 @app.get("/call/join/<int:cid>")
@@ -989,3 +1011,14 @@ def cron_reminders():
                       "body": f"{who} has a video call with {doc} at {at}.", "url": "/manage"}
         sent += push_to(it["user"], mine, ttl=900) + push_to("owners", theirs, ttl=900)
     return jresp({"due": len(r.json()), "sent": sent, "doses": doses, "followups": follow, "refills": refills, "missed": missed, "rate": rate})
+
+
+@app.get("/api/rx/<int:bid>/ready")
+@A.authed
+def api_rx_ready(bid):
+    """The patient's call screen asks every 15 s whether the doctor has sent the prescription for this booking."""
+    b = A.own_booking(bid)
+    if not b:
+        return {"ready": False}
+    n = A.db_get("visit_notes", booking_id=f"eq.{int(bid)}", select="booking_id,updated_at", limit="1")
+    return {"ready": bool(n), "at": (n[0]["updated_at"] if n else None)}

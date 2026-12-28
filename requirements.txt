@@ -2,3 +2,4 @@ flask>=3.0
 requests>=2.31
 tzdata
 cryptography>=42
+segno>=1.6

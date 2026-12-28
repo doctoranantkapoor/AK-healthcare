@@ -1,5 +1,5 @@
 """Local test server: the real app with Supabase replaced by an in-memory fake that mirrors the SQL rules."""
-import json, os, secrets, sys
+import json, os, re, secrets, sys
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -294,6 +294,12 @@ def rpc(fn, a, u):
             bk = S["bookings"].get(r["booking_id"])
             if bk and bk["doctor"] in ("Dr. Anil Kapoor", "Dr. Siddharth Kapoor"): agg.setdefault(bk["doctor"], []).append(int(r["stars"]))
         return [{"doctor": d, "ratings": len(v), "average": round(sum(v) / len(v) + 1e-9, 1)} for d, v in agg.items()]
+    if fn == "report_rx_put":  # like the SQL: the server secret, and only the signed-in patient's own report
+        if a.get("p_secret") != A_SECRET(): return {"_err": "not allowed"}
+        if a.get("p_pad") not in ("anil", "sid", "ak") or not isinstance(a.get("p_data"), dict): return {"_err": "bad input"}
+        hit = [r for r in S["reports"] if r["id"] == a.get("p_report") and r["user_id"] == (u or {}).get("id")]
+        for r in hit: r.update(rx_data=a["p_data"], pad=a["p_pad"])
+        S.setdefault("rx_puts", []).append(a.get("p_report")); return bool(hit)
     if fn == "i18n_get": return dict(S.setdefault("i18n", {}).get(a.get("p_lang"), {}))
     if fn == "i18n_put":
         if a.get("p_secret") != A_SECRET(): return {"_err": "not allowed"}
@@ -486,6 +492,96 @@ def _match(rows, params):
     return rows[:int(params.get("limit", 1000))]
 
 
+
+# ---- mirrors visit_notes.details (rx_details_ok) and the trigger visit_notes_to_app (migration 20261228130000)
+_RX_KEYS = {"age", "sex", "weight", "height", "bp", "pulse", "temp", "spo2", "sugar", "allergy"}
+_RX_SLOTS = (("morning", "08:00"), ("afternoon", "14:00"), ("evening", "20:00"), ("night", "22:00"))
+_RX_NONE = re.compile(r"^(none|nil|no|no known|none known|nkda|nka|not known|-|—|कोई नहीं|नहीं)[ .]*$")
+
+
+def _rx_details_ok(d):
+    return isinstance(d, dict) and all(k in _RX_KEYS and isinstance(v, str) and len(v) <= (160 if k == "allergy" else 30) for k, v in d.items())
+
+
+def _rx_num(x, lo, hi):
+    m = re.search(r"[0-9]{1,3}(?:\.[0-9]{1,2})?", str(x or ""))
+    v = float(m.group()) if m else None
+    return v if v is not None and lo <= v <= hi else None
+
+
+def _rx_to_app(n, old=None):
+    b = S["bookings"].get(n["booking_id"]) or {}
+    who = b.get("patient_name") if "(" in str(b.get("patient_name") or "") else None
+    doc = V.DOC_NAMES.get(n["doctor"], "your doctor")
+    start = A.parse_ts(n["created_at"]).astimezone(A.TZ).date()
+    uid, now = n["user_id"], NOW().isoformat()
+    if not who and (old is None or n.get("details") != old.get("details")):
+        d = n.get("details") or {}
+        tag = f"Prescription RX-{int(n['booking_id']):06d}"
+        S["rxvitals"] = [v for v in S.get("rxvitals", []) if not (v["user_id"] == uid and v["source"].startswith(tag + " · "))]
+        tag += " · " + doc
+        add = lambda k, v, unit, v2=None: S["rxvitals"].append(dict(id=5000 + len(S["rxvitals"]), user_id=uid, kind=k, value=v, value2=v2, unit=unit,
+                                                                   source=tag, measured_at=now, created_at=now))
+        m = re.search(r"([0-9]{2,3})\s*/\s*([0-9]{2,3})", d.get("bp") or "")
+        if m and 50 <= int(m[1]) <= 300 and 20 <= int(m[2]) <= 200: add("blood_pressure", int(m[1]), "mmHg", int(m[2]))
+        v = _rx_num(d.get("pulse"), 20, 250)
+        if v is not None: add("heart_rate", v, "bpm")
+        v = _rx_num(d.get("temp"), 30, 115)
+        if v is not None and v > 45: v = round((v - 32) * 5 / 9, 1)
+        if v is not None and 30 <= v <= 45: add("temperature", v, "°C")
+        for k, kind, lo, hi, unit in (("spo2", "spo2", 50, 100, "%"), ("sugar", "glucose", 20, 800, "mg/dL"), ("weight", "weight", 1, 300, "kg")):
+            v = _rx_num(d.get(k), lo, hi)
+            if v is not None: add(kind, v, unit)
+        alg = (d.get("allergy") or "").strip()
+        if alg and not _RX_NONE.match(alg.lower()):
+            user = next((x for x in USERS.values() if x["id"] == uid), None)
+            if "prof" not in S and user: fake_table("profiles", "GET", {}, None, user)
+            P = S.setdefault("prof", {}).setdefault(uid, {"user_id": uid})
+            had = (P.get("allergies") or "").strip()
+            if not had: P["allergies"] = alg[:500]
+            elif alg.lower() not in had.lower(): P["allergies"] = (had + "; " + alg)[:500]
+    if old is not None and n.get("medicines") == old.get("medicines"): return
+    meds, names = S.setdefault("meds", []), []
+    for m in n.get("medicines") or []:
+        nm = str(m.get("name") or "").strip()[:80]
+        if not nm: continue
+        names.append(nm.lower()); w = m.get("when") or []
+        times = [t for k, t in _RX_SLOTS if k in w]
+        days = int(m["days"]) if re.fullmatch(r"[0-9]{1,3}", str(m.get("days") or "")) else None
+        ends = (start + timedelta(days=days - 1)).isoformat() if days else None
+        extra = ", ".join(x for x in ((f"For {who}" if who else ""), f"Prescribed by {doc} on {start.day} {start:%b %Y}",
+                                      {"after": "after food", "before": "before food", "empty": "empty stomach"}.get(m.get("food"), ""),
+                                      (f"for {days} day" + ("" if days == 1 else "s")) if days else "", "only when needed" if "sos" in w else "",
+                                      str(m.get("note") or "").strip()[:120]) if x)
+        same = sorted([x for x in meds if x["user_id"] == uid and x["name"].strip().lower() == nm.lower() and (x.get("rx_booking") == n["booking_id"] or x.get("active"))],
+                      key=lambda x: (x.get("rx_booking") == n["booking_id"], x["id"]), reverse=True)
+        row = dict(name=nm, dose=(str(m.get("dose") or "").strip()[:60] or None), times=times, notes=extra[:300], rx_booking=n["booking_id"], until=ends)
+        if not same:
+            meds.append(dict(row, id=len(meds) + 1, user_id=uid, active=True, created_at=now))
+        elif same[0].get("rx_booking") is not None:
+            same[0].update(row)
+            if not ends or ends >= A.now().date().isoformat(): same[0]["active"] = True
+    for x in meds:
+        if x["user_id"] == uid and x.get("rx_booking") == n["booking_id"] and x.get("active") and x["name"].strip().lower() not in names: x["active"] = False
+
+
+def _rx_report(n):
+    """Mirrors rx_report_sync: the clinic's prescription in the patient's My reports, one row per prescription."""
+    b = S["bookings"].get(n["booking_id"]) or {}
+    doc = V.DOC_NAMES.get(n["doctor"], "Kapoor Clinic")
+    about = " ".join(str(n.get("diagnosis") or n.get("complaint") or f"Visit with {doc}").split())[:100]
+    meds = ", ".join(str(m.get("name")).strip() for m in n.get("medicines") or [] if str(m.get("name") or "").strip())
+    notes = "\n".join(x for x in (f"Prescription RX-{int(n['booking_id']):06d} from {doc}, Kapoor Clinic, sent through AK Healthcare.",
+                                    n.get("complaint") and "Problem: " + n["complaint"], n.get("diagnosis") and "Diagnosis: " + n["diagnosis"],
+                                    meds and "Medicines: " + meds, n.get("tests") and "Tests: " + n["tests"], n.get("advice") and "Advice: " + n["advice"]) if x)
+    row = dict(title=("Prescription: " + about)[:120], kind="prescription", kind_other=None, notes=notes[:3000], doctor=doc,
+               report_date=A.parse_ts(b["starts_at"]).astimezone(A.TZ).date().isoformat() if b.get("starts_at") else None,
+               patient_name=b.get("patient_name"))
+    have = next((r for r in S["reports"] if r.get("rx_booking") == n["booking_id"] and r["user_id"] == n["user_id"]), None)
+    if have: have.update(row)
+    else: S["reports"].append(dict(row, id=max([r["id"] for r in S["reports"]] + [0]) + 1, user_id=n["user_id"], shared=False,
+                                   rx_booking=n["booking_id"], file_path=None, file_type=None, doctor_notes=None, created_at=NOW().isoformat()))
+
 def fake_table(T, method, params, body, u):
     """The new tables, with the same rules as the SQL policies and triggers."""
     D = S.setdefault("tbl", {})
@@ -644,7 +740,8 @@ def fake_table(T, method, params, body, u):
         if method == "POST":
             # mirrors visit_notes_stamp + policies (20261227120000): a doctor writes as themselves; an owner who is not a
             # doctor writes in the booked doctor's name; the database stamps who typed it (written_by, writer)
-            if not own or set(body) - {"booking_id", "complaint", "diagnosis", "medicines", "tests", "advice", "follow_up", "care"}: return deny
+            if not own or set(body) - {"booking_id", "complaint", "diagnosis", "medicines", "tests", "advice", "follow_up", "care", "details"}: return deny
+            if not _rx_details_ok(body.get("details", {})): return R({"message": "visit_notes_details_check"}, 400)
             if not set(body.get("care") or []) <= {"extraction", "rct", "filling", "scaling", "denture", "wound"} or len(body.get("care") or []) > 4: return R({"message": "visit_notes_care_check"}, 400)
             b = S["bookings"].get(body["booking_id"])
             if not b: return R({"message": "Booking not found"}, 400)
@@ -652,12 +749,16 @@ def fake_table(T, method, params, body, u):
             doc = docme or ("sid" if "siddharth" in bd else "anil" if "anil" in bd else None)
             if not doc: return R({"message": "Only the clinic doctors can write visit notes"}, 400)
             if any(r["booking_id"] == b["id"] for r in rows): return R({"message": "duplicate key"}, 409)
-            rows.append(dict(body, user_id=b["user_id"], doctor=doc, created_at=now, updated_at=now, follow_up_sent=False,
-                             written_by=uid, writer=V.DOC_NAMES.get(docme) or u["name"])); return R([], 201)
+            rows.append(dict({"details": {}}, **body, user_id=b["user_id"], doctor=doc, created_at=now, updated_at=now, follow_up_sent=False,
+                             written_by=uid, writer=V.DOC_NAMES.get(docme) or u["name"]))
+            _rx_to_app(rows[-1]); _rx_report(rows[-1]); return R([], 201)
         if method == "PATCH":
             for r in _match(rows, params):
-                if not (r["doctor"] == docme or (own and not docme)) or set(body) - {"complaint", "diagnosis", "medicines", "tests", "advice", "follow_up", "care"}: continue
+                if not (r["doctor"] == docme or (own and not docme)) or set(body) - {"complaint", "diagnosis", "medicines", "tests", "advice", "follow_up", "care", "details"}: continue
+                if not _rx_details_ok(body.get("details", {})): return R({"message": "visit_notes_details_check"}, 400)
+                before = json.loads(json.dumps(r))
                 r.update(body); r["updated_at"] = now; r["written_by"] = uid; r["writer"] = V.DOC_NAMES.get(docme) or u["name"]
+                _rx_to_app(r, before); _rx_report(r)
             return R([])
     if T == "visit_intake":
         if method == "POST":
@@ -914,6 +1015,12 @@ def fake_http(method, path, token=None, **kw):
         for r in rows:
             r.setdefault("active", True); r.update(id=len(S.setdefault("meds", [])) + 1, user_id=u["id"], created_at=NOW().isoformat()); S["meds"].append(r); print("MED", r["name"], r.get("times"), flush=True)
         return R(rows, 201)
+    if path.startswith("/rest/v1/vitals") and method == "POST" and u:  # a reading the patient saves (kept, so pages show it)
+        rows = json.loads(body); rows = rows if isinstance(rows, list) else [rows]
+        for r in rows:
+            S.setdefault("rxvitals", []).append(dict(r, id=6000 + len(S.get("rxvitals", [])), user_id=u["id"], created_at=NOW().isoformat(),
+                                                     measured_at=r.get("measured_at") or NOW().isoformat()))
+        return R([], 201)
     if path.startswith("/rest/v1/medicines") and method == "GET":
         return R(_match([m for m in S.get("meds", []) if m["user_id"] == u["id"]], kw.get("params") or {}))
     if path.startswith("/rest/v1/chat_reads") and method == "POST":
@@ -926,7 +1033,18 @@ def fake_http(method, path, token=None, **kw):
         r = R({}); v = S["storage"][k]; r.content = v if isinstance(v, bytes) else str(v).encode(); return r
     if path.startswith("/storage/v1/object/sign/reports/"):
         return R({"signedURL": "/object/sign/reports/" + path.split("/sign/reports/", 1)[1] + "?token=t"})
+    if path.startswith("/rest/v1/reports") and method in ("PATCH", "DELETE") and u:  # own rows; staff only the doctor's note on shared ones
+        prm = kw.get("params") or {}
+        staff = OWN(u) or u["email"] == "reception@example.com"
+        mine = _match([r for r in S["reports"] if r["user_id"] == u["id"] or (staff and r["shared"] and method == "PATCH" and set(json.loads(body or "{}")) == {"doctor_notes"})], prm)
+        if method == "DELETE":
+            S["reports"] = [r for r in S["reports"] if r not in mine]; return R([])
+        b_ = json.loads(body or "{}")
+        if set(b_) & {"rx_booking", "rx_data", "pad", "user_id"}: return R({"message": "That change is not allowed"}, 400)
+        for r in mine: r.update(b_)
+        return R([dict(r) for r in mine])
     if path.startswith("/rest/v1/reports") and method == "POST" and u:  # mirrors the insert policy: the row is the patient's own
+        if set(json.loads(body)) & {"rx_booking", "rx_data", "pad"}: return R({"message": "That change is not allowed"}, 400)
         row = dict(json.loads(body), id=max([r["id"] for r in S["reports"]] + [0]) + 1, user_id=u["id"],
                    created_at=NOW().isoformat(), doctor_notes=None)
         S["reports"].append(row); return R([row], 201)
@@ -956,13 +1074,20 @@ def fake_http(method, path, token=None, **kw):
             for k, v in params.items():
                 if isinstance(v, str) and v.startswith("eq."): rows = [r for r in rows if str(r.get(k)) == v[3:]]
             return R(rows[:int(params.get("limit", 1000))])
+        if table == "vitals" and S.get("rxvitals") and not os.environ.get("EXTRA"):
+            return R(sorted(_match([v for v in S["rxvitals"] if v["user_id"] == u["id"]], params), key=lambda v: v["measured_at"], reverse=True))
         if table == "vitals" and os.environ.get("EXTRA"):
             n = NOW()
             mk = lambda k, v, v2, h: {"id": 900 + h, "kind": k, "value": v, "value2": v2, "unit": "", "source": "manual", "user_id": u["id"], "measured_at": (n - timedelta(hours=h)).isoformat(), "created_at": (n - timedelta(hours=h)).isoformat()}
             extra = [mk("glucose", 140 + (h % 5) * 10, None, 24 * d + 5) for d, h in zip(range(1, 17), range(16))] if os.environ.get("NEWF") else []
             extra += [mk("weight", 72.5, None, 200), mk("weight", 71.0, None, 6)] if os.environ.get("NEWF") else []
             allv = [mk("blood_pressure", 152, 96, 2, ), mk("glucose", 65, None, 3), mk("blood_pressure", 148, 92, 50), mk("blood_pressure", 146, 94, 98)] + extra
+            allv += [v for v in S.get("rxvitals", []) if v["user_id"] == u["id"]]  # readings from a prescription (visit_notes_to_app)
             return R(sorted(allv, key=lambda v: v["measured_at"], reverse=True))
+        if table == "calls" and u and "id" in params:  # owners read every call, a patient their own (the call screen finds the booking)
+            rows = [{k: v for k, v in c.items() if isinstance(v, (str, int, float, bool, type(None), list, dict))}
+                    for c in S["calls"].values() if OWN(u) or c.get("patient_id") == u["id"]]
+            return R(json.loads(json.dumps(_match(rows, params)[:int(params.get("limit", 1000))], default=str)))
         if table == "doctor_checks":
             DOCME = CH.EMAIL_DOC.get(u["email"])
             rows = [c for c in S["checks"].values() if c["user_id"] == u["id"] or c["doctor"] == DOCME or OWN(u)]  # every owner reads (2026-12-07)
@@ -1058,6 +1183,45 @@ def fake_post(url, *a, **kw):
         out = json.dumps({k: ("[" + lang[:2].upper() + "] " + v + (" 500 mg" if "SLIP" in v else "")) for k, v in src.items()}, ensure_ascii=False)
         r = R({"candidates": [{"content": {"parts": [{"text": out}]}}]}); r.status_code = 200; r.ok = True
         return r
+    if sysx.startswith("PAPER CHECK"):  # ak_papers: the file's bytes say which paper it is (tests/test_papers.py)
+        import base64 as _b64
+        raw = b"".join(_b64.b64decode(p["inline_data"]["data"]) for p in parts if p.get("inline_data"))
+        m = re.search(rb"PAPER:([a-z0-9]+)", raw); tag = m.group(1).decode() if m else "none"
+        S.setdefault("paper_reads", []).append(tag)
+        d0 = (A.now().date() - timedelta(days=2)).isoformat()
+        me = USERS["tok-p1"]["name"]
+        P = {
+         "anil": {"medical": True, "kind": "prescription", "pad": "ak", "date": d0, "about": "Fever and cough", "doctor_name": "Dr. A.K. Kapoor",
+                  "doctor_quals": "M.B.B.S., M.D. (Med.)", "place": "Kapoor Clinic", "place_address": "Opp. Kamal Cinema, Palia Kalan", "rx_no": "",
+                  "patient": me, "age": "34 years", "sex": "Female", "details": {"bp": "140/90", "pulse": "88", "allergy": "Sulpha drugs"},
+                  "complaint": "Fever and cough for 3 days", "diagnosis": "Viral fever",
+                  "medicines": [{"name": "Tab Dolo 650", "dose": "1 tablet", "when": ["morning", "night"], "days": "5", "food": "after", "note": "", "unclear": False},
+                                {"name": "Tab Azee 500", "dose": "1 tablet", "when": ["morning"], "days": "1", "food": "", "note": "", "unclear": False},
+                                {"name": "Syp Gr(?)", "dose": "10 ml", "when": ["night"], "days": "5", "food": "", "note": "", "unclear": True}],
+                  "tests": "CBC", "advice": "Drink plenty of water", "follow_up": "", "lines": [{"text": "Review after 5 days"}]},
+         "sid": {"medical": True, "kind": "prescription", "pad": "ak", "date": d0, "about": "Tooth pain", "doctor_name": "Dr. Siddharth Kapoor",
+                 "doctor_quals": "B.D.S, M.D.S", "place": "Kapoor Dental Clinic", "place_address": "", "rx_no": "", "patient": me, "age": "", "sex": "",
+                 "details": {}, "complaint": "Pain in lower left tooth", "diagnosis": "Deep caries 36",
+                 "medicines": [{"name": "Tab Ketorol DT", "dose": "1 tablet", "when": ["sos"], "days": "3", "food": "after", "note": "", "unclear": False}],
+                 "tests": "", "advice": "Warm salt water rinse", "follow_up": "", "lines": []},
+         "other": {"medical": True, "kind": "blood", "pad": "ak", "date": "2026-12-10", "about": "Thyroid test", "doctor_name": "Dr. R. Gupta",
+                   "doctor_quals": "MD (Path.)", "place": "City Care Lab", "place_address": "Station Road, Lakhimpur", "rx_no": "", "patient": me,
+                   "age": "", "sex": "", "details": {}, "complaint": "", "diagnosis": "", "medicines": [], "tests": "", "advice": "", "follow_up": "",
+                   "lines": [{"text": "TSH 6.2 uIU/mL (normal 0.4 to 4.0)"}, {"text": "Referred by Dr. Anil Kapoor"}]},
+         "otherrx": {"medical": True, "kind": "prescription", "pad": "ak", "date": d0, "about": "Cough", "doctor_name": "Dr. Meena Rao",
+                     "doctor_quals": "MBBS", "place": "Rao Clinic", "place_address": "", "rx_no": "", "patient": "Ramesh", "age": "60 years", "sex": "Male",
+                     "details": {"bp": "150/95", "allergy": "Latex"}, "complaint": "Dry cough", "diagnosis": "",
+                     "medicines": [{"name": "Tab Montair LC", "dose": "1 tablet", "when": ["night"], "days": "10", "food": "", "note": "", "unclear": False}],
+                     "tests": "", "advice": "", "follow_up": "", "lines": []},
+         "rash": {"medical": False},
+         "xray": {"medical": True, "kind": "xray", "pad": "ak", "date": "2026-11-02", "about": "Chest X-ray", "doctor_name": "Dr. P. Singh",
+                  "doctor_quals": "MD (Radiology)", "place": "Lakhimpur Imaging Centre", "place_address": "", "rx_no": "", "patient": me,
+                  "age": "", "sex": "", "details": {}, "complaint": "", "diagnosis": "", "medicines": [], "tests": "", "advice": "", "follow_up": "",
+                  "lines": [{"text": "Lungs clear. Heart size normal."}]},
+        }
+        out = json.dumps(P.get(tag, {"medical": False}), ensure_ascii=False)
+        r = R({"candidates": [{"content": {"parts": [{"text": out}]}}]}); r.status_code = 200; r.ok = True
+        return r
     if sysx.startswith("REPORT READER"):  # ak_readrx: a reading of a prescription, with slips the app must remove
         S.setdefault("read_models", []).append(url.split("/models/", 1)[-1].split(":", 1)[0])
         if "CUTOFF" in prompt and "pro" in url:  # a strong model's answer cut off: the app must try the next model
@@ -1071,9 +1235,12 @@ def fake_post(url, *a, **kw):
                                      {"name": "Shree Pathology", "address": "Station Road, Palia Kalan", "phone": "", "kind": "lab", "why": "Get the CBC blood test done."},
                                      {"name": "Dr. Siddharth Kapoor", "address": "", "phone": "94152 32231", "kind": "clinic", "why": ""},
                                      {"name": "City Hospital", "address": "", "phone": "", "kind": "hospital", "why": "Go there if the fever does not go down."}],
-                          "medicines": [{"name": "Paracetamol 650 mg", "how": "1 tablet three times a day after food for 3 days", "what": "A medicine for fever and body pain.", "unclear": False},
-                                        {"name": "Azithromycin 500 mg", "how": "1 tablet once a day for 3 days", "what": "An antibiotic, a medicine against germs. You can stop Azithromycin when you feel better.", "unclear": False},
-                                        {"name": "Tab Xyzol", "how": "", "what": "", "unclear": True}],
+                          "medicines": [{"name": "Paracetamol 650 mg", "how": "1 tablet three times a day after food for 3 days", "what": "A medicine for fever and body pain.", "unclear": False,
+                                         "dose": "1 tablet", "times": ["morning", "afternoon", "night"], "days": 3, "food": "after"},
+                                        {"name": "Azithromycin 500 mg", "how": "1 tablet once a day for 3 days", "what": "An antibiotic, a medicine against germs. You can stop Azithromycin when you feel better.", "unclear": False,
+                                         "dose": "1 tablet", "times": ["morning"], "days": "3 days", "food": ""},
+                                        {"name": "Tab Xyzol", "how": "", "what": "", "unclear": True, "dose": "", "times": [], "days": 0, "food": ""}],
+                          "readings": {"bp": "140/90", "pulse": "88", "temp": "", "spo2": "", "sugar": "", "weight": "", "_": ""}, "allergy": "Sulpha drugs",
                           "lines": [{"text": "CBC", "meaning": "A blood test that counts your blood cells."}, {"text": "Review after 1 week", "meaning": "Come back to the doctor after one week."}],
                           "words": [{"word": "TDS", "meaning": "Three times a day."}, {"word": "OD", "meaning": "Once a day."}],
                           "ask": ["How long should I take these medicines?"]}, ensure_ascii=False)
@@ -1244,6 +1411,25 @@ if os.environ.get("NEWF"):
     @A.app.get("/fake/pushes")
     def fake_pushes():
         return {"pushes": PUSHES}
+
+    @A.app.get("/fake/reports")
+    def fake_reports():  # test_papers: every report row as stored
+        return __import__("flask").jsonify(S["reports"])
+
+    @A.app.get("/fake/paper-reads")
+    def fake_paper_reads():
+        return __import__("flask").jsonify(S.get("paper_reads", []))
+
+    @A.app.get("/fake/gemini")
+    def fake_gemini():  # the last few AI requests (without the big inline files)
+        out = []
+        for b in GEMINI_SEEN[-6:]:
+            c = json.loads(json.dumps(b))
+            for m in c.get("contents", []):
+                for p_ in m.get("parts", []):
+                    if p_.get("inline_data"): p_["inline_data"] = {"mime_type": p_["inline_data"].get("mime_type"), "data": "…"}
+            out.append(c)
+        return __import__("flask").jsonify(out)
 
 
 if __name__ == "__main__":
