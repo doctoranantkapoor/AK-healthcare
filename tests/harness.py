@@ -300,6 +300,20 @@ def rpc(fn, a, u):
         hit = [r for r in S["reports"] if r["id"] == a.get("p_report") and r["user_id"] == (u or {}).get("id")]
         for r in hit: r.update(rx_data=a["p_data"], pad=a["p_pad"])
         S.setdefault("rx_puts", []).append(a.get("p_report")); return bool(hit)
+    if fn == "notif_add":  # like the SQL (20261230090000): the server secret; a user id or a family member's email; same tag replaces
+        if a.get("p_secret") != A_SECRET(): return {"_err": "not allowed"}
+        who = str(a.get("p_who") or "")
+        tgt = next((x for x in USERS.values() if x["id"] == who or ("@" in who and x["email"].lower() == who.lower())), None)
+        if not tgt: return False
+        rows = S.setdefault("tbl", {}).setdefault("notifications", [])
+        url = a.get("p_url") or "/"
+        url = url if url.startswith("/") and not url.startswith("//") else "/"
+        for r in [r for r in rows if r["user_id"] == tgt["id"] and r["tag"] == a.get("p_tag")]: rows.remove(r)
+        S["nid"] = S.get("nid", 0) + 1
+        rows.append({"id": 9000 + S["nid"], "user_id": tgt["id"], "tag": a["p_tag"][:80], "kind": a.get("p_kind") or "remind",
+                     "title": a["p_title"][:200], "body": (a.get("p_body") or "")[:600], "url": url[:300],
+                     "created_at": NOW().isoformat(), "read_at": None})  # ties: the newest id first
+        return True
     if fn == "clinic_lab_put":  # like the SQL (migration 20261229120000): owners only, a confirmed booking, checked input
         if not OWN(u): return {"_err": "Only the clinic can send a lab report"}
         bk = S["bookings"].get(a.get("p_booking"))
@@ -730,6 +744,27 @@ def fake_table(T, method, params, body, u):
             for r in _match(mine, params): rows.remove(r)
             return R([])
         return R({"message": "permission denied for table health_checks"}, 403)
+    if T == "notifications":  # mirrors 20261230090000: own rows; read, mark as read (read_at only), remove; only notif_add inserts
+        mine = [r for r in rows if r["user_id"] == uid]
+        def pick(ps):
+            out = mine
+            for k, v in ps.items():
+                v = str(v)
+                if k in ("select", "order", "limit"): continue
+                if v == "is.null": out = [r for r in out if r.get(k) is None]
+                elif v.startswith("eq."): out = [r for r in out if str(r.get(k)) == v[3:]]
+                elif v.startswith("gt."): out = [r for r in out if int(r.get(k) or 0) > int(v[3:])]
+            return sorted(out, key=lambda r: (r["created_at"], r["id"]), reverse=True)[:int(ps.get("limit", 1000))]
+        if method == "GET": return R(pick(params))
+        if method == "PATCH":
+            if set(body or {}) - {"read_at"}: return R({"message": "permission denied for table notifications"}, 403)
+            hit = pick(params)
+            for r in hit: r.update(body)
+            return R([{"url": r["url"]} for r in hit])
+        if method == "DELETE":
+            for r in pick(params): rows.remove(r)
+            return R([])
+        return R({"message": "permission denied for table notifications"}, 403)
     if T == "pulse_logs":  # the daily check-in (own rows, one a day); seeded for past days by /fake/pulse
         mine = [r for r in rows if r["user_id"] == uid]
         if method == "GET": return R(_match(mine, params))
@@ -1057,7 +1092,8 @@ def fake_http(method, path, token=None, **kw):
             return R([])
     T = path.split("/rest/v1/")[1].split("?")[0] if path.startswith("/rest/v1/") else ""
     if T in ("visit_notes", "visit_intake", "visit_ratings", "family_members", "medicine_logs", "profiles", "med_buddies", "visit_arrivals", "visit_confirms",
-             "water_logs", "cycle_logs", "vaccinations", "feedback", "insurance_policies", "mind_checks", "food_logs", "sleep_logs", "activity_logs", "health_checks", "pulse_logs") or (T == "medicines" and method == "PATCH"):
+             "water_logs", "cycle_logs", "vaccinations", "feedback", "insurance_policies", "mind_checks", "food_logs", "sleep_logs", "activity_logs", "health_checks", "pulse_logs",
+             "notifications") or (T == "medicines" and method == "PATCH"):
         res = fake_table(T, method, kw.get("params") or {}, json.loads(body) if body else None, u)
         return res
     if path.startswith("/rest/v1/medicines") and method == "POST":
@@ -1480,7 +1516,9 @@ if os.environ.get("NEWF"):
     import ak_more as _M, ak_visit as _V, ak_checks as _K
 
     def _rec_push(who, data, ttl=60):
-        PUSHES.append(dict(data, who=str(who))); return 1
+        PUSHES.append(dict(data, who=str(who)))
+        if C.KEEP: C.KEEP(who, data)  # ak_notif keeps a copy, as the real push_to does
+        return 1
     for _mod in (_M, _V, CH, _K, A):
         _mod.push_to = _rec_push
 

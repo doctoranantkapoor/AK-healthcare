@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`), `test_rxfull` (+ `rxfull_pw.js`), `test_papers`, `test_voice` (+ `voice_pw.js`), `test_famedit` (+ `famedit_pw.js`), `test_paperfix`, `test_conds`, `test_scanprep`, `test_lab`, `test_signin` (+ `signin_pw.js`), `test_account` and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`), `test_rxfull` (+ `rxfull_pw.js`), `test_papers`, `test_voice` (+ `voice_pw.js`), `test_famedit` (+ `famedit_pw.js`), `test_paperfix`, `test_conds`, `test_scanprep`, `test_lab`, `test_signin` (+ `signin_pw.js`), `test_account`, `test_notif` (+ `notif_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
   ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
   repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
@@ -167,6 +167,14 @@ technical jargon in progress messages (the owner could not follow "the booking r
   platform for 26 hospitals (80+ languages, conversational search), Ragav AI (guided symptom assessments). Design:
   our Me page is grouped like the NHS App's Profile; it is long because the reminders card, text size and the whole
   personal-details form sit on it (NHS App and MyChart open personal details on their own page): suggested, not built.
+  30 Dec 2:43 AM run (notifications; built: My notifications with the bell): NHS App ("Your messages" inbox, removed
+  messages can be restored; March 2026 "Tap the NHS App" campaign for push alerts; hospital reminders 7 and 3 days
+  before, push then SMS/email if not opened by 9 PM), 1800MEDICARE (Notifications tab listing each alert, push for new
+  test results), FollowMyHealth (app badges for new information, notification preferences per type), Doctolib
+  (prevention reminders also shown on its home screen and Health tab, can be turned off; SMS for booking changes),
+  athenaPatient (reviews: emails said a message was waiting but the app gave no alert), Practo (a reviewer asks for at
+  most 1–2 notifications a day). Design: NHS App's inbox (unread bold, date under each) and FollowMyHealth's badges
+  for new information; ours matches (bold + "New" + time, a gold count on the bell) and each message opens its page.
   **Detail audit of EVERYTHING (owner 2026-12-20, in Hindi: "compare every small thing ... like the booking thing you
   didn't check and I had to tell you", then "not only booking, everything ... the smallest thing, everything")**: every
   run also walks one journey screen by screen in the fake backend and compares every small detail with 3–5 of the best
@@ -918,6 +926,43 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - Test: `tests/test_account.py` (54, incl. a Hindi scan of /help, the change page and the done page, every help
   button opening its page, and Show passwords in Chromium).
 
+## 🔔 My notifications (improvement run 2026-12-30 2:43 AM, detail audit 16) — `ak_notif.py`, migration `20261230090000_notifications_inbox`
+- Before, a message the app sent ("🧪 Your lab report is ready", "❌ Your booking was cancelled", "📝 Dr. … sent your
+  prescription" …) lived only on the phone's lock screen: swiped away, it was gone; a phone that never shows them
+  (iPhone without the Home Screen app, notifications off, battery saver) never saw it at all.
+- Now `ak_calls.push_to` first calls `ak_calls.KEEP` (= `ak_notif.keep`), which keeps a copy through RPC `notif_add`
+  (server secret) **even when no phone receives the push**. Kept: messages to a patient's user id, and family
+  missed-dose alerts (email + `"keep": True` in `ak_more.send_missed`). Not kept: `t` dose (medicine alarms; Today is
+  on /meds), call/stop/ring, fb, test messages, anything to "owners" or to an owner's email (doctor chats). A message
+  with the same tag replaces the older one and is unread again (like the phone). Kept 60 days, newest 200. Links must
+  start with one "/" (anything else becomes "/"). A copy that can't be kept never stops the push.
+- `/notifications` "My notifications" (Me → My account, after My bookings; back link "← Me"; search words bell,
+  inbox, नोटिफ़िकेशन …): newest first, unread bold with "New", time on the patient's clock (`A.fmt_dt`), "N new",
+  **Mark all as read**, **Remove all** (asked in the page, `A.ask`), empty state, "About these messages" (60 days, even
+  if the phone did not show them; medicine reminders are on My medicines; Turn on reminders → /account#rem-card).
+  Tapping one (`/notifications/<id>`) marks it read and opens its page; another patient's id → "That notification was
+  not found."
+- **Bell 🔔 in the header** of every signed-in page (`A.FIND_BTN` wrapped: bell, then 🔍; Home has the bell only), with
+  a small gold count of unread ones loaded after the page (`BELL_JS` appended to `A.REMIND_JS` → `GET /api/notifs/new`,
+  remembered 60 s in sessionStorage `aknn`; the list page sets it, a tap clears it), so pages are not slower. Fits a
+  360 px phone in English and Hindi. **Not on owner accounts** (`for_me()`: `g.user`, or on public pages the sign-in
+  cookie's email, no network): their messages go to "owners" and are not kept, so their bell would always be empty
+  (keeping the clinic's own messages belongs to audit 18). The header got room for it: on phones ≤400 px the round
+  buttons are 34 px and the gaps 6 px, and a long AI-translated app name (Malayalam, Russian …) shortens with "…"
+  instead of pushing the bar off the screen (the crawl found this); "AK Healthcare" / "एके हेल्थकेयर" stay whole.
+- DB `notifications` (user_id, tag unique per user, kind, title, body, url, created_at, read_at): RLS own rows; patients
+  may select, delete and update only `read_at`; no insert (only `notif_add`, SECURITY DEFINER, anon/auth execute with
+  the secret, like `push_targets`). `delete_my_account()` = the 28 Dec version + one line for notifications (checked
+  against the live function first). /export includes them; Delete my account lists "The messages kept in My
+  notifications"; Privacy: "Notifications are kept for you." The SQL was run on a local Postgres copy first (secret,
+  email lookup, bad link, unknown user, other patient, mark/remove own only, no insert, 60 days/200, delete account).
+- Hindi: `ak_notif.HI_PAIRS` (page, bell, buttons, privacy line, and the fixed message titles such as "🧪 Your lab
+  report is ready"). **A message's own changing words (names, medicines, times) stay English for Hindi users** (pushes
+  are made in English; storing the patient's language would need a column): next step.
+- Harness: `_rec_push` also calls `C.KEEP`; fake table `notifications` and RPC `notif_add` with the same rules.
+- Test: `tests/test_notif.py` (57, incl. `notif_pw.js` in Chromium at 360 px: the count on Home and /meds, header fits
+  in English and Hindi, tap → page opens and the count goes down; and a Hindi scan).
+
 ## Detail audits (owner 2026-12-20: compare EVERY small thing with the world's best health apps)
 Each improvement run takes the next journey not yet done, walks every screen in the fake backend tapping every button,
 and compares each small detail with 3–5 of the best apps. Mark each detail: have it / fixed (date) / ASK (needs the
@@ -1173,8 +1218,26 @@ owner; booking and appointment changes always need the owner's yes first). Journ
      box of its own (Find anything already finds every question).
    - ASK: change the sign-in email (Supabase sends a confirm link to the new address; NHS App has it); Flo-style
      "anonymous mode" is not possible for a clinic app (bookings need a name), so not suggested.
-16. Notifications (wording, timing, quiet
-hours; HotDoc sends no reminder push after 8 PM) · 17. Hindi on every screen · 18. The clinic's side (/manage, notes
+16. Notifications: **walked 30 Dec 2:43 AM run (NHS App, 1800MEDICARE, FollowMyHealth, Doctolib, athenaPatient,
+   Practo reviews)**: every push the app sends (`ak_calls.push_to` and its 26 callers), the reminders card, the test
+   notification, the medicine alarm, as tok-p1 and tok-p2 in English and Hindi.
+   - Have: medicine push at the minute + "did you take it?" 30 minutes later with ✓ Taken, full-screen alarm with the
+     patient's name, booking reminders (day before, hour before, 10 minutes before, at the time), running low, family
+     missed-dose alerts, follow-up due, rate asks only 9 AM–9 PM on the patient's clock, pushes both ways when a booking
+     changes, lab report and prescription pushes, test notification, daily re-subscribe, the iPhone Home Screen note,
+     tags so a repeat replaces the older message. Quiet hours: visit reminders fall in clinic hours, follow-ups and
+     running low from 9 AM; only medicine pushes (the patient's own times) and family missed-dose alerts (60–75 minutes
+     after a late dose; Medisafe's Medfriend does the same) can come at night.
+   - Fixed 30 Dec (`ak_notif.py`): no place to read a message again (NHS App "Your messages", 1800MEDICARE Notifications
+     tab) → My notifications; no sign of new messages inside the app (FollowMyHealth badges) → the bell with a count;
+     a message was lost when no phone got it → kept anyway.
+   - Next (small, not bookings): a message's own words are English for Hindi users (needs the patient's language saved
+     with the account); /notifications has no per-message remove (only Remove all); the NHS App keeps removed messages
+     restorable.
+   - ASK: an SMS or email when a booking message is not opened (the NHS App falls back to SMS/email by 9 PM; needs an
+     SMS service and money); choose which kinds of messages to get (MyChart, FollowMyHealth; turning off booking
+     reminders is a bookings change).
+17. Hindi on every screen · 18. The clinic's side (/manage, notes
 writer, chats, recordings, settings) · 19. Front page and public pages · 20. Doctor pages and the /doctor hub.
 
 ## Medicine reminders that arrive with the app closed (2026-12-02, owner's complaint "reminders are not coming")

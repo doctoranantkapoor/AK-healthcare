@@ -23,7 +23,7 @@ const B = 'http://localhost:5056';
   out.home = await vis(pg);
   // any other page: the 🔍 in the header
   await pg.goto(B + '/meds', { waitUntil: 'networkidle' });
-  await pg.click('a.fbtn');
+  await pg.click('a.fbtn[href="/find"]');  // the 🔍 (the 🔔 bell sits before it since 30 Dec)
   await pg.waitForURL('**/find');
   out.btn = new URL(pg.url()).pathname;
   out.all = (await vis(pg)).length;
