@@ -35,7 +35,7 @@ check("reset: 3 characters refused", r.status_code in (302, 303) and "/reset" in
 s = anon(); r = s.post(B + "/reset", data={"token": "rt-ok", "password": "simple"})
 check("reset: 6 small letters accepted", "Your password was changed" in r.text, r.text[:300])
 s = anon(); r = s.post(B + "/reset", data={"token": "rt-ok", "password": "same12"})
-check("reset: same password explained (not 'link expired')", "That is already your password" in r.text and "expired" not in r.text, r.text[:300])
+check("reset: same password explained (not 'link expired')", "That is already your password" in r.text and "link has expired" not in r.text, r.text[:300])
 s = anon(); r = s.post(B + "/reset", data={"token": "rt-old", "password": "simple"})
 check("reset: old link still says expired", "This link has expired" in r.text, r.text[:300])
 print(f"\n{ok} passed, {fail} failed")

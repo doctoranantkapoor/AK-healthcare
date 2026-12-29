@@ -856,6 +856,12 @@ def fake_http(method, path, token=None, **kw):
         if d["email"] == "abroad@example.com":  # a project with "Confirm email" off: a session comes back at once (it is on in the real project since 10 Dec 2026)
             return R({"access_token": "tok-n1", "refresh_token": "rt-n1", "user": {"id": USERS["tok-n1"]["id"]}})
         return R({"id": "new"})
+    if path == "/auth/v1/user" and method == "PUT" and "data" in json.loads(body or "{}"):  # ak_signin.keep_place: the place leaves the sign-up record
+        S.setdefault("metaclears", []).append({"tok": token, "data": json.loads(body)["data"]}); return R({"id": "u-meta"})
+    if path in ("/auth/v1/resend", "/auth/v1/recover"):  # ak_signin: send the confirmation / reset link again
+        d = json.loads(body or "{}"); S.setdefault("resends" if path.endswith("resend") else "recovers", []).append(d)
+        if d.get("email") == "slow@example.com": return R({"code": 429, "msg": "For security purposes, you can only request this after 52 seconds."}, 429)
+        return R({})
     if path == "/auth/v1/user" and method == "PUT":  # /reset: choose a new password with the emailed link's token
         pw = json.loads(body or "{}").get("password", "")
         S.setdefault("resets", []).append(pw)
@@ -863,6 +869,12 @@ def fake_http(method, path, token=None, **kw):
         if pw == "same12": return R({"code": 422, "error_code": "same_password", "msg": "New password should be different from the old password."}, 422)
         return R({"id": "u-reset"})
     if path == "/auth/v1/token" and "password" in (body or ""):
+        d = json.loads(body or "{}")
+        if d.get("email") == "unconfirmed@example.com":
+            return R({"error": "invalid_grant", "error_description": "Email not confirmed"}, 400)
+        if d.get("email") == "newbie@example.com" and d.get("password") == "secret1":  # ak_signin: first sign-in after confirming the email
+            meta = S.get("n1meta") or ({"full_name": "New Patient", "place": {"country": "IN", "region": "Uttar Pradesh", "city": "Gola", "address": "Ward 5, Gola Gokarannath"}})
+            return R({"access_token": "tok-n1", "refresh_token": "rt-n1", "user": {"id": USERS["tok-n1"]["id"], "email": d["email"], "user_metadata": meta}})
         return R({"error": "invalid_grant", "error_description": "Invalid login credentials"}, 400)
     if path.startswith("/rest/v1/rpc/"):
         out = rpc(path.rsplit("/", 1)[1], json.loads(body or "{}"), u)
@@ -1474,6 +1486,16 @@ if os.environ.get("NEWF"):
         n = {"refills": _M.send_refills(), "missed": _M.send_missed(), "visits": _V.send_visit_reminders(), "rate": _V.send_rate_asks()}
         for k in d: S.pop("fake_" + k, None)
         return {"n": n, "pushes": list(PUSHES)}
+
+    @A.app.route("/fake/signin", methods=["GET", "POST"])
+    def fake_signin():  # test_signin: what the sign-in pages sent; POST drops the new patient's place and sets their sign-up record
+        from flask import request as rq
+        if rq.method == "POST":
+            fake_table("profiles", "GET", {}, None, USERS["tok-n1"])  # loads the sample profiles first
+            if not rq.args.get("keep"): S["prof"].pop(USERS["tok-n1"]["id"], None)
+            S["n1meta"] = rq.get_json(silent=True)  # None: the default sign-up record (with a place)
+            for k in ("signups", "resends", "recovers", "metaclears"): S[k] = []
+        return {k: S.get(k, []) for k in ("signups", "resends", "recovers", "metaclears")} | {"n1place": (S.get("prof") or {}).get(USERS["tok-n1"]["id"])}
 
     @A.app.get("/fake/pushes")
     def fake_pushes():

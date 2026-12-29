@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`), `test_rxfull` (+ `rxfull_pw.js`), `test_papers`, `test_voice` (+ `voice_pw.js`), `test_famedit` (+ `famedit_pw.js`), `test_paperfix`, `test_conds`, `test_scanprep`, `test_lab` and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`), `test_rxfull` (+ `rxfull_pw.js`), `test_papers`, `test_voice` (+ `voice_pw.js`), `test_famedit` (+ `famedit_pw.js`), `test_paperfix`, `test_conds`, `test_scanprep`, `test_lab`, `test_signin` (+ `signin_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
   ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
   repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
@@ -151,6 +151,13 @@ technical jargon in progress messages (the owner could not follow "the booking r
   compared: Hinge Health (March 2026 redesign: trust first, a layout to find the plan and the care team fast), Mayo
   Clinic app (home = overview of every area with links), Apple Medical ID (allergies, medical conditions, medicines,
   contacts on one card). Our pages held up: one clear card per screen, labelled groups, the same header everywhere.
+  29 Dec 10:43 AM run (sign-up, sign-in, password reset; built: the email-link fixes in `ak_signin.py`): Amwell (USA:
+  "check your email" step with a spam tip in its sign-up guides), GOV.UK Design System "Confirm an email address" and
+  "Create accounts" patterns (resend link, say how long a link works, say where it went), NHS login (UK: a 6-digit code
+  by email instead of a link), MyChart (USA: forgot-password codes that expire), Zocdoc (USA: sign-in codes without a
+  password, lock after 6 wrong tries), DocOnline (India, Bajaj partner: mobile or email + OTP); news: Sehat Kahani
+  (Pakistan, 2026: digital basic health units, e-pharmacy), TruDoc's Super Health App (UAE), HealthPlix's patient app
+  (India). Design: our sign-in card matched GOV.UK/NHS (one card, labels above boxes, plain errors in the page).
   **Detail audit of EVERYTHING (owner 2026-12-20, in Hindi: "compare every small thing ... like the booking thing you
   didn't check and I had to tell you", then "not only booking, everything ... the smallest thing, everything")**: every
   run also walks one journey screen by screen in the fake backend and compares every small detail with 3–5 of the best
@@ -851,6 +858,33 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - Not yet: a lab report on an X-ray/ultrasound time (`scan_bookings`) — only doctor bookings for now.
 - Test: `tests/test_lab.py` (46, incl. a Hindi scan of the sheet, the writer and My reports).
 
+## Sign-up and password emails easy to follow (improvement run 2026-12-29 10:43 AM, detail audit 14) — `ak_signin.py`
+- **Email links** (`LINK_JS`, a global in `ak_app.py` that `ak_signin` replaces; on every page): the sign-up
+  confirmation link (Supabase sends the patient back to `/#access_token=…&type=signup`) now opens `/login?confirmed=1`
+  "✓ Your email is confirmed. Sign in to start." with the email filled in (read from the link in the browser, kept in
+  `sessionStorage` `akem` only) and the sign-in codes gone from the address bar; before, it opened the front page with
+  no message. An expired or used link (`#error_code=…`) opens `/login?link=expired`: "This email link has expired or
+  was already used." + "Already confirmed your email? Then just sign in below." + Send the confirmation link again /
+  Forgot password? Get a new link (on `/reset` the page's own "Get a new link" stays). A reset link still opens /reset.
+- **Send the link again** (GOV.UK pattern): on the check-email page after sign-up, under the "Please confirm your
+  email first" error on sign-in (with the typed email), and at `/signup/resend` (Supabase `/auth/v1/resend`, type
+  signup). Asking again too soon (Supabase 429) says `SLOW` "We sent one a moment ago. Please wait a minute …".
+- **Forgot password** now shows a page that stays (`sent_page`, `#reset-sent`): "Check your email · If this email has
+  an account, we sent a link … to: <address>" (never says whether the account exists), "Open the link on this phone
+  soon …", Back to sign in, **Send it again**, "Is this address wrong? Type it again". Before, a 3.5-second message.
+  The email typed on sign-in is filled in on /forgot (`EMAIL_JS`, sessionStorage). /reset ends on `/login?pw=changed`
+  or `/login?pw=same` (banners that stay, not toasts).
+- **The place typed at sign-up is kept** (it was asked again on /my-place after the first sign-in, because "Confirm
+  email" gives no session at sign-up): sign-up sends it in the account's `user_metadata.place`; the first sign-in
+  (`keep_place`) saves it to `profiles` only when the profile has no country yet, sets the `akcc` cookie, and then
+  always removes it from `user_metadata` (PUT /auth/v1/user `{"data":{"place":null}}`). A place that fails
+  `ak_place.read_place` is not saved (asked on /my-place as before). **No database change.**
+- Sign-up shows "See how we keep your data private: Privacy policy · Terms" under the button.
+- Hindi: 21 pairs in `ak_signin.HI_PAIRS`. Harness: unconfirmed@example.com (not confirmed), newbie@example.com /
+  secret1 (= tok-n1 with a place in its sign-up record), slow@example.com (429), `/fake/signin`.
+- Test: `tests/test_signin.py` (58, incl. `signin_pw.js`: the confirm and expired links in Chromium, the sent page
+  still there after 4 s, the email carried to /forgot, and a Hindi scan).
+
 ## Detail audits (owner 2026-12-20: compare EVERY small thing with the world's best health apps)
 Each improvement run takes the next journey not yet done, walks every screen in the fake backend tapping every button,
 and compares each small detail with 3–5 of the best apps. Mark each detail: have it / fixed (date) / ASK (needs the
@@ -1074,7 +1108,23 @@ owner; booking and appointment changes always need the owner's yes first). Journ
    - Owner action: photos of the clinic (front, waiting area, X-ray room) for /clinic, like Practo and Google; the PIN
      code 262902 is on the pad but not in the app's address (shared with the booking pages, so ask first); the dental
      pad's visiting hours (9–3 and 5–8) differ from the app's booking times.
-14. Sign-up, sign-in, password reset, check-email page · 15. Me, settings,
+14. Sign-up, sign-in, password reset, check-email page: **walked 29 Dec 10:43 AM run (GOV.UK Design System, NHS
+   login, MyChart, Zocdoc, Amwell, DocOnline)** as a new visitor, unconfirmed@, riya@ and a wrong password, in English
+   and Hindi, with real confirm/expired links in Chromium:
+   - Have: one sign-in card with labels, Show password, 6 characters, plain errors in the page with the typed name and
+     email kept, the check-email page with the address and "Create the account again", country/state/city/address at
+     sign-up, "That is already your password", Hindi on every screen.
+   - Fixed 29 Dec (`ak_signin.py`): Forgot password's "check your email" vanished after 3.5 s (GOV.UK and MyChart show
+     a page) → a page that stays with Send it again; the confirm link opened the front page with no message and left
+     the sign-in codes in the address bar → "Your email is confirmed. Sign in to start." with the email filled in; an
+     expired link said nothing → what to do; no way to get the confirmation email again (GOV.UK "resend") → Send the
+     link again (3 places); the place typed at sign-up was asked again after the first sign-in → kept; no Privacy/Terms
+     link on sign-up (GOV.UK, NHS) → added.
+   - ASK: sign in with a code by SMS or email, no password (Zocdoc, DocOnline, NHS login; needs an SMS provider and
+     money, or switching Supabase to email codes); Sign in with Google (needs the owner's Google Cloud setup); messages
+     at the top of every page (toasts) vanish after 3.5 s app-wide (WCAG 2.2.1 says let people read them; would change
+     every page, so ask first); lock after many wrong passwords (Supabase already limits how many sign-in tries come from one internet address).
+15. Me, settings,
 language, text size, install, help, feedback, privacy, delete account · 16. Notifications (wording, timing, quiet
 hours; HotDoc sends no reminder push after 8 PM) · 17. Hindi on every screen · 18. The clinic's side (/manage, notes
 writer, chats, recordings, settings) · 19. Front page and public pages · 20. Doctor pages and the /doctor hub.
