@@ -341,13 +341,14 @@ def staff_bits(bookings):
         ar, cm = A.par(arr, come)
         return {"arrived": {r["booking_id"]: r for r in ar}, "come": {r["booking_id"]: r for r in cm}}
     P = __import__("ak_photo")
-    it, nt, rt, ar, cm, rp = A.par(lambda: A.db_get("visit_intake", booking_id=flt),
-                                   lambda: A.db_get("visit_notes", booking_id=flt, select="booking_id,doctor,follow_up"),
-                                   lambda: A.db_get("visit_ratings", booking_id=flt), arr, come,
-                                   lambda: P.staff_reports(bookings))  # photos and reports the patients shared (last 30 days)
+    it, nt, rt, ar, cm, rp, lb = A.par(lambda: A.db_get("visit_intake", booking_id=flt),
+                                       lambda: A.db_get("visit_notes", booking_id=flt, select="booking_id,doctor,follow_up"),
+                                       lambda: A.db_get("visit_ratings", booking_id=flt), arr, come,
+                                       lambda: P.staff_reports(bookings),  # photos and reports the patients shared (last 30 days)
+                                       lambda: __import__("ak_lab").sent_for(bookings))  # lab reports the clinic sent
     return {"intake": {r["booking_id"]: r for r in it}, "notes": {r["booking_id"]: r for r in nt},
             "ratings": {r["booking_id"]: r for r in rt}, "arrived": {r["booking_id"]: r for r in ar},
-            "come": {r["booking_id"]: r for r in cm}, "reports": rp}
+            "come": {r["booking_id"]: r for r in cm}, "reports": rp, "labs": lb}
 
 
 def staff_extra(b, bits):
@@ -371,13 +372,6 @@ def staff_extra(b, bits):
         out += (f'<div class="sm"><span class="muted">Reason:</span> <b>{esc(it["reason"])}</b>' + (f' · {since_w}' if since_w else "") + "</div>"
                 + (f'<details><summary class="link sm">Pre-visit form</summary>{more}</details>' if more else ""))
     out += __import__("ak_photo").staff_line(b, bits.get("reports", {}).get(b.get("user_id")))
-    if b["status"] != "cancelled":
-        nt = bits["notes"].get(b["id"])
-        if nt:
-            out += (f'<div class="row"><a class="btn ghost sm" href="/notes/{b["id"]}">Prescription sent ✓</a>'
-                    + (f'<span class="muted sm"><span>Follow-up</span> {date_word(nt["follow_up"])}</span>' if nt.get("follow_up") else "") + "</div>")
-        elif booked(b):  # owner 2026-12-20: as soon as the booking is confirmed, not only from 1 hour before
-            out += f'<div class="row"><a class="btn sm" href="/notes/{b["id"]}/write">✍️ Write prescription</a></div>'  # owner 2026-12-21: not "visit notes"
     rt = bits["ratings"].get(b["id"])
     if rt:
         tag = ('<a class="chip" href="#m-reviews">On the doctor\'s page</a>' if rt.get("shown") else
@@ -385,6 +379,22 @@ def staff_extra(b, bits):
         out += (f'<div class="sm">{stars_txt(rt["stars"])}' + (f' <span class="muted">“{esc(rt["comment"])}”</span>' if rt.get("comment") else "")
                 + (f" {tag}" if tag else "") + "</div>")
     return out
+
+
+def staff_actions(b, bits):
+    """The row of buttons on a booking (owner accounts), after "💵 Payment received" (ak_app.staff_card): ✍️ Write
+    prescription and 🧪 Write lab report (owner 2026-12-29: "3 बटन डाल दो, लैब रिपोर्ट्स, पेमेंट रिसीव्ड, वाइट
+    प्रिस्क्रिप्शन")."""
+    if not bits or "notes" not in bits or b["status"] == "cancelled":
+        return ""
+    out = ""
+    nt = bits["notes"].get(b["id"])
+    if nt:
+        out += (f'<a class="btn ghost sm" href="/notes/{b["id"]}">Prescription sent ✓</a>'
+                + (f'<span class="muted sm"><span>Follow-up</span> {date_word(nt["follow_up"])}</span>' if nt.get("follow_up") else ""))
+    elif booked(b):  # owner 2026-12-20: as soon as the booking is confirmed, not only from 1 hour before
+        out += f'<a class="btn sm" href="/notes/{b["id"]}/write">✍️ Write prescription</a>'  # owner 2026-12-21: not "visit notes"
+    return out + __import__("ak_lab").staff_btns(b, bits.get("labs", {}).get(b["id"]))
 
 
 def reviews_manage():

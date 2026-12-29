@@ -20,6 +20,7 @@ import ak_app as A
 import ak_clinic as C
 import ak_home as H
 import ak_slots as SL
+import ak_scanprep as PREP
 import ak_tools as T
 from ak_app import app, esc
 from ak_plus import maybe_user
@@ -51,7 +52,7 @@ SCAN_CSS = """
 .sc-pay{display:flex;flex-direction:column;gap:3px;background:#FFF8F4;border:1.5px solid #E9A21E;border-radius:14px;padding:11px 13px}
 .sc-pay b{font-size:16px}.sc-pay>span{color:var(--muted);font-size:14px}
 """
-A.CSS_PARTS.append(SCAN_CSS)
+A.CSS_PARTS.append(SCAN_CSS + PREP.CSS)
 
 
 def when_txt(t):
@@ -112,11 +113,12 @@ def item(r):
                     'onsubmit="return confirm(\'Cancel this time?\')"><button class="btn ghost sm">Cancel this time</button></form>')
     wait = ('<p class="muted sm">The clinic will confirm this time. You will get a notification.</p>'
             if r["status"] == "requested" and live else "")
+    prep = PREP.booking_html(r) if live else ""  # how to get ready for this test (owner 2026-12-29)
     note = (f'<div class="sc-from"><b>From the clinic:</b> {esc(r["clinic_note"])}</div>' if r.get("clinic_note") else "")
     return (f'<div class="sc-item"><div class="between"><b>{KINDS[r["kind"]]}</b>{chip(r["status"])}</div>'
             f'<div>{SL.nice(t)}</div><div class="muted sm">{" · ".join(b for b in bits if b)}</div>'
             + (f'<div class="muted sm">{price_txt(r["kind"])}</div>' if live else "")
-            + wait + note + (f'<div class="acts">{"".join(acts)}</div>' if acts else "") + "</div>")
+            + wait + prep + note + (f'<div class="acts">{"".join(acts)}</div>' if acts else "") + "</div>")
 
 
 def form():
@@ -133,6 +135,7 @@ def form():
           '<label id="scpreg" style="flex-direction:row;align-items:center;gap:10px;font-weight:500"><input type="checkbox" name="pregnancy" value="1" style="width:auto"> <span>This is a pregnancy ultrasound</span></label>'
           f'<label>Who asked for this test?<select name="asked">{asked}</select></label>'
         + SL.picker({k: v for k, v in KINDS.items()}, docsel="kind", busy_rows=busy_rows())
+        + PREP.form_link()
         + A.phone_label()
         + '<label>Anything the clinic should know? <small class="muted">(optional)</small>'
           '<textarea name="note" maxlength="500" rows="2"></textarea></label>'
@@ -157,7 +160,8 @@ def before_card():
         '<li><span>Pregnant, or might be? Tell the clinic before an X-ray.</span></li>'
         '<li><span>For a pregnancy ultrasound, the clinic fills in a government form. Bring your ID.</span></li>'
         '</ul>'
-        f'<div class="sc-law" style="margin-top:12px"><b>!</b><span>{C.NO_SEX}</span></div></div>'
+        f'<div class="sc-law" style="margin-top:12px"><b>!</b><span>{C.NO_SEX}</span></div>'
+        + PREP.section() + "</div>"
     )
 
 
@@ -351,7 +355,7 @@ def manage_scan(sid):
     when = when_txt(r["starts_at"])
     extra = f" {note}" if note else ""
     msgs = {
-        "confirm": (f"✓ Your {k} time is confirmed", f"{when} at {A.CLINIC_NAME}. {PAY_LINE}{extra}"),
+        "confirm": (f"✓ Your {k} time is confirmed", f"{when} at {A.CLINIC_NAME}. {PAY_LINE}{extra}{PREP.CONFIRM_LINE}"),
         "move": (f"🕒 New time for your {k}", f"{when} at {A.CLINIC_NAME}.{extra}"),
         "cancel": (f"Your {k} time was cancelled by the clinic", (note or "Please pick another time in the app.")),
     }

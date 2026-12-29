@@ -300,6 +300,32 @@ def rpc(fn, a, u):
         hit = [r for r in S["reports"] if r["id"] == a.get("p_report") and r["user_id"] == (u or {}).get("id")]
         for r in hit: r.update(rx_data=a["p_data"], pad=a["p_pad"])
         S.setdefault("rx_puts", []).append(a.get("p_report")); return bool(hit)
+    if fn == "clinic_lab_put":  # like the SQL (migration 20261229120000): owners only, a confirmed booking, checked input
+        if not OWN(u): return {"_err": "Only the clinic can send a lab report"}
+        bk = S["bookings"].get(a.get("p_booking"))
+        if not bk or bk.get("status") != "confirmed" or not bk.get("user_id"): return {"_err": "That booking was not found"}
+        if a.get("p_kind") not in ("xray", "ultrasound", "blood", "ecg", "other"): return {"_err": "Choose the kind of report"}
+        if not 1 <= len((a.get("p_title") or "").strip()) <= 120: return {"_err": "Give the report a name"}
+        d_ = a.get("p_data") or {}
+        if set(d_) - {"results", "findings", "note"} or len(d_.get("results") or []) > 30: return {"_err": "That lab report is not right"}
+        fp = a.get("p_file_path")
+        if fp and not re.fullmatch(r"clinic/[0-9a-f]{24}\.(jpg|png|webp|pdf)", fp): return {"_err": "That file is not right"}
+        if not d_.get("results") and not (d_.get("findings") or "").strip() and not fp and not a.get("p_id"):
+            return {"_err": "Write a result, the findings, or add the report paper"}
+        res = "\n".join(f"{x['name']}: {x.get('result', '')} {x.get('unit', '')}".strip() for x in d_.get("results") or [])
+        row = {"kind": a["p_kind"], "kind_other": a.get("p_kind_other") if a["p_kind"] == "other" else None, "title": a["p_title"].strip(),
+               "report_date": a.get("p_date"), "lab_data": d_, "patient_name": bk.get("patient_name"),
+               "notes": "Lab report from Kapoor Clinic, sent through AK Healthcare.\n" + res, "lab_writer": u["email"]}
+        if a.get("p_id"):
+            hit = [r for r in S["reports"] if r["id"] == a["p_id"] and r.get("lab_booking") == bk["id"]]
+            if not hit: return {"_err": "That lab report was not found"}
+            hit[0].update(row, file_path=fp or hit[0].get("file_path"), file_type=a.get("p_file_type") if fp else hit[0].get("file_type"))
+            S.setdefault("lab_puts", []).append(hit[0]["id"]); return hit[0]["id"]
+        rid = max([r["id"] for r in S["reports"]] + [0]) + 1
+        S["reports"].append(dict(row, id=rid, user_id=bk["user_id"], doctor="Kapoor Clinic", shared=True, file_path=fp,
+                                 file_type=a.get("p_file_type") if fp else None, read_at=NOW().isoformat(), lab_booking=bk["id"],
+                                 created_at=NOW().isoformat(), doctor_notes=None))
+        S.setdefault("lab_puts", []).append(rid); return rid
     if fn == "i18n_get": return dict(S.setdefault("i18n", {}).get(a.get("p_lang"), {}))
     if fn == "i18n_put":
         if a.get("p_secret") != A_SECRET(): return {"_err": "not allowed"}
@@ -1054,10 +1080,13 @@ def fake_http(method, path, token=None, **kw):
     if path.startswith("/rest/v1/chat_reads") and method == "POST":
         row = json.loads(body); S["reads"][(u["id"], row["patient_id"], row["doctor"])] = row["last_id"]; return R([], 201)
     if path.startswith("/storage/v1/object/reports/") and method == "POST":  # a patient's report or photo (test_photo)
-        S["storage"]["reports/" + path.split("/object/reports/", 1)[1]] = body; return R({"Key": path})
+        name_ = path.split("/object/reports/", 1)[1]
+        if name_.startswith("clinic/") and not OWN(u): return R({"error": "new row violates row-level security policy"}, 403)
+        S["storage"]["reports/" + name_] = body; return R({"Key": path})
     if path.startswith("/storage/v1/object/authenticated/reports/") and method == "GET":  # the file itself (ak_readrx, Ask AI)
         k = "reports/" + path.split("/authenticated/reports/", 1)[1]
-        if k not in S["storage"] or not k.startswith("reports/" + (u or {}).get("id", "-") + "/"): return R({"error": "not found"}, 404)
+        clinic_ok = k.startswith("reports/clinic/") and (OWN(u) or any(r.get("file_path") == k[8:] and r["user_id"] == (u or {}).get("id") for r in S["reports"]))
+        if k not in S["storage"] or not (clinic_ok or k.startswith("reports/" + (u or {}).get("id", "-") + "/")): return R({"error": "not found"}, 404)
         r = R({}); v = S["storage"][k]; r.content = v if isinstance(v, bytes) else str(v).encode(); return r
     if path.startswith("/storage/v1/object/sign/reports/"):
         return R({"signedURL": "/object/sign/reports/" + path.split("/sign/reports/", 1)[1] + "?token=t"})
@@ -1068,11 +1097,13 @@ def fake_http(method, path, token=None, **kw):
         if method == "DELETE":
             S["reports"] = [r for r in S["reports"] if r not in mine]; return R([])
         b_ = json.loads(body or "{}")
-        if set(b_) & {"rx_booking", "rx_data", "pad", "user_id"}: return R({"message": "That change is not allowed"}, 400)
+        if set(b_) & {"rx_booking", "rx_data", "pad", "user_id", "lab_booking", "lab_data", "lab_by", "lab_writer"}: return R({"message": "That change is not allowed"}, 400)
+        if any(r.get("lab_booking") for r in mine) and set(b_) - {"shared", "doctor_notes"}:
+            return R({"message": "This report came from the clinic. It cannot be changed."}, 400)
         for r in mine: r.update(b_)
         return R([dict(r) for r in mine])
     if path.startswith("/rest/v1/reports") and method == "POST" and u:  # mirrors the insert policy: the row is the patient's own
-        if set(json.loads(body)) & {"rx_booking", "rx_data", "pad"}: return R({"message": "That change is not allowed"}, 400)
+        if set(json.loads(body)) & {"rx_booking", "rx_data", "pad", "lab_booking", "lab_data", "lab_by", "lab_writer"}: return R({"message": "That change is not allowed"}, 400)
         row = dict(json.loads(body), id=max([r["id"] for r in S["reports"]] + [0]) + 1, user_id=u["id"],
                    created_at=NOW().isoformat(), doctor_notes=None)
         S["reports"].append(row); return R([row], 201)

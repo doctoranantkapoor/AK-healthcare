@@ -72,9 +72,11 @@ def staff_reports(bookings):
         return {}
     since = (A.now() - timedelta(days=DAYS)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
     rows = A.db_get("reports", user_id=f"in.({','.join(uids)})", shared="eq.true", created_at=f"gte.{since}",
-                    select="id,user_id,title,kind,kind_other,created_at", order="created_at.desc", limit="200")
+                    select="id,user_id,title,kind,kind_other,created_at,lab_booking", order="created_at.desc", limit="200")
     out = {}
     for r in rows:
+        if r.get("lab_booking"):  # a lab report the clinic sent shows as its own 🧪 button (ak_lab), not here
+            continue
         out.setdefault(r["user_id"], []).append(r)
     return out
 

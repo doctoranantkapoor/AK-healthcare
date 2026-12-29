@@ -51,6 +51,8 @@ run "NEWF=1" test_voice.py
 run "NEWF=1" test_daily.py
 run "NEWF=1" test_famedit.py
 run "NEWF=1" test_conds.py
+run "NEWF=1" test_scanprep.py
+run "NEWF=1" test_lab.py
 run "NEWF=1" test_ownerrx.py
 run "NEWF=1 CLOSED=1" test_sunday.py
 run "NEWF=1" test_symcheck.py
