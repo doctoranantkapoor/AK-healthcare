@@ -87,6 +87,7 @@ KEYS = {
     "/feedback": "feedback complaint problem suggestion शिकायत",
     "/privacy": "privacy data safe",
     "/install": "install download app home screen",
+    "/account/password": "password change new password sign in security पासवर्ड बदलें",
     "/share": "share whatsapp send friends",
     "/account/delete": "delete remove account",
     "/pricing": "fees fee price cost charges फीस",
@@ -306,7 +307,7 @@ TAB_NAME = {"/doctor": "Doctor", "/health": "My health", "/account": "Me", "/": 
 # the Me page's rows (A.me_groups reads the database for the membership row, so not called on every page;
 # test_find checks this list against the Me page)
 ME_PATHS = {"/visits", "/payments", "/family", "/my-place", "/membership", "/reports", "/notes", "/emergency-card", "/export",
-            "/language", "/security", "/membership/settings", "/help", "/feedback", "/privacy", "/install", "/share", "/account/delete"}
+            "/language", "/security", "/membership/settings", "/help", "/feedback", "/privacy", "/install", "/share", "/account/delete", "/account/password"}
 _HAS_BACK = re.compile(r'class="(?:link )?back"|class="[^"]*\bback\b|>\s*Back\b|>←')
 
 

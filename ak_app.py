@@ -1976,6 +1976,7 @@ def me_groups(place="", cards=True):
   ), ""),
   ("Settings", (
    ("/language?next=/account", ak_home.I_GLOBE, "Language: " + ak_lang.own_name(cur_lang()), "Tap to choose another language"),
+   ("/account/password", ak_home.I_LOCK, "Change my password", "Your current password, then a new one"),  # ak_account (2026-12-29)
    *ak_lock.account_rows(),
   ), (reminder_card("Reminders and alerts", "Medicine reminders, appointment reminders and messages from your doctor arrive on this phone, even when the app is closed.")
       + text_size_card()) if cards else ""),
@@ -3634,12 +3635,13 @@ HELP_FAQ = [
  ("Can the AI replace a doctor?", "No. The AI gives general information and can be wrong. Please talk to a doctor about anything that worries you."),
  ("What if it is an emergency?", "Call 108 right away. Do not wait for the app."),
 ]
+HELP_ITEMS = None  # ak_account: the questions in groups, each with a button to the place in the app (2026-12-29)
 
 
 @app.get("/help")
 def help_page():
  si = bool(request.cookies.get("at"))
- items = "".join(f'<details class="card"><summary><h3>{esc(q)}</h3></summary><p class="muted">{esc(a)}</p></details>' for q, a in HELP_FAQ)
+ items = HELP_ITEMS() if HELP_ITEMS else "".join(f'<details class="card"><summary><h3>{esc(q)}</h3></summary><p class="muted">{esc(a)}</p></details>' for q, a in HELP_FAQ)
  body = ('<div class="row" style="flex-wrap:nowrap;gap:14px;align-items:center">' + MASCOT
          + '<div><h1 style="font-size:26px">Help</h1><div class="muted sm">Quick answers to common questions.</div></div></div>'
          + items + '<div class="card"><h3>Still need help?</h3><div class="muted sm">Send us a message and we will reply.</div>'
@@ -4513,4 +4515,5 @@ import ak_vcfix  # noqa: E402  six video-call booking fixes (owner 2026-12-21): 
 import ak_chkhist  # noqa: E402  My health checks (owner said yes 2026-12-28): saved health-check results, print, share, delete
 import ak_daily  # noqa: E402  daily trackers (2026-12-28): "Delete this …?" asked in the page and in Hindi; the check-in's last 7 days
 import ak_signin  # noqa: E402  sign-up and password emails easy to follow (2026-12-29): confirmed/expired links, send again, place kept
+import ak_account  # noqa: E402  Me: change my password; Help in groups with buttons (2026-12-29 6:43 PM, detail audit 15)
 import ak_famedit  # noqa: E402  change a family member's details (owner said yes 2026-12-28); vaccine records follow a new name

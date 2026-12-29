@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`), `test_rxfull` (+ `rxfull_pw.js`), `test_papers`, `test_voice` (+ `voice_pw.js`), `test_famedit` (+ `famedit_pw.js`), `test_paperfix`, `test_conds`, `test_scanprep`, `test_lab`, `test_signin` (+ `signin_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`), `test_rxfull` (+ `rxfull_pw.js`), `test_papers`, `test_voice` (+ `voice_pw.js`), `test_famedit` (+ `famedit_pw.js`), `test_paperfix`, `test_conds`, `test_scanprep`, `test_lab`, `test_signin` (+ `signin_pw.js`), `test_account` and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
   ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
   repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
@@ -158,6 +158,15 @@ technical jargon in progress messages (the owner could not follow "the booking r
   password, lock after 6 wrong tries), DocOnline (India, Bajaj partner: mobile or email + OTP); news: Sehat Kahani
   (Pakistan, 2026: digital basic health units, e-pharmacy), TruDoc's Super Health App (UAE), HealthPlix's patient app
   (India). Design: our sign-in card matched GOV.UK/NHS (one card, labels above boxes, plain errors in the page).
+  29 Dec 6:43 PM run (Me, settings, help, privacy; built: Change my password, Help in 5 groups): NHS App (March 2026:
+  Profile → Contact and login details → Login and security: change login email, password, security-code phone, add a
+  passkey; the old password is asked), MyChart (Account Settings: change password, notification groups, Personalize),
+  Flo (Anonymous Mode under Settings → profile, Delete Account under Settings → My Account), healthdirect (Australia:
+  app user account FAQs), Healthera (UK pharmacy app: help centre "manage your account details"); news: Andhra
+  Pradesh's Sanjeevani Citizen app (25 Dec 2026: digital health card with family records, OPD token booking), HCG's AI
+  platform for 26 hospitals (80+ languages, conversational search), Ragav AI (guided symptom assessments). Design:
+  our Me page is grouped like the NHS App's Profile; it is long because the reminders card, text size and the whole
+  personal-details form sit on it (NHS App and MyChart open personal details on their own page): suggested, not built.
   **Detail audit of EVERYTHING (owner 2026-12-20, in Hindi: "compare every small thing ... like the booking thing you
   didn't check and I had to tell you", then "not only booking, everything ... the smallest thing, everything")**: every
   run also walks one journey screen by screen in the fake backend and compares every small detail with 3–5 of the best
@@ -885,6 +894,30 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - Test: `tests/test_signin.py` (58, incl. `signin_pw.js`: the confirm and expired links in Chromium, the sent page
   still there after 4 s, the email carried to /forgot, and a Hindi scan).
 
+## Change my password, Help in groups (improvement run 2026-12-29 6:43 PM, detail audit 15) — `ak_account.py`
+- **Me → Settings → Change my password** (`/account/password`; NHS App and MyChart have it, we only had Forgot
+  password): current password + new password (6 characters, one "Show passwords" tick for both, the account email
+  hidden for password managers). The current password is checked by one background sign-in (`check_current`, password
+  grant), which is ended at once (`/auth/v1/logout?scope=local` with that check's own token); then PUT /auth/v1/user
+  with the patient's OWN session token, so they stay signed in (and an owner's fingerprint-lock session is kept).
+  Wrong current / too short / same password: plain messages in the page (`WRONG`, `PW_NEEDS`, `SAME`). Success →
+  `/account/password?done=1`, a page that stays: "Your password is changed." + Back to Me. "Forgot your current
+  password?" → Email me a link (POSTs the account's email to /forgot → ak_signin's Check your email page). Back link
+  "← Me" (`ak_find.ME_PATHS`), lock icon in the header, search words password/पासवर्ड.
+- **Help**: 17 questions in 5 groups (`GROUPS`: Getting started, Doctors and bookings, Medicines and reminders, Your
+  records, account and privacy, Emergency), each with a button to the place it talks about (`PLACE`; `A.HELP_ITEMS`
+  draws them). 11 new questions (`NEW_FAQ`): confirmation email not received, bigger words, language, booking for a
+  child or parent, change or cancel a booking, getting ready for a video call, the doctor chat, reminders that don't
+  come, where prescriptions and lab reports are, change password, download data or delete account. The booking
+  answers only describe what the app already does (no booking page changed). "Is my health data private?" now says
+  the clinic's doctors see a report only when its share tick is on (it said reports are seen only by the patient).
+  Find anything lists every help question while typing (`ak_find.extras`).
+- Hindi: 47 pairs in `ak_account.HI_PAIRS` (existing words reused: अक्षरों का आकार, दिन या समय बदलें, मेरी रिपोर्टें …).
+  No database change. Harness: patient@example.com / oldpass1 (the password check), `/auth/v1/logout`, `pwputs` /
+  `pwchecks` / `logouts` in `/fake/signin`.
+- Test: `tests/test_account.py` (54, incl. a Hindi scan of /help, the change page and the done page, every help
+  button opening its page, and Show passwords in Chromium).
+
 ## Detail audits (owner 2026-12-20: compare EVERY small thing with the world's best health apps)
 Each improvement run takes the next journey not yet done, walks every screen in the fake backend tapping every button,
 and compares each small detail with 3–5 of the best apps. Mark each detail: have it / fixed (date) / ASK (needs the
@@ -1124,8 +1157,23 @@ owner; booking and appointment changes always need the owner's yes first). Journ
      money, or switching Supabase to email codes); Sign in with Google (needs the owner's Google Cloud setup); messages
      at the top of every page (toasts) vanish after 3.5 s app-wide (WCAG 2.2.1 says let people read them; would change
      every page, so ask first); lock after many wrong passwords (Supabase already limits how many sign-in tries come from one internet address).
-15. Me, settings,
-language, text size, install, help, feedback, privacy, delete account · 16. Notifications (wording, timing, quiet
+15. Me, settings, language, text size, install, help, feedback, privacy, delete account: **walked 29 Dec 6:43 PM run
+   (NHS App, MyChart, Flo, healthdirect, Healthera)** as tok-p1 in English and Hindi: /account, /language, Text size,
+   /install, /help, /feedback, /privacy, /terms, /share, /account/delete.
+   - Have: Me in 5 labelled groups (like the NHS App's Profile), language list with 80+ languages and a note on AI
+     translation, text size with 3 sizes, reminders card with a test notification, install steps per device, Help with
+     Send feedback and Call 108, feedback with kinds and an emergency line, Privacy in plain words, Terms, Share,
+     Delete my account with what is deleted and what the clinic keeps, Download my data first; back link on every page.
+   - Fixed 29 Dec (`ak_account.py`): no way to change the password while signed in (NHS App, MyChart) → Change my
+     password; Help had 6 questions and no groups (MyChart and the NHS App group their help) → 17 in 5 groups with a
+     button each; the privacy answer said reports are seen only by the patient → it now explains the share tick.
+   - Next (small, not bookings): the Me page is long (reminders card, text size and the whole personal-details form on
+     one page; the NHS App and MyChart open personal details on their own page); the Privacy page repeats its title as
+     its first line (the owner asked for that heading: leave unless the owner wants it changed); /help has no search
+     box of its own (Find anything already finds every question).
+   - ASK: change the sign-in email (Supabase sends a confirm link to the new address; NHS App has it); Flo-style
+     "anonymous mode" is not possible for a clinic app (bookings need a name), so not suggested.
+16. Notifications (wording, timing, quiet
 hours; HotDoc sends no reminder push after 8 PM) · 17. Hindi on every screen · 18. The clinic's side (/manage, notes
 writer, chats, recordings, settings) · 19. Front page and public pages · 20. Doctor pages and the /doctor hub.
 
