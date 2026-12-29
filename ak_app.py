@@ -894,12 +894,13 @@ def page(body, tab=None, signed_in=False, script=""):
  f'<header class="bar"><div class="wrap"><a class="brand" href="/">{LOGO}<span>AK Healthcare<small>Private. Simple. Yours.</small></span></a>{out}</div></header>'
  f'<div class="wrap"><main>{body}{toast}</main>{foot}</div>{nav}{rem}'
  "<script>document.querySelectorAll('.toast').forEach(function(t){setTimeout(function(){t.remove()},3500)});</script>"
- '<script>if(location.hash.indexOf("type=recovery")>0&&location.pathname!=="/reset"){location.replace("/reset"+location.hash)}</script>'
+ + LINK_JS +
  f"{script}</body></html>"
  )
 # New passwords (owner's decision 2026-12-07): only "at least 6 characters" (Supabase's own minimum). The 5-step list
 # (capital letter, small letter, number, symbol, example) was removed at the owner's request, as was the leaked-password check.
 PW_MIN = 6
+LINK_JS = '<script>if(location.hash.indexOf("type=recovery")>0&&location.pathname!=="/reset"){location.replace("/reset"+location.hash)}</script>'  # ak_signin widens it
 PW_NEEDS = f"Your password needs at least {PW_MIN} characters."
 def pw_error(pw):
  """One plain message when a new password can't be used, else ""."""
@@ -938,32 +939,27 @@ def sign_err(r, up):
 def check_email_page(email):
  """After sign-up when Supabase must confirm the email first. Shows the address the link went to, so a typo is seen at
  once (10 Dec 2026: a patient's confirmation email bounced because the address was typed wrong)."""
- body = (
- '<div class="auth card form" id="check-email"><h1>Check your email</h1>'
- f'<p><span>We sent a link to this address:</span><br><b class="ce-addr">{esc(email)}</b></p>'
- '<p class="muted">Open the link to confirm your account, then sign in. Look in spam too.</p>'
- '<a class="btn" href="/login">Sign in</a>'
- '<p class="muted">Is this address wrong? Then the email will not reach you. Create the account again with the right address.</p>'
- '<a class="link" href="/login?mode=up">Create the account again</a></div>'
- )
- return page(body)
+ import ak_signin  # 2026-12-29: "Send the link again" on this page too
+ return page(ak_signin.check_email_body(email))
 def login_page(up, err="", name="", email="", place=None, place_err=""):
  import ak_place  # sign-up asks where the patient lives (owner 2026-12-08: compulsory)
  name_field = f'<label>Your name<input name="name" autocomplete="name" required value="{esc(name)}"></label>' if up else ""
  where = ""
  if up:
   where = ak_place.fields(place) + (f'<div class="form-err" role="alert">{esc(place_err)}</div>' if place_err else "")
+ import ak_signin  # 2026-12-29: confirmed / expired-link / password-changed banners, "Send the link again"
+ ban, after = ak_signin.top(up, err, email)
  body = (
  f'<div class="auth card form"><h1>{"Create your account" if up else "Welcome back"}</h1>'
- '<p class="muted">Your readings, medicines and visits stay private to your account.</p>'
+ '<p class="muted">Your readings, medicines and visits stay private to your account.</p>' + ban +
  f'<form method="post" class="form" action="/login"><input type="hidden" name="mode" value="{"up" if up else "in"}">{name_field}'
  f'<label>Email<input name="email" type="email" autocomplete="email" required value="{esc(email)}"></label>'
  + pw_box("Password", new=up, err=err) + where +
- f'<button class="btn">{"Create account" if up else "Sign in"}</button></form>'
+ f'<button class="btn">{"Create account" if up else "Sign in"}</button></form>' + after +
  f'{"" if up else "<a class=link href=/forgot>Forgot password?</a>"}'
  f'<a class="link" href="/login{"" if up else "?mode=up"}">{"I already have an account" if up else "Create a new account"}</a></div>'
  )
- return page(PW_CSS + body, script=PW_JS)
+ return page(PW_CSS + body, script=PW_JS + ak_signin.EMAIL_JS)
 @app.route("/login", methods=["GET", "POST"])
 def login():
  mode = request.values.get("mode", "in")
@@ -980,7 +976,7 @@ def login():
    bad = pw_error(password)
    if bad or perr:
     return login_page(True, bad, name, email, kept, perr)
-   r = http("POST", "/auth/v1/signup", params={"redirect_to": request.host_url}, data=json.dumps({"email": email, "password": password, "data": {"full_name": name}}))
+   r = http("POST", "/auth/v1/signup", params={"redirect_to": request.host_url}, data=json.dumps({"email": email, "password": password, "data": {"full_name": name, "place": place}}))  # place: kept for the first sign-in (ak_signin.keep_place)
    if not r.ok:
     return login_page(True, sign_err(r, True), name, email, kept)
    d = r.json()
@@ -994,6 +990,9 @@ def login():
    d = r.json()
   resp = go("/")
   set_session(resp, d)
+  if mode != "up":
+   import ak_signin
+   ak_signin.keep_place(d, resp)  # the place typed at sign-up, when "Confirm email" gave no session then
   if place:
    ak_place.set_cc(resp, place)
   return resp
@@ -3588,16 +3587,15 @@ def forgot():
  if request.method == "POST":
   email = request.form.get("email", "").strip()[:200]
   if email:
-   try:
-    http("POST", "/auth/v1/recover", params={"redirect_to": request.host_url + "reset"}, data=json.dumps({"email": email}))
-   except requests.RequestException:
-    pass
-  return go("/login", "If this email has an account, we have sent a link to choose a new password. Check your inbox and spam.")
+   import ak_signin  # 2026-12-29: a page that stays, with the address and "Send it again" (was a 3.5-second message)
+   return ak_signin.sent_page(email, ak_signin.send_recover(email))
+  return go("/forgot")
  body = ('<div class="auth card form"><h1>Forgot your password?</h1>'
          '<p class="muted">Type your email. We will send you a link to choose a new password.</p>'
          '<form method="post" class="form"><label>Email<input name="email" type="email" autocomplete="email" required></label>'
          '<button class="btn">Send reset link</button></form><a class="link" href="/login">Back to sign in</a></div>')
- return page(body)
+ import ak_signin
+ return page(body, script=ak_signin.EMAIL_JS)
 
 
 @app.route("/reset", methods=["GET", "POST"])
@@ -3615,9 +3613,9 @@ def reset_password():
    return go("/forgot", "Something went wrong. Please try again.", True)
   if not r.ok:
    if "different" in err_msg(r).lower():  # Supabase: "New password should be different from the old password."
-    return go("/login", "That is already your password. Please sign in with it.")
+    return go("/login?pw=same")
    return go("/forgot", "This link has expired. Please ask for a new one.", True)
-  return go("/login", "Your password was changed. Please sign in.")
+  return go("/login?pw=changed")
  body = ('<div class="auth card form"><h1>Choose a new password</h1>'
          '<div id="rs-bad" hidden><p class="muted">This link is not valid or has expired.</p><a class="btn" href="/forgot">Get a new link</a></div>'
          '<form method="post" class="form" id="rs-form" hidden><input type="hidden" name="token" id="rs-tok">'
@@ -4514,4 +4512,5 @@ import ak_sos  # noqa: E402  emergency number 108 (owner 2026-12-22): Hindi for 
 import ak_vcfix  # noqa: E402  six video-call booking fixes (owner 2026-12-21): doctor names, Start at the top, same steps, own picture before calling
 import ak_chkhist  # noqa: E402  My health checks (owner said yes 2026-12-28): saved health-check results, print, share, delete
 import ak_daily  # noqa: E402  daily trackers (2026-12-28): "Delete this …?" asked in the page and in Hindi; the check-in's last 7 days
+import ak_signin  # noqa: E402  sign-up and password emails easy to follow (2026-12-29): confirmed/expired links, send again, place kept
 import ak_famedit  # noqa: E402  change a family member's details (owner said yes 2026-12-28); vaccine records follow a new name
