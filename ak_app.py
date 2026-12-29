@@ -1964,6 +1964,7 @@ def me_groups(place="", cards=True):
  return [
   ("My account", (
    ("/visits", ak_home.I_CAL, "My bookings", "Your appointments, past and upcoming"),
+   ("/notifications", "M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0", "My notifications", "Messages from the clinic, kept for 60 days"),  # ak_notif (2026-12-30)
    ("/payments", I_RUPEE, "Payments and receipts", "Every payment, with a receipt to download"),
    ("/family", ak_home.I_TEAM, "My family", "Book for your children, parents or partner"),
    ("/my-place?next=/account", ak_home.I_GLOBE, "Where I live", place or "Your country, state, city and address"),
@@ -2262,6 +2263,7 @@ def privacy():
  ("A real doctor can check AI answers.", "If you tap Ask the doctor to check, your question and the AI answer are sent to Dr. Anil Kapoor or Dr. Siddharth Kapoor, and only that doctor can read them and reply."),
  ("Teeth photos stay private.", "Teeth photos are sent to an outside AI service that the app uses to look at. They are saved only if you send them to Dr. Siddharth Kapoor, in a private folder that only you and he can open."),
  ("Saved health checks are private.", "When Save is ticked on the Smart health check, the result is kept under your account so you can read it again. Only you can see it, and you can delete it at any time."),
+ ("Notifications are kept for you.", "Messages the app sends you, like a new prescription or a change to your booking, are also kept under your account for 60 days so you can read them again. Only you can see them. Medicine-time alarms are not kept."),
  ("Video calls run inside this app.", "Your phone connects directly to the doctor's phone. No phone numbers or call links are shared. To connect the call, your phone briefly contacts a Google connection server."),
  ("Video consultations are recorded.", "Every video consultation is recorded for your medical record. Only the clinic owners can watch a recording, and it is kept until they delete it."),
  ("Your doctor may ask another doctor to join.", "During a video consultation your doctor can invite another doctor to help with your care. Every video consultation lasts 10 minutes, and only the doctor can end it."),
@@ -4517,3 +4519,4 @@ import ak_daily  # noqa: E402  daily trackers (2026-12-28): "Delete this …?" a
 import ak_signin  # noqa: E402  sign-up and password emails easy to follow (2026-12-29): confirmed/expired links, send again, place kept
 import ak_account  # noqa: E402  Me: change my password; Help in groups with buttons (2026-12-29 6:43 PM, detail audit 15)
 import ak_famedit  # noqa: E402  change a family member's details (owner said yes 2026-12-28); vaccine records follow a new name
+import ak_notif  # noqa: E402  🔔 My notifications (2026-12-30, detail audit 16): every message to a patient also kept in the app for 60 days

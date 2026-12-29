@@ -25,6 +25,7 @@ async function ctx(b, who, tz, lang) {
   ok('tapping a time picks it', (await p.inputValue('input[name=slot]')) === k && await p.isVisible('.sp-pick'), k);
   ok('the picked line shows the day and time', /You picked: \w{3} \d+ \w{3}, \d+:\d\d (AM|PM)/.test(await p.textContent('.sp-pick')), await p.textContent('.sp-pick'));
   ok('the picked button is marked', (await p.getAttribute(`.sp-t[data-k="${k}"]`, 'aria-pressed')) === 'true');
+  await p.$eval('form#book button.btn:not([type=button])', e => e.scrollIntoView({ block: 'center' }));  // the fixed bottom menu can catch a tap at the screen's edge
   await Promise.all([p.waitForNavigation(), p.click('form#book button.btn:not([type=button])')]);
   ok('booking made for the tapped time', /\/booking\/\d+(#\w+)?$/.test(p.url()), p.url());
   // the booking page: change date or time
