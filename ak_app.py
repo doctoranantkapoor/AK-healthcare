@@ -1953,7 +1953,7 @@ def staff_card(b, bits=None):
  f'<div class="card"><div class="between"><div><b>{esc(b.get("patient_name") or "Patient")}</b>'
  f'<div class="muted sm">{esc(s[2])}</div></div>{booking_chip(b)}</div>'
  f'<div><b>{fmt_dt(b["starts_at"])}</b> · {rupees(b["amount"])}</div>{__import__("ak_place").staff_line(b)}{reach}{utr}{ak_visit.staff_extra(b, bits)}'
- f'<div class="row">{confirm}{join}</div>{change_controls(b, "/manage")}</div>'
+ f'<div class="row">{confirm}{ak_visit.staff_actions(b, bits)}{join}</div>{change_controls(b, "/manage")}</div>'
  )
 BLOOD = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]
 def clean_phone(v):
@@ -2397,7 +2397,7 @@ def rcard(r, who=False):
  d = f' · <span>{__import__("ak_visit").date_word(r["report_date"])}</span>' if r.get("report_date") else ""  # "Mon 28 Dec 2026" (28 Dec)
  dn = '<span class="chip good">Doctor note</span>' if r.get("doctor_notes") else ""
  name = f'<div class="muted sm">{esc(r.get("patient_name") or "Patient")}</div>' if who else ""
- if r.get("rx_booking"):  # the clinic's own prescription (rx_report_sync): opens the prescription itself (ak_papers)
+ if r.get("rx_booking") or r.get("lab_booking") or r.get("lab_data"):  # the clinic's own prescription or lab report
   dn = '<span class="chip good">From the clinic</span>'
  href = f'/notes/{r["rx_booking"]}' if r.get("rx_booking") else f'/reports/{r["id"]}'
  return (
@@ -2504,6 +2504,8 @@ def report_page(rid):
  mine = r["user_id"] == g.user["id"]
  if r.get("rx_booking"):  # the clinic's prescription in My reports: the prescription itself
   return redirect(f"/notes/{r['rx_booking']}")
+ if r.get("lab_booking") or r.get("lab_data"):  # a lab report the clinic sent (ak_lab): the clinic's sheet, nothing to change
+  return ak_lab.page_html(r)
  url = file_url(r["file_path"]) if r.get("file_path") else None
  if url and r["file_type"] == "application/pdf":
   view = f'<a class="btn" href="{esc(url)}" target="_blank" rel="noopener">Open the PDF</a>'
@@ -2757,7 +2759,9 @@ def helper():
    parts_in = [{"text": content}]
    if chosen:
     info = f"Report notes:\nType: {rkind(chosen)}. Name: {chosen['title']}. Date: {chosen.get('report_date') or 'not given'}."
-    if chosen.get("notes"):
+    if chosen.get("lab_data"):  # a lab report the clinic typed (ak_lab): the clinic's words, not the patient's
+     info += "\n" + ak_lab.ai_text(chosen)
+    elif chosen.get("notes"):
      info += f" The patient wrote: {chosen['notes']}"
     if chosen.get("rx_booking"):  # the clinic's own prescription: its full text (ak_visit.share_text)
      info += "\n" + ak_papers.clinic_rx_text(chosen["rx_booking"])
@@ -4488,6 +4492,7 @@ import ak_symcheck  # noqa: E402  health check for a family member, Call 108 fir
 import ak_shops  # noqa: E402  find a medicine shop anywhere: Google map, the way there, open or closed, minutes by car/bike/walk/run
 import ak_clinic  # noqa: E402  /clinic: what Kapoor Clinic has (check-ups, teeth, X-ray, ultrasound) and the way there
 import ak_scans  # noqa: E402  /scans: book an X-ray or ultrasound time at the clinic, pay there; the clinic confirms on /manage
+import ak_lab  # noqa: E402  🧪 Write lab report on /manage: straight into the patient's My reports (owner 2026-12-29)
 import ak_come  # noqa: E402  "Will you come?" in the 2 days before a confirmed clinic visit; the clinic sees the answer on /manage
 import ak_paylater  # noqa: E402  cash at the clinic for clinic visits; video calls confirmed on the phone (94152 32231), no paying in the app
 import ak_ready  # noqa: E402  "Get ready for your video call" checklist on a confirmed video booking (ticks stay on the phone)

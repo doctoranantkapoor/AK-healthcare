@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`), `test_rxfull` (+ `rxfull_pw.js`), `test_papers`, `test_voice` (+ `voice_pw.js`), `test_famedit` (+ `famedit_pw.js`), `test_paperfix`, `test_conds` and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`), `test_rxfull` (+ `rxfull_pw.js`), `test_papers`, `test_voice` (+ `voice_pw.js`), `test_famedit` (+ `famedit_pw.js`), `test_paperfix`, `test_conds`, `test_scanprep`, `test_lab` and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
   ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
   repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
@@ -808,6 +808,49 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - Hindi in `ak_hisimple.PAIRS` (also "None recorded" = "कुछ नहीं लिखा", which had no Hindi). Test: `tests/test_conds.py`
   (33, incl. a Hindi scan of the card, Me, /clinic and the chat).
 
+## How to get ready for an X-ray or ultrasound (owner 2026-12-29: "Yes", detail audit 13 ASK (i)) — `ak_scanprep.py`
+- /scans: the existing "Before you come" card (not a second card) ends with **How to get ready** (`#prep`): X-ray (most
+  need nothing special; no metal near the part, the clinic may give a gown; take off jewellery, watch, hair clips), then
+  each ultrasound (`ROWS`): whole tummy = no food for 6 hours + full bladder; liver or gall bladder = no food for 6 hours,
+  plain water is fine; lower tummy, bladder, kidneys, womb or prostate = full bladder; pregnancy first 3 months = full
+  bladder, later nothing special; neck, thyroid, breast, muscles or a lump = nothing special. "Full bladder" = 4 to 5
+  glasses of water (about 1 litre) 1 hour before, no urine until the scan is over. "Have diabetes? Ask your doctor before
+  you stay without food." and "The clinic may tell you something different for your test. Then do what the clinic says."
+  **No medicine is named** (the test runs every line through `ak_ai.safe_text`). The doctors should read the steps once.
+- Under each of the patient's own upcoming times: only that test's steps (`group(kind, part, pregnancy)` reads the typed
+  body part in English, Hinglish or Hindi: पेट, किडनी, गर्भ …); an ultrasound with no part shows "Not sure what to do for
+  your test? See How to get ready". Link "How to get ready for your test" under the booking form; the clinic's
+  "confirmed" push ends "See how to get ready in the app." Find anything: preparation, fasting, full bladder, तैयारी.
+- No database change. Test: `tests/test_scanprep.py` (18, incl. a Hindi scan of /scans).
+
+## 🧪 Write lab report (owner 2026-12-29: "लैब रिपोर्ट्स के लिए जैसे वाइट प्रिस्क्रिप्शन है ना, वैसे ये राइट लैब रिपोर्ट्स भी डाल दो उधर ही उसी बटन के साथ। 3 बटन डाल दो") — `ak_lab.py`, migration `20261229120000_clinic_lab_reports`
+- /manage: on a confirmed booking, owner accounts (doctors, Dr. Anant, Chandni; not reception) have one row of buttons:
+  💵 Payment received (when it shows), ✍️ Write prescription (or "Prescription sent ✓"), **🧪 Write lab report**, then
+  "🧪 <title> ✓" for each report already sent (`ak_visit.staff_actions`, `ak_lab.staff_btns`; the prescription button
+  moved out of `staff_extra` into this row). Clinic lab reports are left out of "📎 Shared with the doctors".
+- `/labs/<booking>/write` (owners): kind (Blood test, Urine test = other + "Urine test", X-ray, Ultrasound, ECG, Other +
+  typed name), name of the report (empty = the kind), date of the test (not in the future), a results table (Test,
+  Result, Unit, Normal range; 8 rows, "+ Add a row" up to 30; a result needs the test's name), "What the report says"
+  (X-ray/ultrasound findings), note for the patient, the lab's paper as a photo or PDF (optional, to `reports/clinic/`).
+  **📤 Send lab report to the patient** → RPC `clinic_lab_put` → the report is in the patient's My reports at once
+  (shared with the clinic's doctors, `read_at` set so the AI never re-reads the photo), push "🧪 Your lab report is
+  ready" → `/reports/<id>`. `?id=<report>` changes one already sent (same report; a new file replaces the old one).
+- The patient's `/reports/<id>` is the clinic's sheet (`sheet_html`: Kapoor Clinic, "Lab report", patient, date, test,
+  LAB-000123, the table, what the report says, the clinic's note, "Ask your doctor what these results mean for you … call
+  108", the clinic's address, "This lab report copy is not valid for medico-legal purposes." like the prescriptions),
+  🖨️ Print, 📤 Share PDF, the lab's paper, **Ask AI about this report** (the AI gets the clinic's typed results,
+  `ai_text`). No change form, no delete. My reports shows "From the clinic". Owners see "Change this lab report" and who
+  typed it ("Only the clinic sees this").
+- DB: `reports.lab_booking`, `lab_data` (checked by `lab_data_ok`: results ≤ 30 with name/result/unit/range, findings ≤
+  3000, note ≤ 1000), `lab_by`, `lab_writer`. `clinic_lab_put` (SECURITY DEFINER, `is_owner()`, a confirmed booking,
+  file path `clinic/<24 hex>.<ext>`, anon revoked) sets `ak.labput`; `reports_rx_insert` refuses lab columns otherwise and
+  `reports_guard` refuses any change to what the clinic sent (the patient may still untick sharing). Storage: owners put
+  and delete files in `reports/clinic/`; the patient whose report points at a file, and owners, can open it. The SQL was
+  run on a local Postgres copy first (owner sends and changes; patient, reception, anon refused; patient can't fake or
+  change a clinic report; other patients see nothing; file rules).
+- Not yet: a lab report on an X-ray/ultrasound time (`scan_bookings`) — only doctor bookings for now.
+- Test: `tests/test_lab.py` (46, incl. a Hindi scan of the sheet, the writer and My reports).
+
 ## Detail audits (owner 2026-12-20: compare EVERY small thing with the world's best health apps)
 Each improvement run takes the next journey not yet done, walks every screen in the fake backend tapping every button,
 and compares each small detail with 3–5 of the best apps. Mark each detail: have it / fixed (date) / ASK (needs the
@@ -1021,9 +1064,9 @@ owner; booking and appointment changes always need the owner's yes first). Journ
    - Fixed 29 Dec: the Teeth tile said only "Tooth pain and dental care" (Clove Dental and Practo list treatments) →
      "Root canal, fillings, braces, implants and more" (from Dr. Siddharth's pad); typing "root canal", "braces",
      "implant", "RCT", "denture" or रूट कैनाल on Find anything found nothing → they find Dr. Siddharth Kapoor's page.
-   - ASK (bookings): (i) "how to get ready" per test, e.g. tummy ultrasound with an empty stomach, pelvic ultrasound with
-     a full bladder, X-ray without metal (I-MED, RadNet and Radiology Ltd show prep per exam; the doctors must approve
-     the words); (ii) attach a photo of the doctor's slip when booking (Apex myRad, Mahajan Imaging; needs storage);
+   - Fixed 29 Dec (owner said yes): (i) "how to get ready" per test (I-MED, RadNet and Radiology Ltd show prep per
+     exam) → `ak_scanprep.py`, see "How to get ready for an X-ray or ultrasound" above.
+   - ASK (bookings): (ii) attach a photo of the doctor's slip when booking (Apex myRad, Mahajan Imaging; needs storage);
      (iii) a reminder push the day before and an hour before an X-ray/ultrasound time, and "Add to calendar" (clinic
      visits have both; I-MED sends SMS); (iv) "Cancel this time" asks with the English-only browser pop-up (the rest of
      the app now asks in the page, in Hindi too); (v) "Your report is ready to collect" push when the clinic marks a
@@ -1687,7 +1730,8 @@ If you add a new AI feature: add `NO_MED_RULE` to its prompt, run its output thr
   20261228160000_report_rx_put_not_anon (signed-out visitors can't call `report_rx_put`; Supabase grants new
   functions to anon directly, so `revoke … from public` was not enough),
   20261228180000_vaccines_follow_family_name (patients may update only `person` on their own vaccine records),
-  20261229090000_profile_conditions (`profiles.conditions`, 1–300 letters; applied 29 Dec).
+  20261229090000_profile_conditions (`profiles.conditions`, 1–300 letters; applied 29 Dec),
+  20261229120000_clinic_lab_reports (`reports.lab_*`, `clinic_lab_put`, the guards, `reports/clinic/` file rules).
 - **Feedback goes to Chandni Kapoor (owner 2026-12-07: "all the feedbacks and all the problems")**: every message on
   /feedback (problems, ideas, praise, contact and payment questions) pushes "📝 <kind>" + sender + first 110 characters
   to `A.FEEDBACK_TO` = chandnikapoor.mbd@gmail.com (`fb_alert()`; arrives only on phones where she turned on
