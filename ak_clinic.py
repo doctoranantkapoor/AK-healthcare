@@ -207,7 +207,7 @@ def clinic_page():
 def front_section():
     """The clinic on the signed-out front page, after "Meet your doctors"."""
     return ('<section class="fr-sec"><span class="fr-eye">Our clinic</span><h2>At Kapoor Clinic</h2>'
-            + tiles()
+            + tiles() + __import__("ak_public").find_card()
             + f'<div class="row"><a class="btn ghost" href="/clinic">See the clinic</a>'
             f'<a class="btn ghost" href="{MAP_URL}" target="_blank" rel="noopener">Open in Google Maps</a></div></section>')
 

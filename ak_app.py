@@ -737,7 +737,7 @@ CLINIC_CARD = (f'<b>{CLINIC_NAME}</b><br><span>{CLINIC_ADDR}</span><br>'
                f'<span>Clinic registration</span> <span class="mono">{CLINIC_REG}</span><br>'
                f'<span>ABDM facility ID (HFR)</span> <span class="mono">{CLINIC_HFR}</span>')
 CONTACT_HOW = 'sign in and send us a message from the <a class="link" href="/feedback">Feedback page</a>'
-FOOT_LINKS = ('<a href="/">Home</a><a href="/about">About us</a><a href="/pricing">Pricing</a><a href="/contact">Contact us</a>'
+FOOT_LINKS = ('<a href="/">Home</a><a href="/about">About us</a><a href="/doctors">Our doctors</a><a href="/clinic">Our clinic</a><a href="/pricing">Pricing</a><a href="/contact">Contact us</a>'
  '<a href="/privacy">Privacy policy</a><a href="/terms">Terms &amp; conditions</a><a href="/refunds">Refund &amp; cancellation</a>'
  '<a href="/delivery">Shipping &amp; delivery</a><a href="/help">Help</a><a href="/install">Install the app</a>')
 LEGAL_LINE = f'<div style="flex-basis:100%;text-align:center">AK Healthcare is operated by <b>{LEGAL_NAME}</b></div>'
@@ -3707,7 +3707,7 @@ def about_page():
   ("Who we are", f"AK Healthcare is a personal health app and online doctor booking service, operated by <b>{LEGAL_NAME}</b>."),
   ("Our doctors", 'Dr. Anil Kapoor and Dr. Siddharth Kapoor, our dentist, see patients at the clinic and by video call.<br><a class="link" href="/doctors">Meet our doctors</a>'),
   ("Our clinic", ak_clinic.ABOUT_CLINIC),
-  ("What you can do", "Keep your blood pressure, sugar and other readings, get medicine reminders, store your reports, ask our AI helper general health questions, and book and pay for doctor appointments and video calls online."),
+  ("What you can do", "Keep your blood pressure, sugar and other readings, get medicine reminders, store your reports, ask our AI helper general health questions, and book clinic visits and video calls with our doctors."),
   ("What it costs", 'Using the app is free. You pay only for the doctor consultations you book. See <a class="link" href="/pricing">Pricing</a>.'),
   ("Contact", 'See our <a class="link" href="/contact">Contact us</a> page.'),
  ])
@@ -4526,3 +4526,4 @@ import ak_famedit  # noqa: E402  change a family member's details (owner said ye
 import ak_notif  # noqa: E402  🔔 My notifications (2026-12-30, detail audit 16): every message to a patient also kept in the app for 60 days
 import ak_hindi  # noqa: E402  Hindi on every screen (2026-12-30, detail audit 17): the English lines a scan of 606 screens found
 import ak_rxcopy  # noqa: E402  📋 copy the last prescription in the writer (2026-12-30 6:43 PM, detail audit 18: the clinic's side)
+import ak_public  # noqa: E402  front page: where, when, registered; footer links; out-of-date public lines (2026-12-31, detail audit 19)

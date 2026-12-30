@@ -114,7 +114,7 @@ FEATURES = (
         "The AI never tells you to take or stop a medicine: only your doctor decides",
     ), None),
     (H.I_GLOBE, "Patients outside India", "From Nepal, the Gulf, Europe, America or anywhere.", (
-        "International video call with Dr. Anil Kapoor",
+        "International video call with Dr. Anil Kapoor or Dr. Siddharth Kapoor",
         "Every booking time also shown on your own clock",
         "Your country's emergency number",
         "Ask the AI in your own language",
@@ -213,7 +213,7 @@ FRONT_HI = (
     ("Free to join", "जुड़ना मुफ़्त"),
     ("Private to you", "सिर्फ़ आपके लिए, निजी"),
     ("No ads", "कोई विज्ञापन नहीं"),
-    ("What is AK Healthcare?", "AK Healthcare क्या है?"),
+    ("What is AK Healthcare?", "एके हेल्थकेयर क्या है?"),
     ("One app for your health", "आपकी सेहत के लिए एक ऐप"),
     ("AK Healthcare is the app of", "AK Healthcare इसका ऐप है:"),
     ("Palia Kalan", "पलिया कलाँ"),
