@@ -157,28 +157,41 @@ def health_checks_list():
     return A.page(body, "/helper", True)
 
 
-def share_text(r):
+SHARE_HI = {"Health check · AK Healthcare": "हेल्थ चेक · एके हेल्थकेयर", "Date": "तारीख", "For": "किसके लिए", "Age": "उम्र",
+            "Sex": "लिंग", "Problem": "तकलीफ़", "For how long": "कब से", "How bad": "कितनी तेज़", "Other symptoms": "और तकलीफ़ें",
+            "Existing conditions": "पहले से बीमारियाँ", "Result": "नतीजा", "Me": "मैं",
+            "foot": "यह AI ने इन जवाबों से बनाया है। यह बीमारी की पहचान नहीं है और डॉक्टर की सलाह नहीं है। इमरजेंसी में {num} पर कॉल करें।"}
+
+
+def share_text(r, hi=None):
+    """The whole check as text for the phone's share sheet; in Hindi when the app is in Hindi (labels and the app's own
+    words; what the patient typed and the AI's result stay as saved). 30 Dec, detail audit 17."""
+    if hi is None:
+        hi = A.cur_lang() == "hi"
+    L = (lambda w: SHARE_HI.get(w, w)) if hi else (lambda w: w)
+    V = __import__("ak_hindi").tr if hi else (lambda w: w)  # fixed values: Mild, 1 to 3 days, Female, Fever …
     sos = __import__("ak_world").here_sos()
     num = sos[1] if sos else "108"
-    out = ["Health check · AK Healthcare", f'Date: {A.fmt_dt(r["created_at"])}', f'For: {r.get("for_who") or "Me"}']
-    bits = [x for x in ((f'Age: {r["age"]}' if r.get("age") is not None else None),
-                        (f'Sex: {r["sex"]}' if r.get("sex") else None)) if x]
+    who = r.get("for_who") or "Me"
+    out = [L("Health check · AK Healthcare"), f'{L("Date")}: {A.fmt_dt(r["created_at"])}', f'{L("For")}: {L(who) if who == "Me" else who}']
+    bits = [x for x in ((f'{L("Age")}: {r["age"]}' if r.get("age") is not None else None),
+                        (f'{L("Sex")}: {V(r["sex"])}' if r.get("sex") else None)) if x]
     if bits:
         out.append(" · ".join(bits))
-    out.append(f'Problem: {r["symptom"]}')
-    bits = [x for x in ((f'For how long: {r["how_long"]}' if r.get("how_long") else None),
-                        (f'How bad: {SEV[r["how_bad"]]}' if r.get("how_bad") in SEV else None)) if x]
+    out.append(f'{L("Problem")}: {r["symptom"]}')
+    bits = [x for x in ((f'{L("For how long")}: {V(r["how_long"])}' if r.get("how_long") else None),
+                        (f'{L("How bad")}: {V(SEV[r["how_bad"]])}' if r.get("how_bad") in SEV else None)) if x]
     if bits:
         out.append(" · ".join(bits))
     if _extras(r):
-        out.append("Other symptoms: " + ", ".join(_extras(r)))
+        out.append(L("Other symptoms") + ": " + ", ".join(V(x) for x in _extras(r)))
     if r.get("conditions"):
-        out.append(f'Existing conditions: {r["conditions"]}')
+        out.append(f'{L("Existing conditions")}: {r["conditions"]}')
     if r.get("urgency"):
-        out.append(f'Result: {r["urgency"]}')
-    out += ["", re.sub(r"\*\*(.+?)\*\*", r"\1", r.get("result") or "").strip(), "",
-            f"Made by AI from these answers. It is not a diagnosis and not a doctor's advice. "
-            f"In an emergency call {num}."]
+        out.append(f'{L("Result")}: {V(r["urgency"])}')
+    out += ["", re.sub(r"\*\*(.+?)\*\*", r"\1", r.get("result") or "").strip(), ""]
+    out.append(SHARE_HI["foot"].format(num=num) if hi else
+               f"Made by AI from these answers. It is not a diagnosis and not a doctor's advice. In an emergency call {num}.")
     return "\n".join(out)
 
 

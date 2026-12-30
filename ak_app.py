@@ -2517,8 +2517,8 @@ def report_page(rid):
  if mine and r.get("rx_data") and view:
   view = f'<details class="more"><summary>See the photo of the paper</summary>{view}</details>'
  head = (
- f'<div class="card"><div class="lbl">{esc(rkind(r))}{" · " + esc(r["report_date"]) if r.get("report_date") else ""}</div>'
- f'<h2>{ak_papers.title_html(r["title"])}</h2>' + f'<div class="muted sm">Patient: {esc(r.get("patient_name") or "Patient")}' + (f' · From {esc(r["doctor"])}' if r.get("doctor") else "") + "</div>" + view + "</div>"
+ f'<div class="card"><div class="lbl"><span>{esc(rkind(r))}</span>{" · <span>" + __import__("ak_visit").date_word(r["report_date"]) + "</span>" if r.get("report_date") else ""}</div>'  # "Fri 20 Nov 2026", each part alone for Hindi (30 Dec)
+ f'<h2>{ak_papers.title_html(r["title"])}</h2>' + f'<div class="muted sm"><span>Patient:</span> {esc(r.get("patient_name") or "Patient")}' + (f' · <span>Doctor:</span> {esc(r["doctor"])}' if r.get("doctor") else "") + "</div>" + view + "</div>"
  )
  head = typed + head
  dn = (
@@ -4296,7 +4296,11 @@ LG_JS = (
  "if(T[n.nodeName]||n.getAttribute('translate')==='no')return;"  # translate="no": kept as written (the clinic pad's printed words)
  "if(n.nodeName==='INPUT'&&/^(submit|button)$/.test(n.type)){var q=n.value,z=tr(q);if(z!==q)n.value=z}"
  "for(var c=n.firstChild;c;c=c.nextSibling)w(c)}}"
- "fetch('/i18n/'+L+'.json?v=1').then(function(r){return r.json()}).then(function(d){D=d;w(document.body);document.dispatchEvent(new Event('akl'));"
+ "fetch('/i18n/'+L+'.json?v=1').then(function(r){return r.json()}).then(function(d){D=d;w(document.body);"
+ "document.title=document.title.split(' · ').map(function(x){return tr(x)}).join(' · ');"  # the tab / app-switcher name too ("मेरी दवाएँ · एके हेल्थकेयर"); screen readers read it first
+ "try{var dn=new Intl.DisplayNames([L],{type:'region'});document.querySelectorAll('select[name=country] option,[data-cc]').forEach(function(o){"
+ "var c=o.getAttribute('data-cc')||o.value,t=/^[A-Z]{2}$/.test(c)&&dn.of(c);if(t&&t!==c)o.textContent=t})}catch(e){}"  # every country's name from the phone itself (नेपाल, संयुक्त अरब अमीरात …), any language
+ "document.dispatchEvent(new Event('akl'));"
  "new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(w)})}).observe(document.body,{childList:true,subtree:true})}).catch(function(){});})();</script>"
 )
 
@@ -4511,3 +4515,4 @@ import ak_daily  # noqa: E402  daily trackers (2026-12-28): "Delete this …?" a
 import ak_signin  # noqa: E402  sign-up and password emails easy to follow (2026-12-29): confirmed/expired links, send again, place kept
 import ak_account  # noqa: E402  Me: change my password; Help in groups with buttons (2026-12-29 6:43 PM, detail audit 15)
 import ak_famedit  # noqa: E402  change a family member's details (owner said yes 2026-12-28); vaccine records follow a new name
+import ak_hindi  # noqa: E402  Hindi on every screen (2026-12-30, detail audit 17): the English lines a scan of 606 screens found

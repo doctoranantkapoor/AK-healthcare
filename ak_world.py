@@ -274,7 +274,8 @@ def abroad_page():
     now_in = A.now()
     sos = ('<div class="wl-sos"><span>You seem to be in</span> <b>' + A.esc(here[0]) + "</b>. "
            f'<a class="btn emergency sm" href="tel:{here[1]}"><span>Call</span> {here[1]}</a></div>') if here else ""
-    table = "".join(f"<tr><td>{A.esc(nm)}</td><td>{num}</td></tr>" for nm, num in sorted(SOS.values()))
+    table = "".join(f'<tr><td data-cc="{cc}">{A.esc(nm)}</td><td>{num}</td></tr>'  # data-cc: the country's name in the app's language (LG_JS)
+                    for cc, (nm, num) in sorted(SOS.items(), key=lambda kv: kv[1]))
     book = "/telehealth" if signed else "/login?mode=up"
     body = (
         "<h2>Patients outside India</h2>"

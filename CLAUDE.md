@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`), `test_rxfull` (+ `rxfull_pw.js`), `test_papers`, `test_voice` (+ `voice_pw.js`), `test_famedit` (+ `famedit_pw.js`), `test_paperfix`, `test_conds`, `test_scanprep`, `test_lab`, `test_signin` (+ `signin_pw.js`), `test_account` and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`), `test_rxfull` (+ `rxfull_pw.js`), `test_papers`, `test_voice` (+ `voice_pw.js`), `test_famedit` (+ `famedit_pw.js`), `test_paperfix`, `test_conds`, `test_scanprep`, `test_lab`, `test_signin` (+ `signin_pw.js`), `test_account`, `test_hindi17` (+ `hindi17_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
   ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
   repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
@@ -167,6 +167,13 @@ technical jargon in progress messages (the owner could not follow "the booking r
   platform for 26 hospitals (80+ languages, conversational search), Ragav AI (guided symptom assessments). Design:
   our Me page is grouped like the NHS App's Profile; it is long because the reminders card, text size and the whole
   personal-details form sit on it (NHS App and MyChart open personal details on their own page): suggested, not built.
+  30 Dec 10:43 AM run (Hindi on every screen; built: `ak_hindi.py`, see below; built in a clean copy from main so the
+  notifications work, which waits for the owner's database approval, stayed out): Truemeds (English, Hindi and Marathi
+  in the app, a Hindi health library), MedBeat HealthConnect (asks patients in 6 Indian languages, gives the doctor an
+  English summary), Online Chikitsa Mitra (bilingual Hindi/English, rural e-clinics), Wysa's Hindi app for tier 2/3
+  cities, eSanjeevani (15 languages, 50 crore consultations), Apple Health's 2026 redesign (11 languages, no Hindi), the
+  NHS's community-language framework, and a JMIR 2025 review (Indian-language health apps are rare). Design: the Hindi
+  screenshots of Home, Doctor, My health, Ask AI, Me, medicines and a booking look clean; one card per screen holds up.
   **Detail audit of EVERYTHING (owner 2026-12-20, in Hindi: "compare every small thing ... like the booking thing you
   didn't check and I had to tell you", then "not only booking, everything ... the smallest thing, everything")**: every
   run also walks one journey screen by screen in the fake backend and compares every small detail with 3–5 of the best
@@ -918,6 +925,38 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - Test: `tests/test_account.py` (54, incl. a Hindi scan of /help, the change page and the done page, every help
   button opening its page, and Show passwords in Chromium).
 
+## Hindi on every screen (improvement run 2026-12-30 10:43 AM, detail audit 17) — `ak_hindi.py`
+- A Playwright scan opened all 606 screens in Hindi (visitor, two patients, a doctor, reception, an owner) and listed the
+  text still in English. Fixed for patients (not the booking pages, not the clinic's own tools):
+  - **Whole pages**: /refunds and /delivery had no Hindi at all; the /privacy line before the Feedback link.
+  - **Report page** (/reports/<id>): "Patient:", "No file added yet.", "No note from a doctor yet.", Change this report,
+    Date of the report, My notes, Replace the file, Ask AI a question about it, Delete report. The header's date said
+    "2026-11-20"; it now says "Fri 20 Nov 2026" (`ak_visit.date_word`), each part in its own `<span>`; "From <doctor>"
+    became "Doctor: <doctor>".
+  - Doctor chat's two empty-state lines, the alarm screen's "Open my medicines", the six "That page is only for …"
+    messages a patient sees on a clinic-only page.
+  - **Typing hints** (placeholders on vaccines, family alerts, food, insurance) and **screen-reader labels** (Home's
+    search results, Ask AI's Remove the file, water glasses, walking minutes).
+  - **Day names** on /sleep and /move ("Mon 28" → `<span>Mon</span> 28`, so "सोम 28").
+  - **The tab name** (browser tab, app switcher, the first thing a screen reader reads): `LG_JS` now translates
+    `document.title` part by part ("मेरी दवाएँ · एके हेल्थकेयर"). /share's tab says "एके हेल्थकेयर शेयर करें" (`FIX`).
+  - **Country names** (sign-up, Where I live, the /abroad emergency-number table): `LG_JS` takes them from the phone
+    itself (`Intl.DisplayNames`, any language: नेपाल, रूस, संयुक्त अरब अमीरात), for `<select name=country>` options
+    (value = ISO code) and any element with `data-cc`. **State names stay English on purpose**: their `<option>` has no
+    value, so a Hindi word would change what the form sends (`ak_place` checks the English name); the test checks this.
+  - **Messages that leave the app**: the /share message (and its WhatsApp link) is Hindi when the app is in Hindi;
+    a saved health check's 📤 Share text has Hindi labels and values (`ak_chkhist.share_text(r, hi=None)`, follows the
+    app's language; what was typed and the AI's result stay as saved). `ak_hindi.tr(text)` = the app's own Hindi for one
+    line, for server-made text like this.
+- Left as written: names, emails, places, brand names (UPI, WHO, Cashfree, Star Health …), units, language names, the
+  clinic's own tools (journey 18). **ASK**: the Delivery page's "Your booking is confirmed as soon as your online payment
+  goes through" is out of date (clinic visits are cash, video calls are confirmed by the reception), so it got no Hindi
+  and waits for the owner; booking pages (/scans "For example: chest, knee, tummy", /telehealth's "Choose the doctor"
+  label, the booking and scan WhatsApp share texts, the browser pop-ups on /scans and /manage) need the owner's yes.
+- No database change. Test: `tests/test_hindi17.py` (28, incl. `hindi17_pw.js`: 19 pages in Hindi with no English
+  text, hint, label or tab name left; country names in Hindi and still English in English; Where I live still saves in
+  Hindi). `test_world` now looks for `<td data-cc="US">`.
+
 ## Detail audits (owner 2026-12-20: compare EVERY small thing with the world's best health apps)
 Each improvement run takes the next journey not yet done, walks every screen in the fake backend tapping every button,
 and compares each small detail with 3–5 of the best apps. Mark each detail: have it / fixed (date) / ASK (needs the
@@ -1173,8 +1212,25 @@ owner; booking and appointment changes always need the owner's yes first). Journ
      box of its own (Find anything already finds every question).
    - ASK: change the sign-in email (Supabase sends a confirm link to the new address; NHS App has it); Flo-style
      "anonymous mode" is not possible for a clinic app (bookings need a name), so not suggested.
-16. Notifications (wording, timing, quiet
-hours; HotDoc sends no reminder push after 8 PM) · 17. Hindi on every screen · 18. The clinic's side (/manage, notes
+16. Notifications: **walked 30 Dec 2:43 AM run**; "My notifications" (an inbox + a bell) was built and tested but
+   waits for the owner's approval of its new database table, so it is not on main yet.
+17. Hindi on every screen: **walked 30 Dec 10:43 AM run (Truemeds, MedBeat, Online Chikitsa Mitra, Wysa Hindi,
+   eSanjeevani, Apple Health, NHS)**: a scan of all 606 screens in Hindi as a visitor, two patients, a doctor, reception
+   and an owner, plus Hindi screenshots of the main pages.
+   - Have: language button on every page, the state-language banner (Hindi offered for UP), `<html lang="hi">`, dates
+     and times in Hindi, Hindi typing in Find anything, voice questions and AI answers in Hindi, in-page delete
+     questions in Hindi, error pages, medicine-calendar titles and the video-call QR WhatsApp message in Hindi.
+   - Fixed 30 Dec (`ak_hindi.py`, see "Hindi on every screen" above): the tab name, Refunds and Delivery, the report
+     page and its ISO date, chat lines, the alarm button, clinic-only messages, typing hints, screen-reader labels, day
+     names on sleep and walking, the share message, the health-check Share text, country names.
+   - Next (small, not bookings): push messages are made in English, so a Hindi patient's notification is English (the
+     service worker could look the title up in the Hindi dictionary; storing the language is cleaner); Supabase's
+     sign-up and password emails are English only (one template for everyone); the prescription Share text stays
+     English on purpose (for chemists and other doctors).
+   - ASK: the Delivery page's out-of-date "confirmed as soon as your online payment goes through"; booking pages:
+     /scans' body-part hint, /telehealth's "Choose the doctor" label, the booking and X-ray/ultrasound WhatsApp share
+     texts, the browser pop-ups on /scans and /manage.
+18. The clinic's side (/manage, notes
 writer, chats, recordings, settings) · 19. Front page and public pages · 20. Doctor pages and the /doctor hub.
 
 ## Medicine reminders that arrive with the app closed (2026-12-02, owner's complaint "reminders are not coming")

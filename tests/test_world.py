@@ -56,7 +56,7 @@ check("/abroad opens without signing in", a.status_code == 200 and "Patients out
 for t in ("Book in your own time", "In an emergency", "Medicines and prescriptions", "Medicine reminders on your clock",
           "Your language", "Your phone number", "₹2,500"):
     check(f"/abroad: {t}", t in a.text)
-check("/abroad lists the emergency numbers", "<td>United States</td><td>911</td>" in a.text and "<td>Nepal</td><td>102</td>" in a.text)
+check("/abroad lists the emergency numbers", '<td data-cc="US">United States</td><td>911</td>' in a.text and '<td data-cc="NP">Nepal</td><td>102</td>' in a.text)  # data-cc: names in Hindi (30 Dec)
 g = G(s(cc="GB"), "/abroad").text
 check("from the UK it says where you seem to be", "United Kingdom" in g and 'href="tel:999"' in g)
 check("from India there is no 'you seem to be in'", "You seem to be in" not in G(s(cc="IN"), "/abroad").text)
