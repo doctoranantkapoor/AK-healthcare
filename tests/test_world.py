@@ -147,7 +147,7 @@ miss = set()
 for x, u in ((hi_anon, "/"), (hi_anon, "/abroad"), (hi_p1, "/abroad"), (hi_p1, "/telehealth")):
     pp = P(); pp.feed(G(x, u).text)
     miss |= {t for t in pp.out if h(t) not in d and not t.endswith("· AK Healthcare") and t not in names
-             and not re.fullmatch(r"[\d₹,.:+ ()/-]+|AK Healthcare|Dr\. .*|Kapoor Clinic|AK|SK|🌐 EN|EN|हिन्दी|English|SIDDHARTH KAPOOR|→|(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d+ \w+, \d+:\d\d [AP]M|\d+:\d\d [AP]M", t)}
+             and not re.fullmatch(r"[\d₹,.:+ ()/-]+|AK Healthcare|Dr\. .*|Kapoor Clinic|RMEE\d+|AK|SK|🌐 EN|EN|हिन्दी|English|SIDDHARTH KAPOOR|→|(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d+ \w+, \d+:\d\d [AP]M|\d+:\d\d [AP]M", t)}
 check("no English left on the front page and /abroad in Hindi", not miss, miss)
 
 # ---------------------------------------------------------------- the in-browser parts

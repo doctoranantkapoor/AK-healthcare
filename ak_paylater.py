@@ -504,7 +504,7 @@ HI_PAIRS = [
     ("Clinic visits: pay in cash at the clinic reception when you come. Video calls: call the clinic to confirm your call, then pay online: tap Online payment on your booking and the clinic sends you a QR code on WhatsApp.",
      "क्लिनिक विज़िट: क्लिनिक आने पर रिसेप्शन पर कैश में पैसे दें। वीडियो कॉल: कॉल पक्की कराने के लिए क्लिनिक को फ़ोन करें, फिर पैसे ऑनलाइन दें: अपनी बुकिंग पर “ऑनलाइन पेमेंट” दबाएँ, क्लिनिक व्हाट्सऐप पर QR कोड भेजेगा।"),
     ("Fees are shown before you book and are listed on the Pricing page. Clinic visits are paid in cash at the clinic. Video calls are paid online with a QR code that the clinic sends you on WhatsApp. Cancellations and refunds follow our Refund and Cancellation Policy. If something goes wrong with a payment, send us a message from the Feedback page with your booking number.",
-     "फ़ीस बुकिंग से पहले दिखती है और Pricing पेज पर लिखी है। क्लिनिक विज़िट के पैसे क्लिनिक पर कैश में दिए जाते हैं। वीडियो कॉल के पैसे ऑनलाइन दिए जाते हैं, उस QR कोड से जो क्लिनिक आपको व्हाट्सऐप पर भेजता है। बुकिंग रद्द करने और पैसे वापसी के नियम हमारी Refund and Cancellation Policy में हैं। पैसों में कोई दिक्कत हो तो Feedback पेज से अपनी बुकिंग का नंबर लिखकर मैसेज भेजें।"),
+     "फ़ीस बुकिंग से पहले दिखती है और प्राइसिंग पेज पर लिखी है। क्लिनिक विज़िट के पैसे क्लिनिक पर कैश में दिए जाते हैं। वीडियो कॉल के पैसे ऑनलाइन दिए जाते हैं, उस QR कोड से जो क्लिनिक आपको व्हाट्सऐप पर भेजता है। बुकिंग रद्द करने और पैसे वापसी के नियम हमारी रिफ़ंड और कैंसिलेशन पॉलिसी में हैं। पैसों में कोई दिक्कत हो तो फ़ीडबैक पेज से अपनी बुकिंग का नंबर लिखकर मैसेज भेजें।"),
     ("Paid to the clinic ✓", "क्लिनिक को पैसे दे दिए ✓"),
     ("💳 Pay online:", "💳 ऑनलाइन पैसे दें:"),
     ("Get the QR code on WhatsApp", "व्हाट्सऐप पर QR कोड लें"),
