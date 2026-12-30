@@ -674,9 +674,9 @@ def notes_write(bid):
         if frame:  # written inside the video call: stay in the call's prescription panel
             return A.go(f"/notes/{bid}/write?frame=1", "Prescription sent. The patient can see it now.")
         return A.go(f"/notes/{bid}", "Prescription sent. The patient can see it now.")
-    earlier = [n for n in A.db_get("visit_notes", user_id=f"eq.{b['user_id']}", order="created_at.desc", limit="6",
-                                   select="booking_id,doctor,diagnosis,created_at") if n["booking_id"] != bid][:5]
-    v = cur or {}
+    # 📋 Copy the last prescription (2026-12-30, ak_rxcopy): the same doctor's last one for the same person, on a new one
+    copy_vals, copy_card, hist = __import__("ak_rxcopy").writer_start(b, bid, key, cur, request.args, DOC_NAMES, date_word)
+    v = cur or copy_vals or {}
     intake = ""
     if it:
         since_w = dict(SINCE).get(it.get("since") or "", "")
@@ -685,12 +685,6 @@ def notes_write(bid):
                   + "".join(f'<div class="sm"><span class="muted">{lab}:</span> {esc(it[k])}</div>'
                             for k, lab in (("details", "More"), ("allergies", "Allergies"), ("current_meds", "Medicines now")) if it.get(k))
                   + "</div>")
-    hist = ""
-    if earlier:
-        hist = ('<details class="card"><summary><h3>Earlier notes for this patient</h3></summary>'
-                + "".join(f'<a class="item rowlink" href="/notes/{n["booking_id"]}"><div><b>{A.fmt_dt(n["created_at"])}</b>'
-                          f'<div class="muted sm">{DOC_NAMES.get(n["doctor"], "")} · {esc((n.get("diagnosis") or "")[:80])}</div></div></a>' for n in earlier)
-                + "</details>")
     shared = ""
     if b and reps:
         shared = ('<details class="card" open><summary><h3>Reports the patient shared</h3></summary>'
@@ -710,7 +704,7 @@ def notes_write(bid):
            '<div class="muted sm">It goes to the patient in the doctor\'s name. The clinic keeps a note that you typed it.</div></div>'
            if proxy else "")
         + (typed_by(cur) if cur else "")
-        + intake
+        + intake + copy_card
         + f'<form method="post" class="rx rxpad form{" pad-form" if ak_pad.on(key) else ""}{" dpad-form" if key == "sid" else ""}" id="rxpad"'
         + (' action="?frame=1"><input type="hidden" name="frame" value="1">' if request.args.get("frame") else ">")
         + (ak_pad.top(key) if ak_pad.on(key) else  # owner 2026-12-27/28: Dr. Anil and Dr. Siddharth write on their own clinic pads

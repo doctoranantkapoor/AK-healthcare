@@ -4525,3 +4525,4 @@ import ak_account  # noqa: E402  Me: change my password; Help in groups with but
 import ak_famedit  # noqa: E402  change a family member's details (owner said yes 2026-12-28); vaccine records follow a new name
 import ak_notif  # noqa: E402  🔔 My notifications (2026-12-30, detail audit 16): every message to a patient also kept in the app for 60 days
 import ak_hindi  # noqa: E402  Hindi on every screen (2026-12-30, detail audit 17): the English lines a scan of 606 screens found
+import ak_rxcopy  # noqa: E402  📋 copy the last prescription in the writer (2026-12-30 6:43 PM, detail audit 18: the clinic's side)

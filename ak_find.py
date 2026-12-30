@@ -308,6 +308,9 @@ TAB_NAME = {"/doctor": "Doctor", "/health": "My health", "/account": "Me", "/": 
 # test_find checks this list against the Me page)
 ME_PATHS = {"/visits", "/payments", "/family", "/my-place", "/membership", "/reports", "/notes", "/emergency-card", "/export",
             "/language", "/security", "/membership/settings", "/help", "/feedback", "/privacy", "/install", "/share", "/account/delete", "/account/password"}
+# owners: "Clinic prescriptions" (/notes) and "Patient reports" (/reports/all) are clinic lists, opened from the Bookings
+# list; their back link said "← Me" and "← My health" (the patient's places)
+OWNER_HOME = {"/notes", "/reports/all"}
 _HAS_BACK = re.compile(r'class="(?:link )?back"|class="[^"]*\bback\b|>\s*Back\b|>←')
 
 
@@ -328,6 +331,8 @@ def parent(path):
     owner = email in A.OWNER_EMAILS
     plain = lambda it: it and it[0].split("?")[0].split("#")[0]
     if owner:
+        if path in OWNER_HOME:  # the clinic's own lists (detail audit 18, 2026-12-30): back to the clinic list on Home
+            return ("/", "Home")
         for t, items in H.clinic_groups(True, email in A.FEEDBACK_READERS):
             if any(plain(it) == path for it in items):
                 return ("/", "Home")
