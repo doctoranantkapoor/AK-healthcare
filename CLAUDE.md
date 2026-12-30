@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`), `test_rxfull` (+ `rxfull_pw.js`), `test_papers`, `test_voice` (+ `voice_pw.js`), `test_famedit` (+ `famedit_pw.js`), `test_paperfix`, `test_conds`, `test_scanprep`, `test_lab`, `test_signin` (+ `signin_pw.js`), `test_account`, `test_hindi17` (+ `hindi17_pw.js`) and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`), `test_rxfull` (+ `rxfull_pw.js`), `test_papers`, `test_voice` (+ `voice_pw.js`), `test_famedit` (+ `famedit_pw.js`), `test_paperfix`, `test_conds`, `test_scanprep`, `test_lab`, `test_signin` (+ `signin_pw.js`), `test_account`, `test_hindi17` (+ `hindi17_pw.js`), `test_rxcopy` and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
   ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
   repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
@@ -167,6 +167,15 @@ technical jargon in progress messages (the owner could not follow "the booking r
   platform for 26 hospitals (80+ languages, conversational search), Ragav AI (guided symptom assessments). Design:
   our Me page is grouped like the NHS App's Profile; it is long because the reminders card, text size and the whole
   personal-details form sit on it (NHS App and MyChart open personal details on their own page): suggested, not built.
+  30 Dec 6:43 PM run (the clinic's side; built: Copy the last prescription, `ak_rxcopy.py`, see below; again in a clean
+  copy from main, so the notifications work stayed out): Cliniko ("copy previous note": the last note of the same type for
+  the same patient, since 2014), Jane ("duplicate a previous chart entry", the signature is not copied; shared and
+  community chart templates; AI Scribe), Eka Care's doctor app (EkaScribe ambient AI scribe, chosen by the NHA in 2026;
+  one-page Rx format), HealthPlix (India's largest EMR, "prescription in 30 seconds", specialty templates), Doctolib Pro
+  (agenda and Doctolib Team messaging for staff; AI Consultation Assistant and Phone Assistant in 2025), plus Klin
+  ("select drugs from previous consultation") and MediRecords ("edit and re-prescribe"). Design: Jane and Doctolib Pro
+  open the practitioner's day on today's schedule; our Bookings list puts two explanation cards (call alerts, video
+  calls) above the bookings: suggested (bookings rule), not built.
   30 Dec 10:43 AM run (Hindi on every screen; built: `ak_hindi.py`, see below; built in a clean copy from main so the
   notifications work, which waits for the owner's database approval, stayed out): Truemeds (English, Hindi and Marathi
   in the app, a Hindi health library), MedBeat HealthConnect (asks patients in 6 Indian languages, gives the doctor an
@@ -957,6 +966,30 @@ technical jargon in progress messages (the owner could not follow "the booking r
   text, hint, label or tab name left; country names in Hindi and still English in English; Where I live still saves in
   Hindi). `test_world` now looks for `<td data-cc="US">`.
 
+## 📋 Copy the last prescription (improvement run 2026-12-30 6:43 PM, detail audit 18) — `ak_rxcopy.py`
+- Ideas from Cliniko (copy previous note), Jane (duplicate a chart entry), Klin and MediRecords (re-prescribe). A
+  returning BP, sugar or thyroid patient often gets the same medicines again, and the doctor typed every line again.
+- In the prescription writer (/notes/<booking>/write), on a NEW prescription only, a dashed card **"📋 Same as last
+  time?"**: the same doctor's last prescription for the same person (date, diagnosis, how many medicines, their names)
+  and **📋 Copy the last prescription** (`?copy=<booking>`, `?frame=1&copy=` inside the video call). The same person =
+  the booking's patient name without the "(7 years, child)" part (`person()`), so a child's prescription is never
+  offered for the parent, and the child's next booking gets the child's own last one.
+- Copied (`copied()`): diagnosis, medicines (name, generic, dose, days, times, food, note), tests, advice, after-care
+  steps, and from the details only sex, height and allergy, plus the age when the last one is under 6 months old. **Not
+  copied**: readings (BP, pulse, temperature, SpO₂, sugar, weight), the complaint (today's, from the pre-visit form), the
+  follow-up date. A green line says "Copied from the last prescription (date) · Check every medicine, dose and number of
+  days before you send it" + **Start empty instead**. Nothing goes to the patient until the doctor taps Send.
+- Not on a prescription already sent (it would overwrite it); `?copy=` of another doctor's, another person's or an
+  unknown one is ignored. An owner who is not a doctor (writing in the booked doctor's name) gets that doctor's last one.
+- The folded list is now "Earlier prescriptions for this patient" (was "Earlier notes …") and names the person when
+  it is someone else on the same account. Owners' back links: Clinic prescriptions (/notes) and Patient reports
+  (/reports/all) go back to Home (they said Me and My health; `ak_find.OWNER_HOME`).
+- Hindi for the clinic's own screens the audit's Hindi scan found in English: recordings ("Video calls and recordings",
+  storage line, "No video calls yet."), chats ("No messages yet"), Patient reports' intro, the doctor-profile form's 4
+  hints, "Age / Sex" on the prescription, the QR code's label. The Bookings list's English lines wait (bookings rule).
+- Only reads `visit_notes` and `bookings`: **no database change**. Test: `tests/test_rxcopy.py` (62, incl. a Hindi scan
+  of the writer before and after copying, recordings, chats, patient reports and the doctor-profile form).
+
 ## Detail audits (owner 2026-12-20: compare EVERY small thing with the world's best health apps)
 Each improvement run takes the next journey not yet done, walks every screen in the fake backend tapping every button,
 and compares each small detail with 3–5 of the best apps. Mark each detail: have it / fixed (date) / ASK (needs the
@@ -1230,8 +1263,28 @@ owner; booking and appointment changes always need the owner's yes first). Journ
    - ASK: the Delivery page's out-of-date "confirmed as soon as your online payment goes through"; booking pages:
      /scans' body-part hint, /telehealth's "Choose the doctor" label, the booking and X-ray/ultrasound WhatsApp share
      texts, the browser pop-ups on /scans and /manage.
-18. The clinic's side (/manage, notes
-writer, chats, recordings, settings) · 19. Front page and public pages · 20. Doctor pages and the /doctor hub.
+18. The clinic's side: **walked 30 Dec 6:43 PM run (Cliniko, Jane, Eka Care doctor app, HealthPlix, Doctolib Pro,
+   Klin, MediRecords)** as tok-o1 (Dr. Anil), tok-o2 (Dr. Siddharth) and tok-o4 (an owner who is not a doctor), in
+   English and Hindi: Home's clinic list, /manage, the prescription writer (empty, copied, in the call), /notes, /chat,
+   /recordings, /clinic/settings, /checks, /reports/all, /doctors/anil/edit, /security, /refs, /feedback.
+   - Have: clinic list in 3 labelled groups with count chips, count tiles on /manage that jump to their group, one-tap
+     confirm, cash and lab buttons, the prescription pad on the clinic's own pad with the interaction box, the patient's
+     pre-visit form and shared reports next to the writer, writing inside the video call, typed-by note for proxy writers,
+     read-only chats for the other owners, call recordings with storage used, fingerprint lock, feedback for Chandni.
+   - Fixed 30 Dec (`ak_rxcopy.py`): no way to start from the last prescription (Cliniko, Jane, Klin, MediRecords) →
+     Copy the last prescription (same doctor, same person, readings and follow-up not copied); "Earlier notes" →
+     "Earlier prescriptions", naming another person on the account; Clinic prescriptions and Patient reports went back
+     to Me / My health → Home; Hindi for recordings, chats, patient reports, the profile form's hints, "Age / Sex".
+   - Next (small, not bookings): the writer doesn't fill the patient's age from their date of birth (only a family
+     member's age from the booking; owners can't read other patients' profiles, so it needs a small database function);
+     saved prescription templates per doctor ("BP standard", "fever child"; Jane, HealthPlix; needs a table); the
+     doctor's Home shows the owner's own Health alerts with "Talk to Dr. Anil" (also for Dr. Anil).
+   - ASK (bookings): /manage puts the "Video call alerts" and "Video calls" explanation cards above the bookings (Jane
+     and Doctolib Pro open on today's schedule); its help line still says "Check each payment in GPay, then confirm"
+     (UPI is not used); "At this time the patient calls the owners …" and the staff-email lines have no Hindi; a "today
+     at the clinic" line on the doctors' Home (ASK (g) of audit 5). AI scribe that writes the prescription from the
+     consultation's voice (Eka, Jane, Doctolib) needs the owner's yes (recording and AI on patient talk, cost).
+19. Front page and public pages · 20. Doctor pages and the /doctor hub.
 
 ## Medicine reminders that arrive with the app closed (2026-12-02, owner's complaint "reminders are not coming")
 - Before this, dose reminders only showed while the app was open, and "Turn on reminders" asked for permission but never

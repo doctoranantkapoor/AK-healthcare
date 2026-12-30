@@ -4516,3 +4516,4 @@ import ak_signin  # noqa: E402  sign-up and password emails easy to follow (2026
 import ak_account  # noqa: E402  Me: change my password; Help in groups with buttons (2026-12-29 6:43 PM, detail audit 15)
 import ak_famedit  # noqa: E402  change a family member's details (owner said yes 2026-12-28); vaccine records follow a new name
 import ak_hindi  # noqa: E402  Hindi on every screen (2026-12-30, detail audit 17): the English lines a scan of 606 screens found
+import ak_rxcopy  # noqa: E402  📋 copy the last prescription in the writer (2026-12-30 6:43 PM, detail audit 18: the clinic's side)
