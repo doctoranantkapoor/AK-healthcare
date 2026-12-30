@@ -27,7 +27,9 @@ def uid():
 
 
 def day_label(d, today):
-    return "Today" if d == today else "Yesterday" if d == today - timedelta(days=1) else d.strftime("%a %-d")
+    if d == today:
+        return "Today"
+    return "Yesterday" if d == today - timedelta(days=1) else f'<span>{d.strftime("%a")}</span> {d.day}'  # the day word alone, for Hindi
 
 
 def hm(hours):

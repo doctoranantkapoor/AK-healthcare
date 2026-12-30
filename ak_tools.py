@@ -319,7 +319,9 @@ def bmi_page():
 @A.authed
 def share_page():
     url = request.host_url.rstrip("/")
-    msg = f"I use AK Healthcare for my readings, medicine reminders and doctor visits with Dr. Anil Kapoor and Dr. Siddharth Kapoor. {url}"
+    hi = A.cur_lang() == "hi"  # the message goes to family as it is: in Hindi when the app is in Hindi (30 Dec)
+    msg = (f"रीडिंग, दवा के रिमाइंडर और डॉ. अनिल कपूर व डॉ. सिद्धार्थ कपूर से मिलने के लिए एके हेल्थकेयर ऐप देखें: {url}" if hi else
+           f"I use AK Healthcare for my readings, medicine reminders and doctor visits with Dr. Anil Kapoor and Dr. Siddharth Kapoor. {url}")
     body = (
         "<h2>Share AK Healthcare</h2><p class=\"muted\">Send the app to family and friends.</p>"
         f'<div class="card"><p class="sm">{esc(msg)}</p><div class="row">'
@@ -329,5 +331,5 @@ def share_page():
     )
     js = ("<script>(function(){var u=" + A.json.dumps(url) + ",t=" + A.json.dumps(msg) + ",s=document.getElementById('shr'),c=document.getElementById('cpy'),m=document.getElementById('shm');"
           "if(navigator.share){s.hidden=false;s.onclick=function(){navigator.share({title:'AK Healthcare',text:t,url:u}).catch(function(){});};}"
-          "c.onclick=function(){(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){m.textContent='Link copied.';}).catch(function(){m.textContent=u;});};})();</script>")
+          "c.onclick=function(){(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(function(){m.textContent=" + A.json.dumps("लिंक कॉपी हो गया।" if hi else "Link copied.") + ";}).catch(function(){m.textContent=u;});};})();</script>")
     return A.page(body, "/account", True, js)
