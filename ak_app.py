@@ -889,7 +889,7 @@ def page(body, tab=None, signed_in=False, script=""):
  '<!doctype html><html lang="en"' + (f' class="{TEXT_SIZES[text_size()][1]}"' if text_size() != "normal" else "") + '><head><meta charset="utf-8">'
  '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
  '<meta name="theme-color" content="#8E1C42">' f'<title>{esc(g.get("page_title") or "AK Healthcare")}</title>' '<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="icon" type="image/png" href="/icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="AK Health">'
- '<meta name="referrer" content="no-referrer"><meta name="description" content="AK Healthcare: your private health companion.">'
+ '<meta name="referrer" content="no-referrer">' + HEAD_META() +
  f'<link rel="stylesheet" href="/app.css?v={css_ver()}">{SPEC_RULES}</head><body>'
  f'<header class="bar"><div class="wrap"><a class="brand" href="/">{LOGO}<span>AK Healthcare<small>Private. Simple. Yours.</small></span></a>{out}</div></header>'
  f'<div class="wrap"><main>{body}{toast}</main>{foot}</div>{nav}{rem}'
@@ -901,6 +901,7 @@ def page(body, tab=None, signed_in=False, script=""):
 # (capital letter, small letter, number, symbol, example) was removed at the owner's request, as was the leaked-password check.
 PW_MIN = 6
 LINK_JS = '<script>if(location.hash.indexOf("type=recovery")>0&&location.pathname!=="/reset"){location.replace("/reset"+location.hash)}</script>'  # ak_signin widens it
+HEAD_META = lambda: '<meta name="description" content="AK Healthcare: your private health companion.">'  # ak_public adds link previews
 PW_NEEDS = f"Your password needs at least {PW_MIN} characters."
 def pw_error(pw):
  """One plain message when a new password can't be used, else ""."""
