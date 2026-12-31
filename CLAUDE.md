@@ -57,7 +57,7 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - **Test kit in `tests/`** (not deployed: `.vercelignore`): `tests/run_all.sh` starts the fake backend (`harness.py`, an
   in-memory Supabase that mirrors the SQL rules, test accounts `tok-p1/p2/o1/o1b/o2/o3/o4/s1` with example.com emails;
   o1 = Dr. Anil, o2/o3 = Dr. Siddharth's two accounts, o4 = an owner who is not a doctor) and runs `test_plus`, `test_lock`,
-  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`), `test_rxfull` (+ `rxfull_pw.js`), `test_papers`, `test_voice` (+ `voice_pw.js`), `test_famedit` (+ `famedit_pw.js`), `test_paperfix`, `test_conds`, `test_scanprep`, `test_lab`, `test_signin` (+ `signin_pw.js`), `test_account`, `test_hindi17` (+ `hindi17_pw.js`), `test_rxcopy` and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
+  `test_well`, `test_refs`, `test_owners`, `test_chatshare`, `test_member`, `test_pw`, `test_organized`, `test_store`, `test_feedback`, `test_care`, `test_world` (+ `world_pw.js` in Chromium), `test_place`, `test_lang`, `test_shops`, `test_hisimple`, `test_fees`, `test_slots` (+ `slots_pw.js`), `test_stars`, `test_alarm` (+ `alarm_pw.js`), `test_colours`, `test_clinic` (+ `clinic_hi.js`), `test_scans`, `test_come`, `test_paylater`, `test_ready` (+ `ready_pw.js`), `test_photo` (+ `photo_pw.js`), `test_bklist`, `test_bkchange`, `test_find` (+ `find_pw.js`), `test_medcal`, `test_bkcheck` (+ `bkcheck_pw.js`), `test_calltest` (+ `calltest_pw.js`), `test_vcfix` (+ `vcfix_pw.js`), `test_medtoday`, `test_pad` (+ `pad_pw.js`), `test_ownerrx`, `test_sunday` (+ `sunday_pw.js`), `test_symcheck` (+ `symcheck_pw.js`), `test_daily` (+ `daily_pw.js`), `test_chkhist` (+ `chkhist_pw.js`), `test_rxfull` (+ `rxfull_pw.js`), `test_papers`, `test_voice` (+ `voice_pw.js`), `test_famedit` (+ `famedit_pw.js`), `test_paperfix`, `test_conds`, `test_scanprep`, `test_lab`, `test_signin` (+ `signin_pw.js`), `test_account`, `test_notif` (+ `notif_pw.js`), `test_hindi17` (+ `hindi17_pw.js`), `test_rxcopy`, `test_public` and `crawl.js` (every page in Chromium; ~2,200 pages since 20 Dec, about 10 minutes, limit 900 s since 15 Dec; it was
   ~2,730 before Find anything and the back links: its waiting list holds 400 links and counts repeats, and those add many
   repeat links early. A copy without the limit and without repeats showed every page still reached) → "ALL PASSED".
   `DEMO_NAME="Riya Sharma"` renames the test patient (used for store pictures and the video).
@@ -167,6 +167,21 @@ technical jargon in progress messages (the owner could not follow "the booking r
   platform for 26 hospitals (80+ languages, conversational search), Ragav AI (guided symptom assessments). Design:
   our Me page is grouped like the NHS App's Profile; it is long because the reminders card, text size and the whole
   personal-details form sit on it (NHS App and MyChart open personal details on their own page): suggested, not built.
+  30 Dec 2:43 AM run (notifications; built: My notifications with the bell): NHS App ("Your messages" inbox, removed
+  messages can be restored; March 2026 "Tap the NHS App" campaign for push alerts; hospital reminders 7 and 3 days
+  before, push then SMS/email if not opened by 9 PM), 1800MEDICARE (Notifications tab listing each alert, push for new
+  test results), FollowMyHealth (app badges for new information, notification preferences per type), Doctolib
+  (prevention reminders also shown on its home screen and Health tab, can be turned off; SMS for booking changes),
+  athenaPatient (reviews: emails said a message was waiting but the app gave no alert), Practo (a reviewer asks for at
+  most 1–2 notifications a day). Design: NHS App's inbox (unread bold, date under each) and FollowMyHealth's badges
+  for new information; ours matches (bold + "New" + time, a gold count on the bell) and each message opens its page.
+  30 Dec 10:43 AM run (Hindi on every screen; built: `ak_hindi.py`, see below; built in a clean copy from main so the
+  notifications work, which waits for the owner's database approval, stayed out): Truemeds (English, Hindi and Marathi
+  in the app, a Hindi health library), MedBeat HealthConnect (asks patients in 6 Indian languages, gives the doctor an
+  English summary), Online Chikitsa Mitra (bilingual Hindi/English, rural e-clinics), Wysa's Hindi app for tier 2/3
+  cities, eSanjeevani (15 languages, 50 crore consultations), Apple Health's 2026 redesign (11 languages, no Hindi), the
+  NHS's community-language framework, and a JMIR 2025 review (Indian-language health apps are rare). Design: the Hindi
+  screenshots of Home, Doctor, My health, Ask AI, Me, medicines and a booking look clean; one card per screen holds up.
   30 Dec 6:43 PM run (the clinic's side; built: Copy the last prescription, `ak_rxcopy.py`, see below; again in a clean
   copy from main, so the notifications work stayed out): Cliniko ("copy previous note": the last note of the same type for
   the same patient, since 2014), Jane ("duplicate a previous chart entry", the signature is not copied; shared and
@@ -176,13 +191,14 @@ technical jargon in progress messages (the owner could not follow "the booking r
   ("select drugs from previous consultation") and MediRecords ("edit and re-prescribe"). Design: Jane and Doctolib Pro
   open the practitioner's day on today's schedule; our Bookings list puts two explanation cards (call alerts, video
   calls) above the bookings: suggested (bookings rule), not built.
-  30 Dec 10:43 AM run (Hindi on every screen; built: `ak_hindi.py`, see below; built in a clean copy from main so the
-  notifications work, which waits for the owner's database approval, stayed out): Truemeds (English, Hindi and Marathi
-  in the app, a Hindi health library), MedBeat HealthConnect (asks patients in 6 Indian languages, gives the doctor an
-  English summary), Online Chikitsa Mitra (bilingual Hindi/English, rural e-clinics), Wysa's Hindi app for tier 2/3
-  cities, eSanjeevani (15 languages, 50 crore consultations), Apple Health's 2026 redesign (11 languages, no Hindi), the
-  NHS's community-language framework, and a JMIR 2025 review (Indian-language health apps are rare). Design: the Hindi
-  screenshots of Home, Doctor, My health, Ask AI, Me, medicines and a booking look clean; one card per screen holds up.
+  31 Dec 2:43 AM run (front page and public pages; built: "How to get there" on the front page, footer links, out-of-date
+  lines, `ak_public.py`, see below; again in a clean copy from main): the NHS website's GP surgery pages (overview,
+  contact, a weekly opening-hours table, accessibility, parking, "last updated"), Google's guide for medical Business
+  Profiles (hours, wheelchair and language attributes; don't tick what doesn't apply), a 2026 audit of 20 pediatric
+  practice homepages (trust content was the weakest part; hours and contact one click from the homepage), Nopio's 2026
+  clinic-website checklist (phone, address and hours on every page), Mayo Clinic's app page (Express Care Online, lab
+  results and radiology images, messages). Design: our front page answers "what, who, how much, how" well (doctors with
+  fees, 4 steps, every feature, Call 108); it lacked "where, when, registered" on the first page: built.
   **Detail audit of EVERYTHING (owner 2026-12-20, in Hindi: "compare every small thing ... like the booking thing you
   didn't check and I had to tell you", then "not only booking, everything ... the smallest thing, everything")**: every
   run also walks one journey screen by screen in the fake backend and compares every small detail with 3–5 of the best
@@ -934,6 +950,43 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - Test: `tests/test_account.py` (54, incl. a Hindi scan of /help, the change page and the done page, every help
   button opening its page, and Show passwords in Chromium).
 
+## 🔔 My notifications (improvement run 2026-12-30 2:43 AM, detail audit 16) — `ak_notif.py`, migration `20261230090000_notifications_inbox`
+- Before, a message the app sent ("🧪 Your lab report is ready", "❌ Your booking was cancelled", "📝 Dr. … sent your
+  prescription" …) lived only on the phone's lock screen: swiped away, it was gone; a phone that never shows them
+  (iPhone without the Home Screen app, notifications off, battery saver) never saw it at all.
+- Now `ak_calls.push_to` first calls `ak_calls.KEEP` (= `ak_notif.keep`), which keeps a copy through RPC `notif_add`
+  (server secret) **even when no phone receives the push**. Kept: messages to a patient's user id, and family
+  missed-dose alerts (email + `"keep": True` in `ak_more.send_missed`). Not kept: `t` dose (medicine alarms; Today is
+  on /meds), call/stop/ring, fb, test messages, anything to "owners" or to an owner's email (doctor chats). A message
+  with the same tag replaces the older one and is unread again (like the phone). Kept 60 days, newest 200. Links must
+  start with one "/" (anything else becomes "/"). A copy that can't be kept never stops the push.
+- `/notifications` "My notifications" (Me → My account, after My bookings; back link "← Me"; search words bell,
+  inbox, नोटिफ़िकेशन …): newest first, unread bold with "New", time on the patient's clock (`A.fmt_dt`), "N new",
+  **Mark all as read**, **Remove all** (asked in the page, `A.ask`), empty state, "About these messages" (60 days, even
+  if the phone did not show them; medicine reminders are on My medicines; Turn on reminders → /account#rem-card).
+  Tapping one (`/notifications/<id>`) marks it read and opens its page; another patient's id → "That notification was
+  not found."
+- **Bell 🔔 in the header** of every signed-in page (`A.FIND_BTN` wrapped: bell, then 🔍; Home has the bell only), with
+  a small gold count of unread ones loaded after the page (`BELL_JS` appended to `A.REMIND_JS` → `GET /api/notifs/new`,
+  remembered 60 s in sessionStorage `aknn`; the list page sets it, a tap clears it), so pages are not slower. Fits a
+  360 px phone in English and Hindi. **Not on owner accounts** (`for_me()`: `g.user`, or on public pages the sign-in
+  cookie's email, no network): their messages go to "owners" and are not kept, so their bell would always be empty
+  (keeping the clinic's own messages belongs to audit 18). The header got room for it: on phones ≤400 px the round
+  buttons are 34 px and the gaps 6 px, and a long AI-translated app name (Malayalam, Russian …) shortens with "…"
+  instead of pushing the bar off the screen (the crawl found this); "AK Healthcare" / "एके हेल्थकेयर" stay whole.
+- DB `notifications` (user_id, tag unique per user, kind, title, body, url, created_at, read_at): RLS own rows; patients
+  may select, delete and update only `read_at`; no insert (only `notif_add`, SECURITY DEFINER, anon/auth execute with
+  the secret, like `push_targets`). `delete_my_account()` = the 28 Dec version + one line for notifications (checked
+  against the live function first). /export includes them; Delete my account lists "The messages kept in My
+  notifications"; Privacy: "Notifications are kept for you." The SQL was run on a local Postgres copy first (secret,
+  email lookup, bad link, unknown user, other patient, mark/remove own only, no insert, 60 days/200, delete account).
+- Hindi: `ak_notif.HI_PAIRS` (page, bell, buttons, privacy line, and the fixed message titles such as "🧪 Your lab
+  report is ready"). **A message's own changing words (names, medicines, times) stay English for Hindi users** (pushes
+  are made in English; storing the patient's language would need a column): next step.
+- Harness: `_rec_push` also calls `C.KEEP`; fake table `notifications` and RPC `notif_add` with the same rules.
+- Test: `tests/test_notif.py` (57, incl. `notif_pw.js` in Chromium at 360 px: the count on Home and /meds, header fits
+  in English and Hindi, tap → page opens and the count goes down; and a Hindi scan).
+
 ## Hindi on every screen (improvement run 2026-12-30 10:43 AM, detail audit 17) — `ak_hindi.py`
 - A Playwright scan opened all 606 screens in Hindi (visitor, two patients, a doctor, reception, an owner) and listed the
   text still in English. Fixed for patients (not the booking pages, not the clinic's own tools):
@@ -989,6 +1042,22 @@ technical jargon in progress messages (the owner could not follow "the booking r
   hints, "Age / Sex" on the prescription, the QR code's label. The Bookings list's English lines wait (bookings rule).
 - Only reads `visit_notes` and `bookings`: **no database change**. Test: `tests/test_rxcopy.py` (62, incl. a Hindi scan
   of the writer before and after copying, recordings, chats, patient reports and the doctor-profile form).
+
+## Front page: where, when, registered (improvement run 2026-12-31 2:43 AM, detail audit 19) — `ak_public.py`
+- The front page's "At Kapoor Clinic" section has **How to get there** (`find_card()`, `#findus`) after the four tiles:
+  the clinic's name and address, `ak_slots.TIMES_LINE` (the booking days and times, "Closed on Sunday", the same line as
+  /clinic and the doctor pages) and **Registered clinic RMEE2108430**. It shows booking times, not opening hours: the
+  dental pad's visiting hours (9–3, 5–8) differ, so "open now" is not shown until the owner confirms the clinic's hours.
+- The footer of every page links **Our doctors** (/doctors) and **Our clinic** (/clinic) after About us (`A.FOOT_LINKS`).
+- Out-of-date lines fixed: the front page's "Patients outside India" now says the international video call is with
+  Dr. Anil Kapoor or Dr. Siddharth Kapoor (both since 13 Dec); /about's "What you can do" says "book clinic visits and video
+  calls with our doctors" (it said "book and pay ... online"; /about was in the owner's 15 Dec list of pages to reword).
+- Hindi: "What is AK Healthcare?" = "एके हेल्थकेयर क्या है?" (`ak_front.FRONT_HI`); the Terms payment line's page names
+  are Hindi (प्राइसिंग पेज, रिफ़ंड और कैंसिलेशन पॉलिसी, फ़ीडबैक पेज; `ak_paylater.HI_PAIRS`).
+- Left for the owner (payments and policy pages, see audit 19): /delivery, /abroad, /privacy and /refunds still describe
+  paying online in the app (Cashfree); patients abroad can't pay an Indian UPI QR code.
+- No database change. Test: `tests/test_public.py` (27, incl. a Hindi scan of /, /about, /terms and /clinic);
+  `test_world` allows the registration number on the Hindi front page.
 
 ## Detail audits (owner 2026-12-20: compare EVERY small thing with the world's best health apps)
 Each improvement run takes the next journey not yet done, walks every screen in the fake backend tapping every button,
@@ -1245,8 +1314,25 @@ owner; booking and appointment changes always need the owner's yes first). Journ
      box of its own (Find anything already finds every question).
    - ASK: change the sign-in email (Supabase sends a confirm link to the new address; NHS App has it); Flo-style
      "anonymous mode" is not possible for a clinic app (bookings need a name), so not suggested.
-16. Notifications: **walked 30 Dec 2:43 AM run**; "My notifications" (an inbox + a bell) was built and tested but
-   waits for the owner's approval of its new database table, so it is not on main yet.
+16. Notifications: **walked 30 Dec 2:43 AM run (NHS App, 1800MEDICARE, FollowMyHealth, Doctolib, athenaPatient,
+   Practo reviews)**: every push the app sends (`ak_calls.push_to` and its 26 callers), the reminders card, the test
+   notification, the medicine alarm, as tok-p1 and tok-p2 in English and Hindi.
+   - Have: medicine push at the minute + "did you take it?" 30 minutes later with ✓ Taken, full-screen alarm with the
+     patient's name, booking reminders (day before, hour before, 10 minutes before, at the time), running low, family
+     missed-dose alerts, follow-up due, rate asks only 9 AM–9 PM on the patient's clock, pushes both ways when a booking
+     changes, lab report and prescription pushes, test notification, daily re-subscribe, the iPhone Home Screen note,
+     tags so a repeat replaces the older message. Quiet hours: visit reminders fall in clinic hours, follow-ups and
+     running low from 9 AM; only medicine pushes (the patient's own times) and family missed-dose alerts (60–75 minutes
+     after a late dose; Medisafe's Medfriend does the same) can come at night.
+   - Fixed 30 Dec (`ak_notif.py`): no place to read a message again (NHS App "Your messages", 1800MEDICARE Notifications
+     tab) → My notifications; no sign of new messages inside the app (FollowMyHealth badges) → the bell with a count;
+     a message was lost when no phone got it → kept anyway.
+   - Next (small, not bookings): a message's own words are English for Hindi users (needs the patient's language saved
+     with the account); /notifications has no per-message remove (only Remove all); the NHS App keeps removed messages
+     restorable.
+   - ASK: an SMS or email when a booking message is not opened (the NHS App falls back to SMS/email by 9 PM; needs an
+     SMS service and money); choose which kinds of messages to get (MyChart, FollowMyHealth; turning off booking
+     reminders is a bookings change).
 17. Hindi on every screen: **walked 30 Dec 10:43 AM run (Truemeds, MedBeat, Online Chikitsa Mitra, Wysa Hindi,
    eSanjeevani, Apple Health, NHS)**: a scan of all 606 screens in Hindi as a visitor, two patients, a doctor, reception
    and an owner, plus Hindi screenshots of the main pages.
@@ -1284,7 +1370,30 @@ owner; booking and appointment changes always need the owner's yes first). Journ
      (UPI is not used); "At this time the patient calls the owners …" and the staff-email lines have no Hindi; a "today
      at the clinic" line on the doctors' Home (ASK (g) of audit 5). AI scribe that writes the prescription from the
      consultation's voice (Eka, Jane, Doctolib) needs the owner's yes (recording and AI on patient talk, cost).
-19. Front page and public pages · 20. Doctor pages and the /doctor hub.
+19. Front page and public pages: **walked 31 Dec 2:43 AM run (NHS website GP surgery pages, Google's medical Business
+   Profile guide, a 2026 audit of 20 pediatric practice homepages, Nopio's 2026 clinic-website checklist, Mayo Clinic's
+   app page)** as a visitor in English and Hindi at 390 px: /, /about, /pricing, /contact, /clinic, /doctors,
+   /doctors/anil, /help, /install, /refunds, /delivery, /terms, /privacy, /abroad, /articles, /aftercare, /scans, /login.
+   - Have: hero with two buttons and both doctors' photos, trust chips (free, private, no ads, Hindi), both doctors with
+     fees and Book, the four clinic tiles, 4 steps, every feature, latest articles, Call 108, AI note; /pricing with every
+     fee and how to pay; /contact and /about with the clinic, registration and HFR; doctor pages with registration,
+     FAQs, map and Share; Refunds, Terms, Privacy in plain words; install steps per phone; every page in Hindi.
+   - Fixed 31 Dec (`ak_public.py`): the front page had no address, days or registration (NHS pages, Google and the
+     pediatric audit put "where, when, can I trust you" first) → How to get there; the footer had no doctors or clinic
+     link → Our doctors, Our clinic; "International video call with Dr. Anil Kapoor" → both doctors; /about's "book and
+     pay ... online" → "book clinic visits and video calls with our doctors"; Hindi brand on "What is AK Healthcare?" and
+     Hindi page names in the Terms payment line.
+   - Next (small, not bookings): Dr. Anil's front-page card says "Doctor" (his pad says Consulting Physician); the
+     signed-out header has no Doctors link (only the footer); /help has no search box (Find anything is for signed-in
+     users only).
+   - ASK (payments and policy pages): /delivery says "confirmed as soon as your online payment goes through" and "A video
+     consultation with Dr. Anil Kapoor"; /abroad says "You book and pay in the app" and "by card, UPI or net banking";
+     /privacy says card and UPI details are handled by Cashfree; /refunds says payments are processed by Cashfree. Since
+     15 Dec clinic visits are cash and video calls are paid by a UPI QR code on WhatsApp. **Patients abroad usually can't
+     pay an Indian UPI QR code**: the owner must choose how they pay (Cashfree link, card, PayPal, …).
+   - Owner action: the clinic's real opening hours (the dental pad says 9–3 and 5–8; the app's booking times are 11–1 and
+     3–5), clinic photos, a clinic phone number, and facilities (wheelchair access, parking) like the NHS pages list.
+20. Doctor pages and the /doctor hub.
 
 ## Medicine reminders that arrive with the app closed (2026-12-02, owner's complaint "reminders are not coming")
 - Before this, dose reminders only showed while the app was open, and "Turn on reminders" asked for permission but never
@@ -1313,7 +1422,7 @@ owner; booking and appointment changes always need the owner's yes first). Journ
   app closed), so `reminder_card` has "🚨 Alarm sound for medicine reminders": Try the alarm (`/meds/alarm?test=1`),
   Download the alarm sound (`public/sounds/ak-medicine-alarm.mp3`, made by `scripts/make_alarm_sound.py`, 6 s) and 4
   Android steps to set it as the site's notification sound; iPhone can't. `/push/test` sends a test in the same style.
-  Test: `tests/test_alarm.py` (65 incl. `alarm_pw.js`).
+  Test: `tests/test_alarm.py` (68 incl. `alarm_pw.js`). The Hindi guide videos show this alarm screen in the medicines step.
 - **Times always ask AM or PM**: `time_rows()`/`picked_times()` (hour + minutes + AM/PM selects, plus Morning/Afternoon/
   Evening/Night quick picks); times are shown as `t12()` ("8:00 PM"); each medicine has *Change name, dose or times*
   (`/meds/<id>/edit`). Every `datetime-local` box gets a "You picked: Wed 2 Dec, 5:30 PM" line (`WHEN_JS`).

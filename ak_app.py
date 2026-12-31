@@ -737,7 +737,7 @@ CLINIC_CARD = (f'<b>{CLINIC_NAME}</b><br><span>{CLINIC_ADDR}</span><br>'
                f'<span>Clinic registration</span> <span class="mono">{CLINIC_REG}</span><br>'
                f'<span>ABDM facility ID (HFR)</span> <span class="mono">{CLINIC_HFR}</span>')
 CONTACT_HOW = 'sign in and send us a message from the <a class="link" href="/feedback">Feedback page</a>'
-FOOT_LINKS = ('<a href="/">Home</a><a href="/about">About us</a><a href="/pricing">Pricing</a><a href="/contact">Contact us</a>'
+FOOT_LINKS = ('<a href="/">Home</a><a href="/about">About us</a><a href="/doctors">Our doctors</a><a href="/clinic">Our clinic</a><a href="/pricing">Pricing</a><a href="/contact">Contact us</a>'
  '<a href="/privacy">Privacy policy</a><a href="/terms">Terms &amp; conditions</a><a href="/refunds">Refund &amp; cancellation</a>'
  '<a href="/delivery">Shipping &amp; delivery</a><a href="/help">Help</a><a href="/install">Install the app</a>')
 LEGAL_LINE = f'<div style="flex-basis:100%;text-align:center">AK Healthcare is operated by <b>{LEGAL_NAME}</b></div>'
@@ -1421,9 +1421,10 @@ def picked_times(f):
    return None, "That time is not valid."
   out.add(f"{h % 12 + (12 if ap == 'PM' else 0):02d}:{m:02d}")
  return sorted(out), None
+ALARM_APP_CARD = lambda: ""  # ak_alarmapp: the Android app's loud alarm (shown in the app, or when the patient has alarm phones)
 def reminder_card(title, text):
  """Turn on push alerts for this phone (reminders arrive even when the app is closed), and send a test."""
- return (f'<div class="card" id="rem-card"><h3>{title}</h3><div class="muted sm">{text}</div>'
+ return (f'<div class="card" id="rem-card"><h3>{title}</h3><div class="muted sm">{text}</div>' + ALARM_APP_CARD() +
  '<div class="row"><button class="btn" id="push-btn" type="button">Turn on reminders on this phone</button></div>'
  '<div class="sm" id="push-msg"></div>'
  '<form method="post" action="/push/test" class="inline"><button class="btn ghost sm">Send me a test notification</button></form>'
@@ -1963,6 +1964,7 @@ def me_groups(place="", cards=True):
  return [
   ("My account", (
    ("/visits", ak_home.I_CAL, "My bookings", "Your appointments, past and upcoming"),
+   ("/notifications", "M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0", "My notifications", "Messages from the clinic, kept for 60 days"),  # ak_notif (2026-12-30)
    ("/payments", I_RUPEE, "Payments and receipts", "Every payment, with a receipt to download"),
    ("/family", ak_home.I_TEAM, "My family", "Book for your children, parents or partner"),
    ("/my-place?next=/account", ak_home.I_GLOBE, "Where I live", place or "Your country, state, city and address"),
@@ -2261,9 +2263,11 @@ def privacy():
  ("A real doctor can check AI answers.", "If you tap Ask the doctor to check, your question and the AI answer are sent to Dr. Anil Kapoor or Dr. Siddharth Kapoor, and only that doctor can read them and reply."),
  ("Teeth photos stay private.", "Teeth photos are sent to an outside AI service that the app uses to look at. They are saved only if you send them to Dr. Siddharth Kapoor, in a private folder that only you and he can open."),
  ("Saved health checks are private.", "When Save is ticked on the Smart health check, the result is kept under your account so you can read it again. Only you can see it, and you can delete it at any time."),
+ ("Notifications are kept for you.", "Messages the app sends you, like a new prescription or a change to your booking, are also kept under your account for 60 days so you can read them again. Only you can see them. Medicine-time alarms are not kept."),
  ("Video calls run inside this app.", "Your phone connects directly to the doctor's phone. No phone numbers or call links are shared. To connect the call, your phone briefly contacts a Google connection server."),
  ("Video consultations are recorded.", "Every video consultation is recorded for your medical record. Only the clinic owners can watch a recording, and it is kept until they delete it."),
  ("Your doctor may ask another doctor to join.", "During a video consultation your doctor can invite another doctor to help with your care. Every video consultation lasts 10 minutes, and only the doctor can end it."),
+ ("The Android app can ring a loud alarm by itself.", "If you turn on the loud alarm in the AK Healthcare Android app, the app keeps the names and times of your medicines on your phone so it can ring on time, even without internet. Only a private key for that phone is saved with us, and you can remove the phone on the Medicines page."),
  ("Feedback is read by the app owner.", "A message you send on the Feedback page is saved with your name so we can fix problems and reply."),
  ("Reports are private and you choose who sees them.", "X-rays, ultrasounds and test reports you add are stored under your account in a private folder. Only you can open them. If you leave the box ticked, the doctors at AK Healthcare can also read the report and write a note on it. Untick it to keep a report only to yourself. A report is sent to an outside AI service that the app uses only when you pick it in the AI helper."),
  ("Bookings are kept private.", "When you book, your name, the time and the payment ID are saved so we can confirm your payment. Card and UPI details are handled by Cashfree and never reach this app. Other patients cannot see your bookings."),
@@ -3703,7 +3707,7 @@ def about_page():
   ("Who we are", f"AK Healthcare is a personal health app and online doctor booking service, operated by <b>{LEGAL_NAME}</b>."),
   ("Our doctors", 'Dr. Anil Kapoor and Dr. Siddharth Kapoor, our dentist, see patients at the clinic and by video call.<br><a class="link" href="/doctors">Meet our doctors</a>'),
   ("Our clinic", ak_clinic.ABOUT_CLINIC),
-  ("What you can do", "Keep your blood pressure, sugar and other readings, get medicine reminders, store your reports, ask our AI helper general health questions, and book and pay for doctor appointments and video calls online."),
+  ("What you can do", "Keep your blood pressure, sugar and other readings, get medicine reminders, store your reports, ask our AI helper general health questions, and book clinic visits and video calls with our doctors."),
   ("What it costs", 'Using the app is free. You pay only for the doctor consultations you book. See <a class="link" href="/pricing">Pricing</a>.'),
   ("Contact", 'See our <a class="link" href="/contact">Contact us</a> page.'),
  ])
@@ -3859,6 +3863,9 @@ def send_dose_reminders():
             else (f"💊 {first}, medicine time · दवा का समय" if first else "💊 Medicine time · दवा का समय"),
    "body": body + (" · Tap ✓ Taken once you have." if again else " · Tap to stop the alarm."),
   }, ttl=1800)
+ if due:  # a patient whose Android app rings its own loud alarm gets no second ring at the dose time (ak_alarmapp)
+  live = ak_alarmapp.live_users()
+  due = [d for d in due if d.get("kind") == "again" or d.get("user") not in live]
  if not due:
   return 0
  with ThreadPoolExecutor(min(8, len(due))) as ex:
@@ -4494,6 +4501,7 @@ import ak_voice  # noqa: E402  Ask AI's loud, slow voice (owner 2026-12-28)
 import ak_papers  # noqa: E402  papers saved in My reports by themselves, named, dated, typed on a pad, no duplicates (2026-12-28)
 import ak_symcheck  # noqa: E402  health check for a family member, Call 108 first on an emergency result, the body map in Hindi
 import ak_shops  # noqa: E402  find a medicine shop anywhere: Google map, the way there, open or closed, minutes by car/bike/walk/run
+import ak_alarmapp  # noqa: E402  the Android app's loud medicine alarm: rings and opens by itself, even over other apps
 import ak_clinic  # noqa: E402  /clinic: what Kapoor Clinic has (check-ups, teeth, X-ray, ultrasound) and the way there
 import ak_scans  # noqa: E402  /scans: book an X-ray or ultrasound time at the clinic, pay there; the clinic confirms on /manage
 import ak_lab  # noqa: E402  🧪 Write lab report on /manage: straight into the patient's My reports (owner 2026-12-29)
@@ -4515,5 +4523,7 @@ import ak_daily  # noqa: E402  daily trackers (2026-12-28): "Delete this …?" a
 import ak_signin  # noqa: E402  sign-up and password emails easy to follow (2026-12-29): confirmed/expired links, send again, place kept
 import ak_account  # noqa: E402  Me: change my password; Help in groups with buttons (2026-12-29 6:43 PM, detail audit 15)
 import ak_famedit  # noqa: E402  change a family member's details (owner said yes 2026-12-28); vaccine records follow a new name
+import ak_notif  # noqa: E402  🔔 My notifications (2026-12-30, detail audit 16): every message to a patient also kept in the app for 60 days
 import ak_hindi  # noqa: E402  Hindi on every screen (2026-12-30, detail audit 17): the English lines a scan of 606 screens found
 import ak_rxcopy  # noqa: E402  📋 copy the last prescription in the writer (2026-12-30 6:43 PM, detail audit 18: the clinic's side)
+import ak_public  # noqa: E402  front page: where, when, registered; footer links; out-of-date public lines (2026-12-31, detail audit 19)

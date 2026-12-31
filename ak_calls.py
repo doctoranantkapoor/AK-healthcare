@@ -98,8 +98,13 @@ def push_send(sub, data, ttl=60):
         return False
 
 
+KEEP = None  # ak_notif: keeps a copy of a patient's message in My notifications (even when no phone gets it)
+
+
 def push_to(who, data, ttl=60):
     """Send a notification to 'owners' or to one user id. Returns how many devices accepted it."""
+    if KEEP:
+        KEEP(who, data)
     if not (server_secret() and VAPID_PUBLIC and VAPID_PRIVATE):
         return 0
     try:

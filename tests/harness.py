@@ -300,6 +300,20 @@ def rpc(fn, a, u):
         hit = [r for r in S["reports"] if r["id"] == a.get("p_report") and r["user_id"] == (u or {}).get("id")]
         for r in hit: r.update(rx_data=a["p_data"], pad=a["p_pad"])
         S.setdefault("rx_puts", []).append(a.get("p_report")); return bool(hit)
+    if fn == "notif_add":  # like the SQL (20261230090000): the server secret; a user id or a family member's email; same tag replaces
+        if a.get("p_secret") != A_SECRET(): return {"_err": "not allowed"}
+        who = str(a.get("p_who") or "")
+        tgt = next((x for x in USERS.values() if x["id"] == who or ("@" in who and x["email"].lower() == who.lower())), None)
+        if not tgt: return False
+        rows = S.setdefault("tbl", {}).setdefault("notifications", [])
+        url = a.get("p_url") or "/"
+        url = url if url.startswith("/") and not url.startswith("//") else "/"
+        for r in [r for r in rows if r["user_id"] == tgt["id"] and r["tag"] == a.get("p_tag")]: rows.remove(r)
+        S["nid"] = S.get("nid", 0) + 1
+        rows.append({"id": 9000 + S["nid"], "user_id": tgt["id"], "tag": a["p_tag"][:80], "kind": a.get("p_kind") or "remind",
+                     "title": a["p_title"][:200], "body": (a.get("p_body") or "")[:600], "url": url[:300],
+                     "created_at": NOW().isoformat(), "read_at": None})  # ties: the newest id first
+        return True
     if fn == "clinic_lab_put":  # like the SQL (migration 20261229120000): owners only, a confirmed booking, checked input
         if not OWN(u): return {"_err": "Only the clinic can send a lab report"}
         bk = S["bookings"].get(a.get("p_booking"))
@@ -343,6 +357,18 @@ def rpc(fn, a, u):
     if fn in ("due_refills", "due_missed", "due_visit_reminders", "due_followups", "due_rate_asks"):
         return S.get("fake_" + fn, [])
     uid = u["id"] if u else None
+    if fn == "alarm_new":  # like the SQL: signed-in patient only; a 64-hex key, only its hash kept; the newest 5 phones
+        if not u: return {"_err": "Please sign in first."}
+        import secrets as _s, hashlib as _h
+        tok = _s.token_hex(32); D = S.setdefault("tbl", {}).setdefault("alarm_devices", [])
+        D.append({"id": max([r["id"] for r in D] or [0]) + 1, "user_id": uid, "token_hash": _h.sha256(tok.encode()).hexdigest(),
+                  "label": (a.get("p_label") or "").strip()[:60] or None, "made_at": NOW().isoformat(), "seen_at": None})
+        for r in sorted([r for r in D if r["user_id"] == uid], key=lambda r: (r["made_at"], r["id"]), reverse=True)[5:]: D.remove(r)
+        S.setdefault("alarm_tokens", []).append(tok)
+        return tok
+    if fn == "alarm_live":  # like the SQL: the server secret only; patients whose phone checked in lately
+        if a.get("p_secret") != A_SECRET(): return {"_err": "not allowed"}
+        return sorted({r["user_id"] for r in S.setdefault("tbl", {}).get("alarm_devices", []) if r.get("seen_at")})
     if fn == "delete_my_account":  # like the SQL: owners refused; the sign-in stops working
         if not u or u["email"] in A.OWNER_EMAILS: return {"_err": "owner accounts cannot be deleted here"}
         S.setdefault("deleted", []).append(uid)
@@ -639,6 +665,15 @@ def fake_table(T, method, params, body, u):
                     if m["id"] == r["medicine_id"] and m["user_id"] == uid and m.get("stock") is not None: m["stock"] = min(m["stock"] + 1, 10000)
             return R([])
     deny = R({"message": "new row violates row-level security policy"}, 403)
+    if T == "alarm_devices":  # mirrors the SQL: own rows only; the hash and owner columns are not granted; no insert/update
+        sel = (params.get("select") or "*").split(",")
+        if method == "GET":
+            if "*" in sel or set(sel) - {"id", "label", "made_at", "seen_at"}: return R({"message": "permission denied for table alarm_devices"}, 403)
+            return R([{k: r.get(k) for k in sel} for r in _match([r for r in rows if r["user_id"] == uid], params)])
+        if method == "DELETE":
+            for r in _match([r for r in rows if r["user_id"] == uid], params): rows.remove(r)
+            return R([])
+        return R({"message": "permission denied for table alarm_devices"}, 403)
     if T == "med_buddies":
         me = u["email"].lower()
         mine = [r for r in rows if r["user_id"] == uid or r["buddy_email"] == me]
@@ -730,6 +765,27 @@ def fake_table(T, method, params, body, u):
             for r in _match(mine, params): rows.remove(r)
             return R([])
         return R({"message": "permission denied for table health_checks"}, 403)
+    if T == "notifications":  # mirrors 20261230090000: own rows; read, mark as read (read_at only), remove; only notif_add inserts
+        mine = [r for r in rows if r["user_id"] == uid]
+        def pick(ps):
+            out = mine
+            for k, v in ps.items():
+                v = str(v)
+                if k in ("select", "order", "limit"): continue
+                if v == "is.null": out = [r for r in out if r.get(k) is None]
+                elif v.startswith("eq."): out = [r for r in out if str(r.get(k)) == v[3:]]
+                elif v.startswith("gt."): out = [r for r in out if int(r.get(k) or 0) > int(v[3:])]
+            return sorted(out, key=lambda r: (r["created_at"], r["id"]), reverse=True)[:int(ps.get("limit", 1000))]
+        if method == "GET": return R(pick(params))
+        if method == "PATCH":
+            if set(body or {}) - {"read_at"}: return R({"message": "permission denied for table notifications"}, 403)
+            hit = pick(params)
+            for r in hit: r.update(body)
+            return R([{"url": r["url"]} for r in hit])
+        if method == "DELETE":
+            for r in pick(params): rows.remove(r)
+            return R([])
+        return R({"message": "permission denied for table notifications"}, 403)
     if T == "pulse_logs":  # the daily check-in (own rows, one a day); seeded for past days by /fake/pulse
         mine = [r for r in rows if r["user_id"] == uid]
         if method == "GET": return R(_match(mine, params))
@@ -1057,7 +1113,8 @@ def fake_http(method, path, token=None, **kw):
             return R([])
     T = path.split("/rest/v1/")[1].split("?")[0] if path.startswith("/rest/v1/") else ""
     if T in ("visit_notes", "visit_intake", "visit_ratings", "family_members", "medicine_logs", "profiles", "med_buddies", "visit_arrivals", "visit_confirms",
-             "water_logs", "cycle_logs", "vaccinations", "feedback", "insurance_policies", "mind_checks", "food_logs", "sleep_logs", "activity_logs", "health_checks", "pulse_logs") or (T == "medicines" and method == "PATCH"):
+             "water_logs", "cycle_logs", "vaccinations", "feedback", "insurance_policies", "mind_checks", "food_logs", "sleep_logs", "activity_logs",
+             "alarm_devices", "health_checks", "pulse_logs", "notifications") or (T == "medicines" and method == "PATCH"):
         res = fake_table(T, method, kw.get("params") or {}, json.loads(body) if body else None, u)
         return res
     if path.startswith("/rest/v1/medicines") and method == "POST":
@@ -1424,6 +1481,17 @@ def fake_audio(p):
     return Response(S["audio"][p], mimetype="audio/webm")
 
 
+@A.app.post("/fake/alarm_seen")
+def fake_alarm_seen():  # tests: the patient's alarm phones check in (as the Android app does every hour)
+    for r in S.setdefault("tbl", {}).get("alarm_devices", []): r["seen_at"] = NOW().isoformat()
+    return {"ok": True}
+
+
+@A.app.get("/fake/alarm_tokens")
+def fake_alarm_tokens():
+    return json.dumps(S.get("alarm_tokens", []))
+
+
 @A.app.post("/fake/sign")
 def fake_sign():
     """Tests only: the server's signature for an AI answer, so a test can send a real doctor check."""
@@ -1480,7 +1548,9 @@ if os.environ.get("NEWF"):
     import ak_more as _M, ak_visit as _V, ak_checks as _K
 
     def _rec_push(who, data, ttl=60):
-        PUSHES.append(dict(data, who=str(who))); return 1
+        PUSHES.append(dict(data, who=str(who)))
+        if C.KEEP: C.KEEP(who, data)  # ak_notif keeps a copy, as the real push_to does
+        return 1
     for _mod in (_M, _V, CH, _K, A):
         _mod.push_to = _rec_push
 

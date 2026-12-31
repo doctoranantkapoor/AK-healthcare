@@ -221,7 +221,7 @@ def send_missed():
         sent += push_to(it["buddy"], {"t": "remind", "tag": f"missed-{abs(hash((who, name, slot))) % 10 ** 8}",
                                       "title": f"⚠️ {who} may have missed a medicine",
                                       "body": f"{name} ({A.t12(slot)}) is not ticked as taken yet. You may want to check on them.",
-                                      "url": "/buddies"}, ttl=3600)
+                                      "url": "/buddies", "keep": True}, ttl=3600)  # kept in the family member's My notifications
     return sent
 
 
