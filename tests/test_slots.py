@@ -202,7 +202,7 @@ check("doctor page: the doctor's own times", d and d["docs"] == {"anil": "Dr. An
 check("doctor page: video and clinic buttons after a time is tapped", 'class="sp-go" hidden' in h and 'data-base="/telehealth?doc=anil#book"' in h
       and 'data-base="/visits?service=anil#book"' in h, re.findall(r'data-base="[^"]+"', h))
 check("doctor page: both fees on top", "Video call" in t and "₹1,500" in t and "Clinic visit" in t and "₹1,000" in t)
-check("doctor page: free chat days, prescription, clinic and map", "Free chat for 7 days after your visit" in t and "Prescription in the app" in t
+check("doctor page: free chat days, prescription, clinic and map", "Free chat for 7 days after your visit" in t and "Your prescription in the app" in t
       and ak_app.CLINIC_ADDR in t and "google.com/maps/search" in h)
 check("doctor page: questions answered", all(q in t for q in ("How do I book this doctor?", "How does the video call work?", "Where is the clinic?",
                                                                  "Can I change or cancel my booking?", "What if it is an emergency?")))

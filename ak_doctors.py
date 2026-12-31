@@ -294,7 +294,7 @@ def doctor_profile(key):
         ("📹", "Video call inside this app", "10 minutes, from your phone or computer. No WhatsApp or phone line needed."),
         ("🏥", "Clinic visit", f"{A.CLINIC_NAME}, Palia Kalan."),
         ("💬", f"Free chat for {ak_chat.SEND_DAYS} days after your visit", "Write or send a voice message to the doctor."),
-        ("📄", "Prescription in the app", "The doctor's notes and medicines, with reminders for each dose."),
+        ("📄", "Your prescription in the app", "Its medicines go into My medicines by themselves, with a reminder for each dose."),
     )
     book_card = (
         '<div class="card dbook" id="times"><h3>Book a time</h3>'

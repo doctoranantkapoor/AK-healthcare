@@ -199,6 +199,15 @@ technical jargon in progress messages (the owner could not follow "the booking r
   clinic-website checklist (phone, address and hours on every page), Mayo Clinic's app page (Express Care Online, lab
   results and radiology images, messages). Design: our front page answers "what, who, how much, how" well (doctors with
   fees, 4 steps, every feature, Call 108); it lacked "where, when, registered" on the first page: built.
+  31 Dec 10:43 AM run (doctor pages and the /doctor hub; built: link previews, the prescription line, see "Link previews"
+  below; built on top of the 2:43 AM work, which was not live yet): Zocdoc's doctor-bio guide (name and credentials,
+  conditions treated, care approach, education, languages near the top, a clear next step to book), Practo (verified
+  listing, "Patient Stories" from people who had an appointment, fee, experience, languages, free times), Doctolib
+  (spoken languages, biography and history, photos of the practice, card or cash before you go), Apollo's doctor
+  listings (experience, qualifications, languages, consultation hours, virtual or clinic), Mayo Clinic's directory
+  ("Areas of focus" under each doctor). Design: our doctor page leads with photo, fees, next free time and the time
+  picker (like Zocdoc and Practo), then registration, areas, clinic, FAQs; when shared on WhatsApp it showed a bare
+  "AK Healthcare" box with no photo (Zocdoc and Practo profiles show the doctor): built.
   **Detail audit of EVERYTHING (owner 2026-12-20, in Hindi: "compare every small thing ... like the booking thing you
   didn't check and I had to tell you", then "not only booking, everything ... the smallest thing, everything")**: every
   run also walks one journey screen by screen in the fake backend and compares every small detail with 3–5 of the best
@@ -1059,6 +1068,23 @@ technical jargon in progress messages (the owner could not follow "the booking r
 - No database change. Test: `tests/test_public.py` (27, incl. a Hindi scan of /, /about, /terms and /clinic);
   `test_world` allows the registration number on the Hindi front page.
 
+## Link previews and the doctor page (improvement run 2026-12-31 10:43 AM, detail audit 20) — `ak_public.py`
+- **Link previews** (Open Graph): `A.HEAD_META` (a hook in `page()`, default = the old one-line description) is
+  `ak_public.head_meta()`. The front page, /doctors, /clinic and /doctors/anil|sid get their own description, og:title,
+  og:description, og:image, og:url, a `summary` card and a canonical address on https://akhealthcare.site (`PREVIEWS`;
+  doctor pages from `_doctor()`): a doctor's page uses the doctor's photo (`ak_doctors.photo`, 480×480) and the real
+  qualifications from `doctor_profiles` ("Dr. Anil Kapoor, MBBS, MD (Medicine), Lucknow. Video call or clinic visit at
+  Kapoor Clinic, Palia Kalan. See free times and book in the AK Healthcare app."; the role word when empty), the others
+  the app icon. So "Share this doctor", "Share the clinic" and links sent on WhatsApp show the doctor's photo and a
+  line (WhatsApp makes the preview on the sender's phone, so Vercel's bot check doesn't matter). Every other page keeps
+  only the plain description: nothing private ever goes into a preview, and no phone number.
+- The doctor page's "what you get" line said "The doctor's notes and medicines" (renamed to prescription on 21 Dec):
+  now **"Your prescription in the app · Its medicines go into My medicines by themselves, with a reminder for each
+  dose."** (true since 28 Dec: `visit_notes_to_app` adds them, "For <name>" for a family member). Hindi in
+  `ak_public.HI_PAIRS`.
+- No database change. Test: `tests/test_public.py` (now 59: previews on 5 pages, none on /about, /meds, a booking,
+  404 and the edit page; real qualifications; the new line; Hindi scan of the doctor pages).
+
 ## Detail audits (owner 2026-12-20: compare EVERY small thing with the world's best health apps)
 Each improvement run takes the next journey not yet done, walks every screen in the fake backend tapping every button,
 and compares each small detail with 3–5 of the best apps. Mark each detail: have it / fixed (date) / ASK (needs the
@@ -1393,7 +1419,26 @@ owner; booking and appointment changes always need the owner's yes first). Journ
      pay an Indian UPI QR code**: the owner must choose how they pay (Cashfree link, card, PayPal, …).
    - Owner action: the clinic's real opening hours (the dental pad says 9–3 and 5–8; the app's booking times are 11–1 and
      3–5), clinic photos, a clinic phone number, and facilities (wheelchair access, parking) like the NHS pages list.
-20. Doctor pages and the /doctor hub.
+20. Doctor pages and the /doctor hub: **walked 31 Dec 10:43 AM run (Zocdoc bio guide, Practo, Doctolib, Apollo, Mayo
+   Clinic)** as a visitor and tok-p1 in English and Hindi at 390 px: /doctor (problem chips, the Book card, the 4 groups),
+   /doctors, /doctors/anil, /doctors/sid, and the live /doctors/anil.
+   - Have: photo, fees for both kinds of visit, next free time, the tap-a-time picker on the page, stars from the first
+     real rating, "What patients say" only after an owner shows real comments (Practo's Patient Stories idea), real
+     qualifications and registration with HPR ID, areas of care from the pads, "Book this doctor for" chips, clinic
+     address, Google Maps, Share, booking days, 6 FAQs, Call 108; symptom-first chips on /doctor; Hindi scan clean.
+   - Fixed 31 Dec (`ak_public.py`): a shared doctor or clinic link had no preview (Zocdoc and Practo show the doctor's
+     photo and name) → link previews; "The doctor's notes and medicines" → "Your prescription in the app · Its medicines
+     go into My medicines by themselves".
+   - Owner action: **languages spoken** and **years of experience** are empty for both doctors (Zocdoc puts languages
+     near the top; Practo, Apollo and Doctolib show both). Only the doctors can say (`/doctors/<key>/edit`, owners);
+     never fill them in for them.
+   - Next (small, not bookings): Dr. Anil's role word is "Doctor" (his pad says Consulting Physician; plain "Doctor" is
+     easier for patients, so ask before changing); photos of the clinic (Doctolib shows the practice); the signed-out
+     header has no Doctors or Sign in link.
+   - ASK (bookings): the FAQ "Can I change or cancel my booking?" doesn't say that a clinic visit is paid in cash (so there
+     is nothing to refund); Doctolib says "card or cash" on the profile before booking.
+21. Installing the app, offline use and slow networks: /install, the service worker, what a patient sees without
+   internet.
 
 ## Medicine reminders that arrive with the app closed (2026-12-02, owner's complaint "reminders are not coming")
 - Before this, dose reminders only showed while the app was open, and "Turn on reminders" asked for permission but never
